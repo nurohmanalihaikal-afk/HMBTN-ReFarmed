@@ -706,6 +706,9 @@ static void open_audio(void) {
 }
 
 int platform_init(void) {
+#ifdef __ANDROID__
+    for (int i = 0; i < 10; i++) touch_fingers[i].id = (SDL_FingerID)-1;
+#endif
     int up = g_cfg.upscale > 1 ? g_cfg.upscale : 1;
     frame_px = calloc((size_t)1024 * 512 * up * up, sizeof(uint32_t));
     if (g_cfg.input_script[0]) parse_script(g_cfg.input_script);
@@ -1286,6 +1289,36 @@ static void overlay_sdl(void) {
     SDL_RenderSetClipRect(ren, NULL);
 }
 
+#ifdef __ANDROID__
+static void touch_draw_button(SDL_Rect r, uint16_t bit) {
+    if (touch_pad_buttons & bit) SDL_SetRenderDrawColor(ren, 255, 220, 120, 190);
+    else SDL_SetRenderDrawColor(ren, 225, 235, 245, 105);
+    SDL_RenderFillRect(ren, &r);
+    SDL_SetRenderDrawColor(ren, 255, 255, 255, 150);
+    SDL_RenderDrawRect(ren, &r);
+}
+
+static void touch_draw_controls(int w, int h) {
+    int s = (w < h ? w : h) / 9;
+    if (s < 34) s = 34;
+    int cx = w / 5, cy = h * 4 / 5, gap = s / 12;
+    touch_draw_button((SDL_Rect){cx-s-gap, cy-s/2, s, s}, PAD_LEFT);
+    touch_draw_button((SDL_Rect){cx+s+gap, cy-s/2, s, s}, PAD_RIGHT);
+    touch_draw_button((SDL_Rect){cx-s/2, cy-s-gap, s, s}, PAD_UP);
+    touch_draw_button((SDL_Rect){cx-s/2, cy+s/2+gap, s, s}, PAD_DOWN);
+
+    cx = w * 4 / 5; cy = h * 3 / 4;
+    touch_draw_button((SDL_Rect){cx-s/2, cy-s-gap, s, s}, PAD_TRIANGLE);
+    touch_draw_button((SDL_Rect){cx+s/2+gap, cy-s/2, s, s}, PAD_CIRCLE);
+    touch_draw_button((SDL_Rect){cx-s/2, cy+s/2+gap, s, s}, PAD_CROSS);
+    touch_draw_button((SDL_Rect){cx-s-gap, cy-s/2, s, s}, PAD_SQUARE);
+
+    s = s * 3 / 4;
+    touch_draw_button((SDL_Rect){w/2-s-gap, h*9/10-s/2, s, s/2}, PAD_SELECT);
+    touch_draw_button((SDL_Rect){w/2+gap, h*9/10-s/2, s, s/2}, PAD_START);
+}
+#endif
+
 static void present(int w, int h, int wide, bool same) {
 #ifdef HMBTN_VULKAN
     if (vkp) {
@@ -1331,6 +1364,9 @@ static void present(int w, int h, int wide, bool same) {
         SDL_RenderCopy(ren, show, &src, &dst);
         hd_draw(ren, hd_get(hd_main_view2), w, h, dst);
     }
+#ifdef __ANDROID__
+    touch_draw_controls(ww, wh);
+#endif
     overlay_sdl();
     uint64_t t1 = SDL_GetPerformanceCounter();
     SDL_RenderPresent(ren);
