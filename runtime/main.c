@@ -196,6 +196,22 @@ static bool locate_disc(void) {
         LOGW("configured game data not found: %s - searching the default locations", g_cfg.disc_path);
         g_cfg.disc_path[0] = 0;
     }
+#ifdef __ANDROID__
+    /* Android installs are read-only; also search the app-private user data folder. */
+    char userdir[1200], p_user[1400];
+    config_user_dir(userdir, sizeof userdir);
+    snprintf(p_user, sizeof p_user, "%sHarvestMoonBTN.pak", userdir);
+    if (file_exists(p_user)) {
+        snprintf(g_cfg.disc_path, sizeof g_cfg.disc_path, "%s", p_user);
+        return true;
+    }
+    if (scan_dir_for_disc(userdir, g_cfg.disc_path, sizeof g_cfg.disc_path)) return true;
+    {
+        char discdir[1400];
+        snprintf(discdir, sizeof discdir, "%sdisc/", userdir);
+        if (scan_dir_for_disc(discdir, g_cfg.disc_path, sizeof g_cfg.disc_path)) return true;
+    }
+#endif
     /* a data pack made from the player's disc (tools/makepak.py) */
     const char *pakdirs[] = { "", "data/", "../" };
     for (size_t i = 0; i < sizeof pakdirs / sizeof *pakdirs; i++) {
