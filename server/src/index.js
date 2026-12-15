@@ -1,5 +1,7 @@
 "use strict";
 
+const fs = require("node:fs");
+const path = require("node:path");
 const http = require("node:http");
 const crypto = require("node:crypto");
 const { WebSocketServer, WebSocket } = require("ws");
@@ -30,8 +32,10 @@ function leave(ws) {
   ws.roomId = null;
 }
 
+const webRoot = path.join(__dirname, "..", "public");
 const server = http.createServer((req, res) => {
-  if (req.url === "/health") {
+  const pathname = new URL(req.url, "http://localhost").pathname;
+  if (req.method === "GET" && pathname === "/health") {
     res.writeHead(200, { "content-type": "application/json" });
     return res.end(JSON.stringify({
       ok: true, service: "hmbtn-online-prototype",
@@ -39,8 +43,18 @@ const server = http.createServer((req, res) => {
       players: [...rooms.values()].reduce((n, room) => n + room.size, 0)
     }));
   }
-  res.writeHead(200, { "content-type": "text/plain; charset=utf-8" });
-  res.end("HMBTN online prototype server");
+  if (req.method === "GET" && (pathname === "/" || pathname === "/index.html")) {
+    try {
+      const page = fs.readFileSync(path.join(webRoot, "index.html"));
+      res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
+      return res.end(page);
+    } catch (error) {
+      res.writeHead(503, { "content-type": "text/plain; charset=utf-8" });
+      return res.end("Online test client is not installed.");
+    }
+  }
+  res.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
+  res.end("Not found");
 });
 
 const wss = new WebSocketServer({ server, maxPayload: 8 * 1024 });
