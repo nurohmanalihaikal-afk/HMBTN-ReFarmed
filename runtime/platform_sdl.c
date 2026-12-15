@@ -1290,32 +1290,63 @@ static void overlay_sdl(void) {
 }
 
 #ifdef __ANDROID__
-static void touch_draw_button(SDL_Rect r, uint16_t bit) {
-    if (touch_pad_buttons & bit) SDL_SetRenderDrawColor(ren, 255, 220, 120, 190);
-    else SDL_SetRenderDrawColor(ren, 225, 235, 245, 105);
-    SDL_RenderFillRect(ren, &r);
-    SDL_SetRenderDrawColor(ren, 255, 255, 255, 150);
-    SDL_RenderDrawRect(ren, &r);
+static void touch_color(uint16_t bit) {
+    if (touch_pad_buttons & bit) SDL_SetRenderDrawColor(ren, 255, 190, 70, 220);
+    else SDL_SetRenderDrawColor(ren, 35, 48, 62, 165);
 }
-
+static void touch_fill_circle(int cx, int cy, int r, uint16_t bit) {
+    touch_color(bit);
+    for (int y = -r; y <= r; ++y) {
+        int x = (int)sqrtf((float)(r*r-y*y));
+        SDL_RenderDrawLine(ren, cx-x, cy+y, cx+x, cy+y);
+    }
+    SDL_SetRenderDrawColor(ren, 245, 245, 235, 210);
+    for (int i = 0; i < 32; ++i) {
+        float a = (float)i * 6.2831853f / 32.0f;
+        float b = (float)(i+1) * 6.2831853f / 32.0f;
+        SDL_RenderDrawLine(ren, cx+(int)(cosf(a)*r), cy+(int)(sinf(a)*r),
+                           cx+(int)(cosf(b)*r), cy+(int)(sinf(b)*r));
+    }
+}
 static void touch_draw_controls(int w, int h) {
-    int s = (w < h ? w : h) / 9;
-    if (s < 34) s = 34;
-    int cx = w / 5, cy = h * 4 / 5, gap = s / 12;
-    touch_draw_button((SDL_Rect){cx-s-gap, cy-s/2, s, s}, PAD_LEFT);
-    touch_draw_button((SDL_Rect){cx+s+gap, cy-s/2, s, s}, PAD_RIGHT);
-    touch_draw_button((SDL_Rect){cx-s/2, cy-s-gap, s, s}, PAD_UP);
-    touch_draw_button((SDL_Rect){cx-s/2, cy+s/2+gap, s, s}, PAD_DOWN);
-
-    cx = w * 4 / 5; cy = h * 3 / 4;
-    touch_draw_button((SDL_Rect){cx-s/2, cy-s-gap, s, s}, PAD_TRIANGLE);
-    touch_draw_button((SDL_Rect){cx+s/2+gap, cy-s/2, s, s}, PAD_CIRCLE);
-    touch_draw_button((SDL_Rect){cx-s/2, cy+s/2+gap, s, s}, PAD_CROSS);
-    touch_draw_button((SDL_Rect){cx-s-gap, cy-s/2, s, s}, PAD_SQUARE);
-
-    s = s * 3 / 4;
-    touch_draw_button((SDL_Rect){w/2-s-gap, h*9/10-s/2, s, s/2}, PAD_SELECT);
-    touch_draw_button((SDL_Rect){w/2+gap, h*9/10-s/2, s, s/2}, PAD_START);
+    SDL_BlendMode old_blend;
+    SDL_GetRenderDrawBlendMode(ren, &old_blend);
+    SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
+    int s = (w < h ? w : h) / 10;
+    if (s < 38) s = 38;
+    int cx = w / 6, cy = h * 3 / 4, arm = s, thick = s * 2 / 3;
+    SDL_Rect dh = {cx-arm, cy-thick/2, arm*2, thick};
+    SDL_Rect dv = {cx-thick/2, cy-arm, thick, arm*2};
+    SDL_SetRenderDrawColor(ren, 35, 48, 62, 175);
+    SDL_RenderFillRect(ren, &dh); SDL_RenderFillRect(ren, &dv);
+    SDL_SetRenderDrawColor(ren, 245, 245, 235, 210);
+    SDL_RenderDrawRect(ren, &dh); SDL_RenderDrawRect(ren, &dv);
+    cx = w * 5 / 6; cy = h * 3 / 4;
+    int r = s * 2 / 3, off = s * 3 / 4;
+    touch_fill_circle(cx, cy-off, r, PAD_TRIANGLE);
+    touch_fill_circle(cx+off, cy, r, PAD_CIRCLE);
+    touch_fill_circle(cx, cy+off, r, PAD_CROSS);
+    touch_fill_circle(cx-off, cy, r, PAD_SQUARE);
+    SDL_SetRenderDrawColor(ren, 255, 255, 255, 235);
+    SDL_RenderDrawLine(ren, cx, cy-off-r/3, cx-r/3, cy-off+r/3);
+    SDL_RenderDrawLine(ren, cx-r/3, cy-off+r/3, cx+r/3, cy-off+r/3);
+    SDL_RenderDrawLine(ren, cx+r/3, cy-off+r/3, cx, cy-off-r/3);
+    for (int i=0;i<32;i++) {
+        float aa=(float)i*6.2831853f/32.0f, bb=(float)(i+1)*6.2831853f/32.0f;
+        SDL_RenderDrawLine(ren,cx+off+(int)(cosf(aa)*r/2),cy+(int)(sinf(aa)*r/2),
+                           cx+off+(int)(cosf(bb)*r/2),cy+(int)(sinf(bb)*r/2));
+    }
+    SDL_RenderDrawLine(ren,cx-r/3,cy+off-r/3,cx+r/3,cy+off+r/3);
+    SDL_RenderDrawLine(ren,cx+r/3,cy+off-r/3,cx-r/3,cy+off+r/3);
+    SDL_Rect sq={cx-off-r/3,cy-r/3,r*2/3,r*2/3};
+    SDL_RenderDrawRect(ren,&sq);
+    int bw=s*3/2, bh=s/3, by=h*9/10;
+    SDL_Rect sel={w/2-bw-8,by-bh/2,bw,bh}, sta={w/2+8,by-bh/2,bw,bh};
+    SDL_SetRenderDrawColor(ren,35,48,62,175);
+    SDL_RenderFillRect(ren,&sel); SDL_RenderFillRect(ren,&sta);
+    SDL_SetRenderDrawColor(ren,245,245,235,210);
+    SDL_RenderDrawRect(ren,&sel); SDL_RenderDrawRect(ren,&sta);
+    SDL_SetRenderDrawBlendMode(ren, old_blend);
 }
 #endif
 
