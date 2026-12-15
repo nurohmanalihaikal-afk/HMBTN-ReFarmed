@@ -14,10 +14,13 @@ GENERATED_PATH := $(ROOT_PATH)/generated
 
 RUNTIME_C := $(wildcard $(RUNTIME_PATH)/*.c)
 GENERATED_C := $(wildcard $(GENERATED_PATH)/*.c)
-LOCAL_SRC_FILES := $(patsubst $(LOCAL_PATH)/%,%,$(RUNTIME_C) $(GENERATED_C))
+# The F7 in-game overlay is C++ and uses the bundled Dear ImGui sources.
+OVERLAY_CPP := $(RUNTIME_PATH)/overlay.cpp $(wildcard $(RUNTIME_PATH)/imgui/imgui*.cpp)
+LOCAL_SRC_FILES := $(patsubst $(LOCAL_PATH)/%,%,$(RUNTIME_C) $(GENERATED_C) $(OVERLAY_CPP))
 
 LOCAL_C_INCLUDES := $(SDL_PATH)/include $(RUNTIME_PATH) $(GENERATED_PATH)
 LOCAL_CFLAGS := -std=gnu11 -O2 -fno-strict-aliasing -fwrapv -DHMBTN_ANDROID
+LOCAL_CPPFLAGS := -std=gnu++14 -O2 -DNDEBUG -DIMGUI_DISABLE_DEFAULT_SHELL_FUNCTIONS
 LOCAL_LDLIBS := -llog -landroid -lGLESv1_CM -lGLESv2 -lOpenSLES -lm
 LOCAL_SHARED_LIBRARIES := SDL2
 
