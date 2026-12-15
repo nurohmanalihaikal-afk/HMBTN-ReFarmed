@@ -1,6 +1,6 @@
 # Android build (experimental)
 
-This branch contains an **experimental Android port scaffold** for HMBTN ReFarmed. The native SDL2 integration and first-pass multi-touch virtual gamepad are in place, but the app has not yet been built or tested on a device. It is not a verified playable APK.
+This branch contains an **experimental Android port** for HMBTN ReFarmed. It now includes SDL2 native linking, a first-pass multi-touch virtual gamepad, app-private save storage, and a system document picker that copies user-selected game data into the app. The app has not yet been built or tested on a device, so it is not a verified playable APK.
 
 ## Requirements
 - Android Studio with Android SDK Platform 35 and Android NDK (side by side).
@@ -33,8 +33,8 @@ gradle assembleDebug
 There is no Gradle wrapper checked into this branch yet. A successful build should place the APK under `app/build/outputs/apk/debug/`.
 
 ## Known blockers before this is playable
-- The virtual D-pad and face buttons are a first-pass SDL touch implementation; layout and multi-touch behavior still need device testing.
-- A user-facing Android file picker/import flow for the required BIN/CUE or PAK game data is not implemented. The native program currently searches desktop-style paths, so a fresh Android install cannot yet locate game data automatically.
+- The virtual D-pad, face buttons, Start, and Select are a first-pass SDL touch implementation; layout and multi-touch behavior still need device testing.
+- The Android document picker is implemented but not device-tested. For a BIN/CUE disc, select both files in the picker in the same import. A PAK can be selected on its own.
 - Save/log fallback uses SDL's app-private preference directory, but save persistence and restore need device verification.
 - Vulkan, the desktop launcher, second-window co-op, and desktop-only UI are not enabled.
 - This repository does not include game data. Do not commit or distribute disc images, game data packs, generated game code, or APKs containing copyrighted game data.
