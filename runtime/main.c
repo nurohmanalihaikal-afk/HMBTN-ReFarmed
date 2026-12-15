@@ -10,6 +10,9 @@
 #include "spu.h"
 #include "gte.h"
 #include "workers.h"
+#ifdef __ANDROID__
+#include <SDL.h>
+#endif
 #ifdef HMBTN_VULKAN
 #include "vk/vk_renderer.h"
 #include "crt_params.h"
@@ -51,7 +54,16 @@ static void mkdir_p(const char *path) {
  * cards, the log, screenshots. Windows: %APPDATA%\HarvestMoonBTN; else $XDG_DATA_HOME or
  * ~/.local/share/HarvestMoonBTN. */
 void config_user_dir(char *out, size_t n) {
-#ifdef _WIN32
+#ifdef __ANDROID__
+    /* SDL provides the app-private, writable files directory on Android. */
+    char *base = SDL_GetPrefPath("HMBTN", "ReFarmed");
+    if (base) {
+        snprintf(out, n, "%s", base);
+        SDL_free(base);
+    } else {
+        snprintf(out, n, "./HarvestMoonBTN");
+    }
+#elif defined(_WIN32)
     const char *base = getenv("APPDATA");
     snprintf(out, n, "%s/HarvestMoonBTN", base ? base : ".");
 #else
