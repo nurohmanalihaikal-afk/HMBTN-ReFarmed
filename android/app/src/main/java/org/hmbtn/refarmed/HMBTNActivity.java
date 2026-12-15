@@ -1,6 +1,7 @@
 package org.hmbtn.refarmed;
 
 import android.os.Bundle;
+import android.content.pm.ActivityInfo;
 import android.widget.Toast;
 
 import org.libsdl.app.SDLActivity;
@@ -15,6 +16,7 @@ public class HMBTNActivity extends SDLActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
         // Copy the bundled, user-created data pack before SDL starts its native game thread.
         // SDL_GetPrefPath("HMBTN", "ReFarmed") resolves to this same app-private directory.
         try {
