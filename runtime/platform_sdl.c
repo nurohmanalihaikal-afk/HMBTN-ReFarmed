@@ -765,7 +765,7 @@ int platform_init(void) {
         else LOGE("cannot write %s", g_cfg.record_path);
     }
     if (g_cfg.headless) return 0;
-#ifndef _WIN32
+#if !defined(_WIN32) && !defined(__ANDROID__)
     const char *err = sdl_dyn_load();
     if (err) { fprintf(stderr, "%s\n", err); return 1; }
 #endif
@@ -1272,7 +1272,7 @@ static void ov_cmd(void *ctx, const float c[4], int idx_offset, int vtx_offset, 
 
 static void overlay_sdl(void) {
     int nv, ni;
-#ifndef _WIN32
+#if !defined(_WIN32) && !defined(__ANDROID__)
     if (!dyn_SDL_RenderGeometryRaw) return;     /* an older SDL: no overlay */
 #endif
     if (!overlay_sizes(&nv, &ni)) return;
