@@ -1,10 +1,10 @@
-LOCAL_PATH := $(call my-dir)
-
-SDL_PATH := $(LOCAL_PATH)/../../../../SDL
+APP_LOCAL_PATH := $(call my-dir)
+LOCAL_PATH := $(APP_LOCAL_PATH)
+SDL_PATH := $(APP_LOCAL_PATH)/../../../../SDL
 include $(SDL_PATH)/Android.mk
 
 # SDL's makefile changes LOCAL_PATH; restore this app's JNI directory.
-LOCAL_PATH := $(call my-dir)
+LOCAL_PATH := $(APP_LOCAL_PATH)
 include $(CLEAR_VARS)
 LOCAL_MODULE := main
 
