@@ -774,11 +774,23 @@ int main(int argc, char **argv) {
     if (g_cfg.precisecull < 0) g_cfg.precisecull = g_cfg.pgxp && g_cfg.upscale > 1;   /* a replay / the host may change it */
     if (platform_init() != 0) return 1;
 
-    if (!locate_disc())
+    if (!locate_disc()) {
+#ifdef __ANDROID__
+        /* The Android activity opens the system document picker and copies selected game files
+         * into SDL's app-private preference directory while the native thread waits here. */
+        LOGI("waiting for game data selected in the Android file picker");
+        while (!g_quit && !locate_disc()) {
+            if (platform_poll_quit()) { g_quit = 1; break; }
+            SDL_Delay(250);
+        }
+        if (g_quit) { platform_shutdown(); return 0; }
+#else
         fatal("Game data not found.\n\nThis port needs your own copy of Harvest Moon: Back to Nature (USA).\n"
               "Put your disc image (.cue + .bin) into the \"disc\" folder next to the executable,\n"
               "set \"disc =\" in hmbtn.ini, or pass the path on the command line.\n"
               "(A HarvestMoonBTN.pak data pack made from your disc also works.)");
+#endif
+    }
     if (!cdrom_open_image(g_cfg.disc_path)) fatal("Cannot open game data:\n%s", g_cfg.disc_path);
     if (verify_data) {
         cdpak_verify_all();
