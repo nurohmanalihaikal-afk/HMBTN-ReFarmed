@@ -6,7 +6,7 @@
         android:theme="@android:style/Theme.Material.NoActionBar"
         android:usesCleartextTraffic="false">
         <activity
-            android:name="org.libsdl.app.SDLActivity"
+            android:name="org.hmbtn.refarmed.HMBTNActivity"
             android:configChanges="keyboard|keyboardHidden|orientation|screenSize|uiMode|screenLayout|smallestScreenSize"
             android:exported="true"
             android:launchMode="singleTask"
