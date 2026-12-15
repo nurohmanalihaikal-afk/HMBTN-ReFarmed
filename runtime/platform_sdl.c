@@ -7,7 +7,7 @@
 #include <SDL.h>
 #include <SDL_syswm.h>      /* the Vulkan renderer's window handles (also declares them for sdl_dyn.h) */
 #include <SDL_vulkan.h>
-#ifndef _WIN32
+#if !defined(_WIN32) && !defined(__ANDROID__)
 #include "sdl_dyn.h"
 #endif
 #include <ctype.h>
