@@ -1,7 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application
+        android:icon="@drawable/ic_harvest_moon_icon"
+        android:roundIcon="@drawable/ic_harvest_moon_icon"
         android:allowBackup="false"
-        android:label="Harvest Moon BTN ReFarmed"
+        android:label="Harvest Moon BTN"
         android:hasCode="true"
         android:theme="@android:style/Theme.Material.NoActionBar"
         android:usesCleartextTraffic="false">
