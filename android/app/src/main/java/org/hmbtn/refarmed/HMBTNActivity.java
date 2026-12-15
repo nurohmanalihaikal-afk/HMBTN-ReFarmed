@@ -32,6 +32,7 @@ public class HMBTNActivity extends SDLActivity {
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.setType("*/*");
         intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
         startActivityForResult(intent, REQUEST_GAME_FILES);
     }
 
@@ -64,10 +65,13 @@ public class HMBTNActivity extends SDLActivity {
             ClipData clip = data.getClipData();
             if (clip != null) {
                 for (int i = 0; i < clip.getItemCount(); i++) {
-                    if (copyUri(clip.getItemAt(i).getUri(), stagingDir)) copied++;
+                    Uri uri = clip.getItemAt(i).getUri();
+                    retainReadPermission(data, uri);
+                    if (copyUri(uri, stagingDir)) copied++;
                 }
-            } else if (data.getData() != null && copyUri(data.getData(), stagingDir)) {
-                copied++;
+            } else if (data.getData() != null) {
+                retainReadPermission(data, data.getData());
+                if (copyUri(data.getData(), stagingDir)) copied++;
             }
             if (copied > 0) publishFiles(stagingDir, targetDir);
         } catch (Exception e) {
@@ -101,6 +105,17 @@ public class HMBTNActivity extends SDLActivity {
                 throw new Exception("Tidak dapat memasang " + file.getName());
         }
         stagingDir.delete();
+    }
+
+    private void retainReadPermission(Intent result, Uri uri) {
+        int granted = result.getFlags() & Intent.FLAG_GRANT_READ_URI_PERMISSION;
+        if (granted == 0) return;
+        try {
+            getContentResolver().takePersistableUriPermission(uri, granted);
+        } catch (SecurityException | IllegalArgumentException ignored) {
+            // Some providers grant temporary read access but do not support persistable grants.
+            // The immediate copy below can still use the temporary grant.
+        }
     }
 
     private boolean copyUri(Uri uri, File targetDir) throws Exception {
