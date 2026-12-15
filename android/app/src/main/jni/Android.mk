@@ -6,7 +6,7 @@ include $(SDL_PATH)/Android.mk
 include $(CLEAR_VARS)
 LOCAL_MODULE := main
 
-ROOT_PATH := $(LOCAL_PATH)/../../../../../..
+ROOT_PATH := $(LOCAL_PATH)/../../../../..
 RUNTIME_PATH := $(ROOT_PATH)/runtime
 GENERATED_PATH := $(ROOT_PATH)/generated
 
