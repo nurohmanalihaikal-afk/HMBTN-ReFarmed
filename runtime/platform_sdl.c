@@ -25,6 +25,52 @@
 uint16_t g_pad_buttons[2];
 bool g_pad_connected[2];
 
+#ifdef __ANDROID__
+/* Multi-touch virtual DualShock controls. Coordinates are normalized to the SDL window. */
+typedef struct { SDL_FingerID id; uint16_t buttons; } TouchPadFinger;
+static TouchPadFinger touch_fingers[10];
+static uint16_t touch_pad_buttons;
+
+static uint16_t touch_map(float x, float y) {
+    if (x < 0.39f && y > 0.48f) {
+        float dx = x - 0.19f, dy = y - 0.76f;
+        uint16_t b = 0;
+        if (dx < -0.045f) b |= PAD_LEFT;
+        if (dx >  0.045f) b |= PAD_RIGHT;
+        if (dy < -0.045f) b |= PAD_UP;
+        if (dy >  0.045f) b |= PAD_DOWN;
+        return b;
+    }
+    if (x > 0.60f && y > 0.48f) {
+        float dx = x - 0.80f, dy = y - 0.72f;
+        if (fabsf(dx) > fabsf(dy)) return dx > 0 ? PAD_CIRCLE : PAD_SQUARE;
+        return dy > 0 ? PAD_CROSS : PAD_TRIANGLE;
+    }
+    if (y > 0.78f && x >= 0.39f && x <= 0.60f)
+        return x < 0.495f ? PAD_SELECT : PAD_START;
+    return 0;
+}
+
+static void touch_update(const SDL_TouchFingerEvent *ev, int released) {
+    int slot = -1, free_slot = -1;
+    for (int i = 0; i < 10; i++) {
+        if (touch_fingers[i].id == ev->fingerId) { slot = i; break; }
+        if (free_slot < 0 && touch_fingers[i].id == (SDL_FingerID)-1) free_slot = i;
+    }
+    if (slot < 0) slot = free_slot;
+    if (slot < 0) return;
+    if (released) {
+        touch_fingers[slot].id = (SDL_FingerID)-1;
+        touch_fingers[slot].buttons = 0;
+    } else {
+        touch_fingers[slot].id = ev->fingerId;
+        touch_fingers[slot].buttons = touch_map(ev->x, ev->y);
+    }
+    touch_pad_buttons = 0;
+    for (int i = 0; i < 10; i++) touch_pad_buttons |= touch_fingers[i].buttons;
+}
+#endif
+
 static SDL_Window *win;
 static void update_title(void);
 static SDL_Renderer *ren;
@@ -948,6 +994,9 @@ static bool fast_forward_held(void) {
 
 static uint16_t read_controllers(void) {
     uint16_t b = 0, p2 = 0;
+#ifdef __ANDROID__
+    b |= touch_pad_buttons;
+#endif
     const Uint8 *ks = SDL_GetKeyboardState(NULL);
     for (int i = 0; i < 14; i++)
         for (int k = 0; k < MAX_BIND && key_codes[i][k] != SDL_SCANCODE_UNKNOWN; k++)
@@ -1677,6 +1726,14 @@ void platform_frame(void) {
                 continue;
             }
             switch (ev.type) {
+#ifdef __ANDROID__
+            case SDL_FINGERDOWN: case SDL_FINGERMOTION:
+                touch_update(&ev.tfinger, 0);
+                break;
+            case SDL_FINGERUP:
+                touch_update(&ev.tfinger, 1);
+                break;
+#endif
             case SDL_QUIT: g_quit = 1; break;
             case SDL_WINDOWEVENT:
                 if (ev.window.event == SDL_WINDOWEVENT_CLOSE) g_quit = 1;   /* either of two windows */
