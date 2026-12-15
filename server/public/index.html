@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>HMBTN Online — Uji Ruang</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#101a14;color:#f4f0dc}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:linear-gradient(145deg,#17271b,#101a14)}
+main{max-width:760px;margin:auto;padding:18px;display:grid;gap:14px}
+header{padding:10px 2px}h1{font-size:clamp(24px,5vw,34px);margin:0;color:#f2d98b}p{margin:6px 0;color:#c6d0bd}
+.panel{background:#1c2b20;border:1px solid #40533d;border-radius:16px;padding:14px}
+.row{display:flex;gap:8px;flex-wrap:wrap}input,button{font:inherit;border-radius:10px;border:1px solid #53684c;padding:12px;background:#101a14;color:#fff}
+input{min-width:0;flex:1}button{background:#d4a94e;color:#182016;font-weight:700;border:0;touch-action:manipulation}button:disabled{opacity:.45}
+#status{font-size:14px;color:#e7c879}#world{height:270px;position:relative;overflow:hidden;border-radius:12px;background:repeating-linear-gradient(35deg,#345c39 0 18px,#3d6942 18px 36px);border:2px solid #78945d}
+.player{position:absolute;transform:translate(-50%,-50%);min-width:54px;text-align:center;font-size:12px;text-shadow:0 1px 3px #000}
+.avatar{display:block;font-size:27px}.me .avatar{filter:drop-shadow(0 0 5px #ffe28a)}
+#players{font-size:14px;color:#d7dfcc;min-height:20px}.controls{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;max-width:260px;margin:12px auto 0}
+.controls button{padding:14px;font-size:20px}.controls .empty{visibility:hidden}
+#messages{height:150px;overflow:auto;background:#101a14;border-radius:10px;padding:10px;font-size:14px}
+small{color:#aebba7}
+</style></head>
+<body><main>
+<header><h1>Harvest Moon BTN · Online</h1><p>Ruang uji multiplayer — prototipe koneksi, gerak, dan chat.</p></header>
+<section class="panel"><div class="row"><input id="name" maxlength="20" placeholder="Nama petani" value="Farmer"><input id="room" maxlength="40" placeholder="Nama ruang" value="town"><button id="join">Masuk</button></div><p id="status">Belum terhubung.</p></section>
+<section class="panel"><b>Lapangan uji</b><div id="world" aria-label="Area pemain"></div><div id="players">Belum ada pemain.</div>
+<div class="controls"><span class="empty"></span><button data-dir="up">▲</button><span class="empty"></span><button data-dir="left">◀</button><button data-dir="down">▼</button><button data-dir="right">▶</button></div><small>Gunakan tombol arah atau WASD. Ini masih lapangan uji, belum terhubung ke peta BTN.</small></section>
+<section class="panel"><b>Chat ruang</b><div id="messages"></div><div class="row" style="margin-top:8px"><input id="chat" maxlength="300" placeholder="Tulis pesan..."><button id="send">Kirim</button></div></section>
+</main>
+<script>
+const $=id=>document.getElementById(id);let ws=null,myId=null,players=new Map(),pos={x:0,y:0},dir="down";
+function status(t){$("status").textContent=t}
+function send(o){if(ws&&ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify(o))}
+function addMessage(t){const d=document.createElement("div");d.textContent=t;$("messages").append(d);$("messages").scrollTop=$("messages").scrollHeight}
+function render(){const world=$("world");world.replaceChildren();for(const p of players.values()){const el=document.createElement("div");el.className="player"+(p.id===myId?" me":"");el.style.left=(50+p.x/5)+"%";el.style.top=(50+p.y/3)+"%";const a=document.createElement("span");a.className="avatar";a.textContent="🧑‍🌾";const n=document.createElement("span");n.textContent=p.name+(p.id===myId?" (kamu)":"");el.append(a,n);world.append(el)}$("players").textContent=players.size+" pemain di ruang ini."}
+function join(){if(ws)ws.close();players.clear();myId=null;pos={x:0,y:0};const proto=location.protocol==="https:"?"wss:":"ws:";ws=new WebSocket(proto+"//"+location.host);status("Menghubungkan...");
+ws.onopen=()=>status("Terhubung. Menyiapkan ruang...");ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch{return}
+if(m.type==="connected"){myId=m.playerId;send({type:"join",room:$("room").value||"town",name:$("name").value||"Farmer"})}
+else if(m.type==="joined"){players=new Map(m.players.map(p=>[p.id,p]));const me=players.get(myId);if(me)pos={x:me.x,y:me.y};render();status("Masuk ruang: "+m.room)}
+else if(m.type==="player_joined"||m.type==="player_left"){players=new Map(m.players.map(p=>[p.id,p]));render();addMessage(m.type==="player_joined"?"Pemain bergabung.":"Pemain keluar.")}
+else if(m.type==="player_moved"){const p=players.get(m.player.id);if(p){Object.assign(p,m.player);render()}}
+else if(m.type==="chat"){addMessage(m.name+": "+m.text)}
+else if(m.type==="error"){status("Server: "+m.code)}
+};ws.onclose=()=>status("Koneksi terputus.");ws.onerror=()=>status("Gagal terhubung ke server.")}
+function move(d){if(!myId)return;dir=d;const step=5;if(d==="up")pos.y-=step;if(d==="down")pos.y+=step;if(d==="left")pos.x-=step;if(d==="right")pos.x+=step;pos.x=Math.max(-140,Math.min(140,pos.x));pos.y=Math.max(-90,Math.min(90,pos.y));const me=players.get(myId);if(me)Object.assign(me,pos,{direction:dir});render();send({type:"move",x:pos.x,y:pos.y,direction:dir})}
+$("join").onclick=join;document.querySelectorAll("[data-dir]").forEach(b=>b.addEventListener("click",()=>move(b.dataset.dir)));
+document.addEventListener("keydown",e=>{const d={w:"up",arrowup:"up",s:"down",arrowdown:"down",a:"left",arrowleft:"left",d:"right",arrowright:"right"}[e.key.toLowerCase()];if(d){e.preventDefault();move(d)}});
+function chat(){const text=$("chat").value.trim();if(text){send({type:"chat",text});$("chat").value=""}}$("send").onclick=chat;$("chat").addEventListener("keydown",e=>{if(e.key==="Enter")chat()});
+</script></body></html>
