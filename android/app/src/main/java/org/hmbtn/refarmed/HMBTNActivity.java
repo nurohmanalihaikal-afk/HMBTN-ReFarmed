@@ -52,16 +52,24 @@ public class HMBTNActivity extends SDLActivity {
             return;
         }
 
+        File stagingDir = new File(getFilesDir(), "HMBTN/ReFarmed.importing");
+        if (!stagingDir.exists() && !stagingDir.mkdirs()) {
+            Toast.makeText(this, "Tidak dapat membuat folder sementara.", Toast.LENGTH_LONG).show();
+            handler.postDelayed(this::pickGameFiles, 1800);
+            return;
+        }
+
         int copied = 0;
         try {
             ClipData clip = data.getClipData();
             if (clip != null) {
                 for (int i = 0; i < clip.getItemCount(); i++) {
-                    if (copyUri(clip.getItemAt(i).getUri(), targetDir)) copied++;
+                    if (copyUri(clip.getItemAt(i).getUri(), stagingDir)) copied++;
                 }
-            } else if (data.getData() != null && copyUri(data.getData(), targetDir)) {
+            } else if (data.getData() != null && copyUri(data.getData(), stagingDir)) {
                 copied++;
             }
+            if (copied > 0) publishFiles(stagingDir, targetDir);
         } catch (Exception e) {
             Toast.makeText(this, "Gagal menyalin file game: " + e.getMessage(), Toast.LENGTH_LONG).show();
             handler.postDelayed(this::pickGameFiles, 1800);
@@ -74,6 +82,25 @@ public class HMBTNActivity extends SDLActivity {
         } else {
             Toast.makeText(this, copied + " file disalin. Game sedang memuat data.", Toast.LENGTH_LONG).show();
         }
+    }
+
+
+    private void publishFiles(File stagingDir, File targetDir) throws Exception {
+        File[] files = stagingDir.listFiles();
+        if (files == null) throw new Exception("Folder impor tidak dapat dibaca");
+        java.util.Arrays.sort(files, (a, b) -> {
+            boolean aCue = a.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".cue");
+            boolean bCue = b.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".cue");
+            return Boolean.compare(aCue, bCue); // publish data before its CUE index
+        });
+        for (File file : files) {
+            File destination = new File(targetDir, file.getName());
+            if (destination.exists() && !destination.delete())
+                throw new Exception("Tidak dapat mengganti " + file.getName());
+            if (!file.renameTo(destination))
+                throw new Exception("Tidak dapat memasang " + file.getName());
+        }
+        stagingDir.delete();
     }
 
     private boolean copyUri(Uri uri, File targetDir) throws Exception {
