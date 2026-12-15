@@ -1,3 +1,7 @@
+#ifdef __ANDROID__
+#include <SDL_main.h>  /* SDLActivity enters through SDL_main on Android. */
+#endif
+
 /* Entry point: configuration, game data discovery (the HarvestMoonBTN.pak data pack, or a
  * .cue/.bin disc image as an alternative), boot (loads the game executable from the game data
  * and jumps into the recompiled code). */
