@@ -17,9 +17,7 @@ public class HMBTNActivity extends SDLActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
-
-        // Install the bundled data pack before SDL starts its native game thread.
+        // Install the user's game data before the native game thread starts.
         try {
             installBundledGameData();
             gameDataReady = true;
@@ -28,24 +26,17 @@ public class HMBTNActivity extends SDLActivity {
         }
 
         super.onCreate(savedInstanceState);
+
+        // SDLActivity may apply its own display configuration during super.onCreate().
+        // Apply the game's required landscape orientation afterwards.
+        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
         hideSystemUi();
 
         if (!gameDataReady) {
             Toast.makeText(this,
-                "Data game tidak ditemukan di dalam APK. Pastikan HarvestMoonBTN.pak disertakan saat build.",
+                "Data game tidak ditemukan di dalam APK. Buat ulang APK dengan HarvestMoonBTN.pak di app/src/main/assets.",
                 Toast.LENGTH_LONG).show();
         }
-    }
-
-    private void hideSystemUi() {
-        getWindow().getDecorView().setSystemUiVisibility(
-            View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-                | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-                | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                | View.SYSTEM_UI_FLAG_FULLSCREEN
-        );
     }
 
     @Override
@@ -54,15 +45,29 @@ public class HMBTNActivity extends SDLActivity {
         if (hasFocus) hideSystemUi();
     }
 
+    @SuppressWarnings("deprecation")
+    private void hideSystemUi() {
+        // Keep the game viewport immersive on Android versions old and new.
+        getWindow().getDecorView().setSystemUiVisibility(
+            View.SYSTEM_UI_FLAG_FULLSCREEN
+                | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+        );
+    }
+
     private void installBundledGameData() throws Exception {
         // SDL2 Android SDL_GetPrefPath() returns getFilesDir() directly.
+        // Match runtime/config_user_dir() instead of creating a nested folder.
         File targetDir = getFilesDir();
         if (!targetDir.exists() && !targetDir.mkdirs()) {
             throw new Exception("Tidak dapat membuat folder data game");
         }
 
         File target = new File(targetDir, "HarvestMoonBTN.pak");
-        // Keep the first installed copy; do not copy the data pack on every launch.
+        // Keep the first installed copy; do not copy ~55 MB on every launch.
         if (target.isFile() && target.length() > 0) return;
 
         File temporary = new File(targetDir, "HarvestMoonBTN.pak.tmp");
