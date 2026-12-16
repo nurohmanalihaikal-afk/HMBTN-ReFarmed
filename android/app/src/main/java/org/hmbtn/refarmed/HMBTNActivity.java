@@ -17,17 +17,18 @@ public class HMBTNActivity extends SDLActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
         setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
-        hideSystemUi();
 
-        // Install the bundled data pack into the same private directory used by SDL_GetPrefPath.
+        // Install the bundled data pack before SDL starts its native game thread.
         try {
             installBundledGameData();
             gameDataReady = true;
         } catch (Exception e) {
             gameDataReady = false;
         }
+
+        super.onCreate(savedInstanceState);
+        hideSystemUi();
 
         if (!gameDataReady) {
             Toast.makeText(this,
