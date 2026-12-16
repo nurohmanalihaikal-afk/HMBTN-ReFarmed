@@ -1,9 +1,11 @@
 # Android build (experimental)
 
-This branch contains an **experimental Android port** for HMBTN ReFarmed. It now includes SDL2 native linking, a first-pass multi-touch virtual gamepad, app-private save storage, and a system document picker that copies user-selected game data into the app. The app has not yet been built or tested on a device, so it is not a verified playable APK.
+This branch contains an **experimental Android port** for HMBTN ReFarmed. It includes SDL2 native linking, a first-pass multi-touch virtual gamepad, app-private save storage, and an Android document picker for user-selected game data.
+
+A debug APK has been built successfully in GitHub Codespaces and has been installed and launched on a POCO X7 Pro (Android 16). The game reached gameplay and displayed an in-game dialogue. This is an early smoke test only, **not a stable release**: the device test exposed large unused black areas, unfinished rectangular touch-control visuals, and English dialogue. Save persistence, long-session stability, and all controls still require verification.
 
 ## Requirements
-- Android Studio with Android SDK Platform 35 and Android NDK (side by side).
+- Android SDK Platform 35 and Android NDK (side by side).
 - JDK 17.
 - Python 3.8+.
 - Your own supported USA Harvest Moon: Back to Nature disc image in BIN/CUE format.
@@ -15,28 +17,33 @@ git submodule update --init --recursive
 ```
 SDL2 is pinned as a submodule under `android/SDL`.
 
-## Generate the game code
-The generated C code is intentionally not committed because it is derived from the user's own game disc. Place your own BIN/CUE image in the repository's `disc/` folder, then run from the repository root:
+## Generate the game code and data pack
+The generated C code and data pack are derived from the user's own game disc and must remain local. Place your own BIN/CUE image in the repository's `disc/` folder, then run from the repository root:
 ```sh
-python3 build.py --clean
+python3 build.py --clean --pak
 ```
-The command must complete successfully and leave the local `generated/` directory intact. The Android NDK build compiles the runtime together with those generated sources.
+Do not commit or upload `disc/`, `generated/`, `build/`, `dist/`, `HarvestMoonBTN.pak`, or an APK containing copyrighted game data to a public repository.
 
 ## Build the Android app
 Open the `android/` directory in Android Studio, allow Gradle sync, then select **Build > Build Bundle(s) / APK(s) > Build APK(s)**.
 
-If Gradle is installed separately, the equivalent command is:
+If Gradle is installed separately:
 ```sh
 cd android
 gradle assembleDebug
 ```
 There is no Gradle wrapper checked into this branch yet. A successful build should place the APK under `app/build/outputs/apk/debug/`.
 
-## Known blockers before this is playable
-- The virtual D-pad, face buttons, Start, and Select are a first-pass SDL touch implementation; layout and multi-touch behavior still need device testing.
-- The Android document picker is implemented but not device-tested. For a BIN/CUE disc, select both files in the picker in the same import. A PAK can be selected on its own.
-- Save/log fallback uses SDL's app-private preference directory, but save persistence and restore need device verification.
-- Vulkan, the desktop launcher, second-window co-op, and desktop-only UI are not enabled.
-- This repository does not include game data. Do not commit or distribute disc images, game data packs, generated game code, or APKs containing copyrighted game data.
+## Known work before a stable Android release
+- Diagnose and correct the black bars / viewport sizing on the actual Android device.
+- Replace the first-pass plain rectangular touch visuals with a usable virtual controller and verify simultaneous multi-touch.
+- Verify the custom app icon on a freshly rebuilt and reinstalled APK. The manifest references `@drawable/ic_harvest_moon_icon`; launcher caching or adaptive-icon behavior may explain an older generic icon.
+- Verify Indonesian translation packaging and activation. The desktop README documents an Indonesian fan-translation path, but Android support must be verified rather than assumed.
+- Verify app-private game data installation, save creation, app restart, and save persistence.
+- Test long sessions, app pause/resume, and performance on Android.
 
-Treat this as work in progress, not as a release build.
+## Multiplayer
+The separate Node.js server under `server/` is only an early prototype. It is not connected to the native game runtime and does not yet provide integrated mass multiplayer. Multiplayer is intentionally deferred until the Android game is stable; it remains a project goal.
+
+## Current progress
+See [docs/PROJECT_STATUS.md](../docs/PROJECT_STATUS.md) for the verified project status, current phase, priorities, and working rules.
