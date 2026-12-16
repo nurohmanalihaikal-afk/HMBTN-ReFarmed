@@ -29,6 +29,9 @@ Port Harvest Moon: Back to Nature ReFarmed to a native Android APK first. Improv
 - `android/README.md`: corrected the earlier stale statement that no APK had been built/tested and documented current limitations.
 - These changes still require a new APK build and on-device verification.
 
+## Latest code change
+- Commit `0fada6fa71f314041bc80b251e9083feb7c0fd20`: moved the landscape orientation request to after SDLActivity initialization and added immersive fullscreen/navigation-bar hiding in HMBTNActivity. This is intended to correct the portrait/letterboxed viewport observed on the POCO X7 Pro. **Not yet rebuilt or device-tested.**
+
 ## Current phase
 Phase 1: Android gameplay presentation and usability.
 
