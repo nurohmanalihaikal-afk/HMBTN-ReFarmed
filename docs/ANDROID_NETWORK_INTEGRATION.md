@@ -73,3 +73,15 @@ Implemented on `android-port-from-main`:
    - then 1,391 records of 11 bytes each: region, x, row, and eight raw field bytes.
 
 This is a local native-to-Java read path only. It does not open a socket, authenticate a user, or send farm data to a server. The next network step must consume this stable payload and use the server's authenticated WebSocket protocol.
+
+
+## Primary-player movement capture — first runtime bridge
+
+Implemented on `android-port-from-main`:
+
+- The primary machine's frame hook copies the player's map ID and world X/Y/Z from the known runtime addresses into a mutex-protected snapshot. The second farmer machine and probe mode are excluded.
+- JNI exposes the latest stable sample as `[mapId, worldX, worldZ]`; Java never reads live emulated RAM.
+- After the authenticated WebSocket join succeeds, Android polls the snapshot at 10 Hz and sends changed X/Z coordinates through the existing version-1 `move` message.
+- A map-ID change pauses movement transmission. This deliberately avoids sending coordinates from a different scene into the old zone until a verified map-to-zone directory and transition handshake are implemented.
+- Direction is inferred from the dominant coordinate delta. Axis orientation and scale still require in-game validation against the actual scene.
+- This is movement input transmission only. Remote avatar rendering, authoritative collision/anti-cheat, map-to-zone transitions, and live endpoint configuration remain unfinished.
