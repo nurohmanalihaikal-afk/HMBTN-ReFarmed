@@ -57,7 +57,8 @@ public class HMBTNActivity extends SDLActivity {
     }
 
     private void installBundledGameData() throws Exception {
-        File targetDir = new File(getFilesDir(), "HMBTN/ReFarmed");
+        /* SDL_GetPrefPath() resolves to this app-private files directory on Android. */
+        File targetDir = getFilesDir();
         if (!targetDir.exists() && !targetDir.mkdirs()) {
             throw new Exception("Tidak dapat membuat folder: " + targetDir.getAbsolutePath());
         }
