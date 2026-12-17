@@ -42,7 +42,7 @@ There is no Gradle wrapper checked into this branch yet. A successful build shou
 - Verify force-close/relaunch save recovery, background/resume, screen lock, interruptions, audio resume and long-session stability.
 - Measure frame pacing, thermal behavior and performance on Android.
 - The latest SHA-256 PAK installer/recovery source is included in the successfully rebuilt APK; verify startup installation/recovery behavior on the device.
-- The new Android Java CI workflow compiles the app's Java sources and SDL2 Java submodule; this is not a substitute for a full NDK APK build or device test.
+- GitHub Actions runs an Android NDK compile smoke test plus Java compilation for the configured ABIs. Because CI intentionally has no user-supplied disc image or generated game code, it injects non-game link stubs; this validates native compilation/linking only and does not produce a playable APK. A real APK must be built locally after `build.py --clean --pak` using your own supported disc image, then installed and tested on a device.
 
 ## Multiplayer
 The separate Node.js server under `server/` is only an early prototype. It is not connected to the native game runtime and does not yet provide integrated mass multiplayer. Multiplayer is intentionally deferred until the Android game is stable; it remains a project goal.
