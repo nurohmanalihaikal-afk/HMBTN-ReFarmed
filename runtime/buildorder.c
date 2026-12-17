@@ -373,3 +373,16 @@ void build_card_load(void) {
         gh_clear_wide(2);
     }
 }
+
+/* The save state and the optional second machine must carry the extension's C-side menu state
+ * along with RAM. Otherwise restoring a frame in the carpenter's menu can pair old RAM with a
+ * stale offer/price phase. */
+void buildorder_machine(MachineAdd add) {
+    add("buildorder_phase", &phase, sizeof phase);
+    add("buildorder_n_lines", &n_lines, sizeof n_lines);
+    add("buildorder_work", &work, sizeof work);
+    add("buildorder_work_text", &work_text, sizeof work_text);
+    add("buildorder_lines", lines, sizeof lines);
+    add("buildorder_gh_price_orig", &gh_price_orig, sizeof gh_price_orig);
+    add("buildorder_gh_price_set", &gh_price_set, sizeof gh_price_set);
+}
