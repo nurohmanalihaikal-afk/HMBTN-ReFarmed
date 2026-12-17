@@ -201,7 +201,9 @@ extern int g_mirror;                /* testing: the second runs as the first doe
 void machine_init(void (*boot)(void));
 void machine_parts(MachineAdd add);  /* what a machine keeps (but the GPU's), also for a save state (savestate.c) */
 void buildorder_machine(MachineAdd add);
-void marks_machine(MachineAdd add); /* extension state paired with the game's RAM */
+void marks_machine(MachineAdd add);
+void outfit_machine(MachineAdd add);
+void fridge_machine(MachineAdd add); /* extension state paired with the game's RAM */
 int machine_vblank(void);           /* at each vblank: 1 = the second machine (no window) */
 extern int g_mirror_park, g_mirror_resume;
 void mem_machine(MachineAdd add);
