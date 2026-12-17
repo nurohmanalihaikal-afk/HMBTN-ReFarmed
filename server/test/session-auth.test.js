@@ -82,8 +82,9 @@ test("reconnecting with the same session restores the same farmer identity", asy
   const firstJoined = nextMessage(first, "joined");
   first.send(JSON.stringify({ protocol: 1, type: "join", room: "town", sessionToken: issued.token }));
   assert.equal((await firstJoined).playerId, "farmer-A");
-  await new Promise((resolve) => first.once("close", resolve));
+  const firstClosed = new Promise((resolve) => first.once("close", resolve));
   first.terminate();
+  await firstClosed;
 
   const second = await connect(url);
   t.after(() => second.terminate());
