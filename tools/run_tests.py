@@ -426,6 +426,38 @@ def fetch_fallback():
         shutil.rmtree(dest, ignore_errors=True)
 
 
+
+def posix_machine_scheduler():
+    """Keep the cooperative POSIX worker wired into the native game and Android build."""
+    machine = open(os.path.join(RT, 'machine.c'), encoding='utf-8').read()
+    worker = open(os.path.join(RT, 'machine_thread.c'), encoding='utf-8').read()
+    android_mk = open(os.path.join(ROOT, 'android', 'app', 'src', 'main', 'jni', 'Android.mk'),
+                      encoding='utf-8').read()
+    compile_py = open(os.path.join(ROOT, 'tools', 'compile.py'), encoding='utf-8').read()
+    required_machine = (
+        '#include "machine_thread.h"',
+        'machine_thread_start(second_main)',
+        'machine_thread_switch(1)',
+        'machine_thread_switch(0)',
+        'machine_thread_finished()',
+        'chain_matches = n > chain_n',
+    )
+    if any(token not in machine for token in required_machine):
+        return 'machine.c must use the POSIX worker at startup, both handoffs and stack matching'
+    required_worker = (
+        'pthread_create(&worker, &attr, worker_main, NULL)',
+        'pthread_cond_wait(&changed, &lock)',
+        'pthread_join(worker, NULL)',
+        'pthread_attr_setstacksize(&attr, 16u * 1024u * 1024u)',
+    )
+    if any(token not in worker for token in required_worker):
+        return 'POSIX worker must preserve its stack and serialize cooperative handoffs'
+    if '$(wildcard $(RUNTIME_PATH)/*.c)' not in android_mk or '-funwind-tables' not in android_mk:
+        return 'Android NDK build must include the scheduler and retain unwind tables'
+    if "if f == 'machine.c':" not in compile_py or "'-funwind-tables'" not in compile_py:
+        return 'desktop POSIX builds must retain unwind tables for stack matching'
+    return ''
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     everything = [f for f in sorted(glob.glob(os.path.join(RT, '*.c')))
@@ -505,6 +537,11 @@ def main():
                             problem or 'a dead or wrong mirror is skipped'))
     if problem:
         failed.append('fetch_fallback')
+    scheduler_problem = posix_machine_scheduler()
+    print('%-16s %s  %s' % ('posix_scheduler', 'FAIL' if scheduler_problem else 'ok  ',
+                            scheduler_problem or 'POSIX worker is wired into native Android and desktop builds'))
+    if scheduler_problem:
+        failed.append('posix_scheduler')
     for name, deps in TESTS.items():
         srcs = [os.path.join(RT, 'tests', name + '.c')]
         srcs += everything if deps is None else [os.path.join(RT, d) for d in deps]
