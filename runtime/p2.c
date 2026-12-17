@@ -1051,7 +1051,12 @@ void remote_players_draw(CPU *c) {
     for (size_t i = 0; i < count; i++) {
         int32_t x = remote[i].x;
         int32_t z = remote[i].z;
-        int32_t y = (int32_t)MEM_R32(PLAYER + 0x104u);
+        uint32_t local_y;
+        memcpy(&local_y, remote_saved_player + 0x104u, sizeof local_y);
+        int32_t y = (int32_t)local_y;
+        memcpy(c->r, regs, sizeof regs);
+        c->hi = hi;
+        c->lo = lo;
         memcpy(g_ram + (PLAYER & 0x1FFFFF), remote_saved_player, PLAYER_SIZE);
         memcpy(ANIMS_RAM, remote_saved_anims, ANIMS_SIZE);
         if (!ground(c, sp, x, &y, z)) continue;
@@ -1062,6 +1067,9 @@ void remote_players_draw(CPU *c) {
         MEM_W32(a, (uint32_t)x);
         MEM_W32(a + 4, (uint32_t)y);
         MEM_W32(a + 8, (uint32_t)z);
+        memcpy(c->r, regs, sizeof regs);
+        c->hi = hi;
+        c->lo = lo;
         c->r[4] = a;
         inside = 1;
         call_addr(c, PLAYER_DRAW);
