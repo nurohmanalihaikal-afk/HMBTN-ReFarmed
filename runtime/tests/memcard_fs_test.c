@@ -185,6 +185,7 @@ int main(void) {
     FILE *sentinel = fopen("test_card_target/keep.txt", "wb");
     CHECK(sentinel != NULL);
     if (sentinel) { fputs("last-known-good", sentinel); fclose(sentinel); }
+    memcard_mark_dirty(0);
     CHECK(!memcard_load(0, "test_card_target"));
     uint8_t *active_after_failed_load = memcard_data(0);
     CHECK(active_after_failed_load && active_after_failed_load[0] == 'M' && active_after_failed_load[1] == 'C');
