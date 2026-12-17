@@ -145,13 +145,13 @@ test("failed room switch at global room limit preserves current membership", asy
   const b = await connect(url);
   t.after(() => { a.terminate(); b.terminate(); });
 
-  await join(a, "town", "A");
-  await join(b, "town", "B");
+  const joinedA = await join(a, "town", "A");
+  const joinedB = await join(b, "town", "B");
 
   const rejected = nextMessage(a, "error");
   a.send(JSON.stringify({ protocol: 1, type: "join", room: "mountain", name: "A" }));
   assert.equal((await rejected).code, "ROOM_LIMIT");
   assert.equal(app.rooms.size, 1);
-  assert.equal(app.rooms.get("town").has(a.playerId), true);
-  assert.equal(app.rooms.get("town").has(b.playerId), true);
+  assert.equal(app.rooms.get("town").has(joinedA.playerId), true);
+  assert.equal(app.rooms.get("town").has(joinedB.playerId), true);
 });
