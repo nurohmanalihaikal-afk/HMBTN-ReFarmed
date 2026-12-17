@@ -105,6 +105,22 @@ def buildorder_machine_state():
     return ''
 
 
+
+def friends_machine_state():
+    """Keep pending birthday text callbacks paired with the saved machine state."""
+    friends = open(os.path.join(RT, 'friends.c'), encoding='utf-8').read()
+    machine = open(os.path.join(RT, 'machine.c'), encoding='utf-8').read()
+    start = friends.find('void friends_machine(MachineAdd add)')
+    end = friends.find('\\n}', start)
+    body = friends[start:end]
+    required = ('bday_n, sizeof bday_n', 'bday_alone, sizeof bday_alone',
+                'bday_names, sizeof bday_names')
+    if start < 0 or end < 0 or any(token not in body for token in required):
+        return 'pending birthday text state must be registered for snapshots'
+    if 'friends_machine(add);' not in machine[machine.find('void machine_parts'):]:
+        return 'machine snapshots must include pending birthday text state'
+    return ''
+
 def marks_machine_state():
     """Keep the daily horse-care reminder in machine/save-state snapshots."""
     marks = open(os.path.join(RT, 'marks.c'), encoding='utf-8').read()
@@ -341,6 +357,11 @@ def main():
                             interaction_state_problem or 'fridge and outfit interaction state included'))
     if interaction_state_problem:
         failed.append('interaction_state')
+    friends_state_problem = friends_machine_state()
+    print('%-16s %s  %s' % ('friends_state', 'FAIL' if friends_state_problem else 'ok  ',
+                            friends_state_problem or 'pending birthday text state included in snapshots'))
+    if friends_state_problem:
+        failed.append('friends_state')
     marks_state_problem = marks_machine_state()
     print('%-16s %s  %s' % ('marks_state', 'FAIL' if marks_state_problem else 'ok  ',
                             marks_state_problem or 'daily horse-care state included in snapshots'))

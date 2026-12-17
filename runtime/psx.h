@@ -216,6 +216,7 @@ void bios_machine(MachineAdd add);
 void memcard_machine(MachineAdd add);
 void spu_machine(MachineAdd add);
 void quick_machine(MachineAdd add);
+void friends_machine(MachineAdd add);
 void cheats_machine(MachineAdd add);
 void p2_machine(MachineAdd add);
 extern int g_split;                 /* the farmers in different places: farmer 2 through a door gets the second machine */

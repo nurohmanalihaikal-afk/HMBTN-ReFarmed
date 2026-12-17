@@ -178,6 +178,7 @@ void machine_parts(MachineAdd add) {
     memcard_machine(add);
     spu_machine(add);
     quick_machine(add);
+    friends_machine(add);
     cheats_machine(add);
     p2_machine(add);
     buildorder_machine(add);

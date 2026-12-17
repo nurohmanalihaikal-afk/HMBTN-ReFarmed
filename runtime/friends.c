@@ -623,6 +623,13 @@ void birthday_marks(CPU *c) {
 static int bday_n[3], bday_alone[3];
 static const char *bday_names[3][8];
 
+/* A birthday event may be between its text request and text load when a state is saved. */
+void friends_machine(MachineAdd add) {
+    add("friends_bday_n", bday_n, sizeof bday_n);
+    add("friends_bday_alone", bday_alone, sizeof bday_alone);
+    add("friends_bday_names", bday_names, sizeof bday_names);
+}
+
 void birthday_text_asked(CPU *c) {
     int k = slot();
     bday_n[k] = 0;
