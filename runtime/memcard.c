@@ -54,6 +54,11 @@ bool memcard_load(int slot, const char *path) {
     snprintf(card_path[slot], sizeof card_path[slot], "%s", path);
     card_present[slot] = true;
     FILE *f = fopen(path, "rb");
+    int open_error = f ? 0 : errno;
+    if (!f && open_error != ENOENT) {
+        LOGE("cannot inspect memory card %s: %s", path, strerror(open_error));
+        return false;
+    }
     if (f) {
         size_t n = fread(card[slot], 1, 0x20000, f);
         int read_error = ferror(f);
