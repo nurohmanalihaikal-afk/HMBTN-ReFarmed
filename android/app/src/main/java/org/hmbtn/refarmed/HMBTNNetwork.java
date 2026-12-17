@@ -59,6 +59,10 @@ public final class HMBTNNetwork {
             }
 
             @Override public void onMessage(WebSocket webSocket, String text) {
+                try {
+                    JSONObject event = new JSONObject(text);
+                    if ("joined".equals(event.optString("type"))) postConnected();
+                } catch (Exception ignored) { }
                 postMessage(text);
             }
 
@@ -104,6 +108,9 @@ public final class HMBTNNetwork {
         }
     }
 
+    private void postConnected() {
+        main.post(() -> { Listener l = listener; if (l != null) l.onConnected(); });
+    }
     private void postMessage(String message) {
         main.post(() -> { Listener l = listener; if (l != null) l.onMessage(message); });
     }
