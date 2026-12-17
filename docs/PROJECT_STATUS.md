@@ -16,11 +16,11 @@ Goal: user can install the Android APK, play the complete supported Harvest Moon
 Required work, in order:
 1. Preserve the verified Android foundation: landscape-first fullscreen with correct aspect ratio (no stretching), virtual analog and all PS controls, touch/menu navigation, app-private game-data storage.
 2. Verify Indonesian game build end-to-end. The source build supports `build.py --lang id --pak`; verify the resulting Android build actually loads Indonesian dialogue/menus. Never claim translated until tested in game.
-3. Verify normal in-game memory-card save/load and persistence across app force-close/relaunch. Confirm save files are written to app-private storage and survive APK updates that do not uninstall/clear app data.
-4. Audit and test game lifecycle: background/resume, screen lock/unlock, incoming interruption, audio pause/resume, orientation lock, and no save corruption.
-5. Test core solo gameplay loop: new game, character name/birthday/favorite, farm name, first day, movement, tools, inventory, shipping, sleep/day advance, seasons/calendar, events and festivals. Record bugs and fix only verified defects.
-6. Test menus and touch usability on the actual phone: taps, drag/hold, inventory/item selection, dialogue, shop/menu navigation, and simultaneous virtual controls. Do not invent unsupported touchscreen drag-and-drop mechanics; first verify what the original game supports.
-7. Check audio, rendering quality/performance, frame pacing, thermal behavior, long play sessions, crash/relaunch recovery.
+3. Complete a structured progression playthrough: character setup, farm naming, first day, daily routine, planting, watering, harvesting, shipping, sleep/day advance, stamina/money progression, seasons and calendar.
+4. Verify town progression and content: NPC schedules/dialogue variation, relationship progression, shop stock/prices, tool use/upgrades, festivals and seasonal events. The user has confirmed that basic tools, shops, audio and NPC interactions already work; do not retest these from zero—test their depth and progression.
+5. Test app lifecycle and persistence boundaries: force-close/relaunch save recovery, background/resume, screen lock/unlock, interruptions, audio pause/resume, orientation lock, and no save corruption. Basic in-game save/load has been confirmed by the user; cross-relaunch persistence remains a separate check.
+6. Test touch usability only for any remaining issues: inventory/item selection, dialogue and shop navigation, hold/tap behavior and simultaneous virtual controls. Do not redo the already confirmed controller setup or invent unsupported drag-and-drop mechanics.
+7. Check rendering quality/performance, frame pacing, thermal behavior, long play sessions and crash recovery; audio is already confirmed working, so focus on interruptions, channel behavior and stability rather than basic playback.
 8. Only after these checks, create a stable offline APK milestone and obtain the user's explicit acceptance that solo play is ready.
 
 ## Phase 2 — online MMO (DEFERRED until Phase 1 accepted)
@@ -39,11 +39,13 @@ Required work, in order:
 - User confirmed analog, face buttons, D-pad, L1/L2/R1/R2, Start and Select work.
 - User confirmed fullscreen presentation improved substantially; preserve aspect ratio and do not stretch the game image.
 - Android SDL2 integration, virtual controls, app-private storage path and Android game-data import exist.
-- Indonesian activation, normal save/load persistence, lifecycle, audio and long-session stability are not yet fully verified.
+- User confirms in-game save and load work.
+- User confirms tools, shops, audio playback and basic NPC interaction work in the current solo game.
+- These confirmations establish basic functionality only; progression depth, force-close/relaunch persistence, Indonesian localization, lifecycle and long-session stability remain unverified.
 - Do not repeat completed controller/layout work unless a new reproducible defect is reported.
 
 - Audited Android memory-card storage: the runtime attempts the executable folder first, then falls back to SDL_GetPrefPath app-private storage when that folder is read-only. Memory cards are stored as `card1.mcd`, `card1_2.mcd` ... with selected bank in `card_bank.txt`.
-- Fixed a concrete save-safety defect in `runtime/memcard.c`: incomplete writes are now rejected, and POSIX replacement uses atomic `rename` without deleting the previous valid save first. Windows retains its required remove-before-rename behavior. This is code-reviewed but still needs an Android device save/load and forced-close test; do not call it verified until the user tests it.
+- Fixed a concrete save-safety defect in `runtime/memcard.c`: incomplete writes are now rejected, and POSIX replacement uses atomic `rename` without deleting the previous valid save first. Windows retains its required remove-before-rename behavior. User has since confirmed in-game save/load works; forced-close/relaunch persistence and failure recovery still need separate verification.
 
 ## Online prototype status — parked during Phase 1
 - `server/` is a separate browser WebSocket prototype with in-memory rooms and basic presence/movement/chat.
@@ -62,7 +64,7 @@ Required work, in order:
 - Never commit or publicly distribute disc images, generated copyrighted game source, game data packs or APKs containing proprietary game data.
 
 ## Immediate next task
-Audit Android save path and memory-card lifecycle in the current code, then document exact expected save location and a simple device verification procedure. Do not change gameplay or networking until this audit identifies a concrete defect.
+Continue offline solo acceptance testing from the already working gameplay systems. Prioritize the full farming/day progression loop, then seasonal calendar/festivals and NPC relationship/schedule progression. Record only reproducible defects and fix them in small commits. In parallel, verify Indonesian localization and save persistence after force-close/relaunch. Do not restart basic tool/shop/audio/NPC/controller checks, and do not activate networking.
 
 ## Working discipline
 - One phase at a time; offline single-player first, MMO second.
