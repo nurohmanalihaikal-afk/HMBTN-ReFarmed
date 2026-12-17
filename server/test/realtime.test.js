@@ -210,7 +210,7 @@ test("movement updates are limited to nearby players and visibility changes are 
   const c = await connect(url);
   t.after(() => { a.terminate(); b.terminate(); c.terminate(); });
 
-  await join(a, "town", "A");
+  const joinedA = await join(a, "town", "A");
   await join(b, "town", "B");
   await join(c, "town", "C");
 
@@ -221,18 +221,18 @@ test("movement updates are limited to nearby players and visibility changes are 
   assert.equal((await leftB).reason, "out_of_range");
 
   const movedB = nextMessage(b, "player_moved");
-  a.send(JSON.stringify({ protocol: 1, type: "move", x: 20, y: 0, direction: "right" }));
-  assert.equal((await movedB).player.x, 20);
-
-  const distantReceivedMovement = await new Promise((resolve) => {
+  const distantReceivedMovement = new Promise((resolve) => {
     const onMessage = (raw) => {
       const message = JSON.parse(raw.toString());
-      if (message.type === "player_moved" && message.player.id === app.rooms.get("town").get(
-        [...app.rooms.get("town").keys()][0]
-      )?.id) resolve(true);
+      if (message.type === "player_moved" && message.player.id === joinedA.playerId) {
+        c.off("message", onMessage);
+        resolve(true);
+      }
     };
     c.on("message", onMessage);
     setTimeout(() => { c.off("message", onMessage); resolve(false); }, 120);
   });
-  assert.equal(distantReceivedMovement, false);
+  a.send(JSON.stringify({ protocol: 1, type: "move", x: 20, y: 0, direction: "right" }));
+  assert.equal((await movedB).player.x, 20);
+  assert.equal(await distantReceivedMovement, false);
 });
