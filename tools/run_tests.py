@@ -4,7 +4,7 @@ They test the hardware/BIOS reimplementation only and need no game files.
 
 usage: python tools/run_tests.py
 """
-import glob, os, platform, subprocess, sys
+import glob, os, platform, re, subprocess, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RT = os.path.join(ROOT, 'runtime')
