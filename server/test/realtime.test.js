@@ -282,6 +282,34 @@ test("public zone directory exposes only registered world areas", async (t) => {
   assert.equal(ids.includes("private-farm"), false);
 });
 
+test("identical coordinates in separate public zones never leak movement", async (t) => {
+  const { app, url } = await startServer();
+  t.after(() => app.close());
+  const plaza = await connect(url);
+  const beach = await connect(url);
+  t.after(() => { plaza.terminate(); beach.terminate(); });
+
+  await join(plaza, "town/plaza", "Plaza Farmer");
+  await join(beach, "town/beach", "Beach Farmer");
+
+  let leaked = false;
+  const onMessage = (raw) => {
+    const event = JSON.parse(raw.toString());
+    if (event.type === "player_moved") leaked = true;
+  };
+  beach.on("message", onMessage);
+  plaza.send(JSON.stringify({
+    protocol: 1, type: "move", inputSequence: 1,
+    x: 25, y: 10, direction: "right"
+  }));
+  await new Promise((resolve) => setTimeout(resolve, 120));
+  beach.off("message", onMessage);
+  assert.equal(leaked, false);
+  assert.equal(app.rooms.get("town/plaza").size, 1);
+  assert.equal(app.rooms.get("town/beach").size, 1);
+});
+
+
 test("server rejects arbitrary client-created zone identifiers", async (t) => {
   const { app, url } = await startServer();
   t.after(() => app.close());
