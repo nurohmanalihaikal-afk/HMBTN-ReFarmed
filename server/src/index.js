@@ -8,7 +8,7 @@ const { validateFarmState } = require("./farm-domain");
 const { WebSocketServer, WebSocket } = require("ws");
 
 const DEFAULT_PORT = 8080;
-const DEFAULT_ROOM_CAP = 32; // Prototype safety cap, not the final MMO world capacity.
+const DEFAULT_ROOM_CAP = 128; // Configured admission ceiling, not a measured capacity claim.
 const DEFAULT_MAX_ROOMS = 256; // Bounds memory use from arbitrary room names.
 const MAX_NAME_LENGTH = 20;
 const MAX_CHAT_LENGTH = 300;
@@ -49,10 +49,17 @@ function publicPlayer(p) {
   return { id: p.id, name: p.name, x: p.x, y: p.y, direction: p.direction };
 }
 
-function roomSnapshot(room, center, radius) {
-  return [...room.values()]
-    .filter((p) => !center || p.id === center.id || isWithinInterest(p, center, radius))
-    .map(publicPlayer);
+function roomSnapshot(room, center, radius, spatial, cellSize) {
+  const ids = center && spatial
+    ? spatialNearby(spatial, center, cellSize || radius)
+    : room.keys();
+  const result = [];
+  for (const id of ids) {
+    const player = room.get(id);
+    if (player && (!center || player.id === center.id || isWithinInterest(player, center, radius)))
+      result.push(publicPlayer(player));
+  }
+  return result;
 }
 
 /* Spatial hash: movement fanout inspects adjacent cells, not every player in a zone. */
@@ -119,7 +126,7 @@ async function readJsonBody(req, maxBytes = 8 * 1024) {
 function createAppServer(options = {}) {
   const port = Number(options.port ?? process.env.PORT ?? DEFAULT_PORT);
   const maxPlayersPerRoom = Math.max(2, Math.min(
-    128, Number(options.maxPlayersPerRoom ?? process.env.MAX_PLAYERS_PER_ROOM ?? DEFAULT_ROOM_CAP)
+    4096, Number(options.maxPlayersPerRoom ?? process.env.MAX_PLAYERS_PER_ROOM ?? DEFAULT_ROOM_CAP)
   ));
   const maxRooms = Math.max(1, Math.min(
     1024, Number(options.maxRooms ?? process.env.MAX_ROOMS ?? DEFAULT_MAX_ROOMS)
@@ -276,11 +283,18 @@ function createAppServer(options = {}) {
     if (!roomId) return;
     const room = rooms.get(roomId);
     if (room) {
+      const spatial = roomSpatial.get(roomId);
       const leavingPlayer = room.get(ws.playerId);
-      spatialRemove(roomSpatial.get(roomId), leavingPlayer);
+      const affected = leavingPlayer
+        ? spatialNearby(spatial, leavingPlayer, interestRadius) : new Set();
+      spatialRemove(spatial, leavingPlayer);
       room.delete(ws.playerId);
-      for (const peer of room.values()) {
-        send(peer.ws, { type: "player_left", playerId: ws.playerId, players: roomSnapshot(room) });
+      for (const id of affected) {
+        const peer = room.get(id);
+        if (peer && leavingPlayer && isWithinInterest(peer, leavingPlayer, interestRadius)) {
+          send(peer.ws, { type: "player_left", playerId: ws.playerId,
+            players: roomSnapshot(room, peer, interestRadius, spatial, interestRadius) });
+        }
       }
       if (room.size === 0) {
         rooms.delete(roomId);
@@ -400,12 +414,14 @@ function createAppServer(options = {}) {
         spatialAdd(spatial, player, interestRadius);
         activePlayers.set(ws.playerId, ws);
         send(ws, { type: "joined", room: roomId, zoneId: roomId, zone: PUBLIC_ZONES[roomId], playerId: ws.playerId,
-          players: roomSnapshot(room, player, interestRadius) });
-        for (const peer of room.values()) {
-          if (peer.id !== ws.playerId && isWithinInterest(peer, player, interestRadius)) {
+          players: roomSnapshot(room, player, interestRadius, spatial, interestRadius) });
+        for (const id of spatialNearby(spatial, player, interestRadius)) {
+          if (id === ws.playerId) continue;
+          const peer = room.get(id);
+          if (peer && isWithinInterest(peer, player, interestRadius)) {
             send(peer.ws, {
               type: "player_joined", player: publicPlayer(player),
-              players: roomSnapshot(room, peer, interestRadius)
+              players: roomSnapshot(room, peer, interestRadius, spatial, interestRadius)
             });
           }
         }
