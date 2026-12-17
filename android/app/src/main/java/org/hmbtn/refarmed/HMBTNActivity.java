@@ -18,6 +18,7 @@ import java.security.MessageDigest;
 
 public class HMBTNActivity extends SDLActivity {
     private static final String TAG = "HMBTN";
+    private static final long REMOTE_ROSTER_SYNC_INTERVAL_MS = 200L;
     private boolean gameDataReady;
 
     /* Returns a stable binary snapshot: count (u32 LE), generation (u64 LE), then 11-byte field records. */
@@ -37,7 +38,7 @@ public class HMBTNActivity extends SDLActivity {
             if (!remoteRosterSyncRunning) return;
             if (multiplayer != null)
                 nativeSetRemotePlayers(multiplayer.getVisiblePlayersBinary());
-            if (remoteRosterSyncRunning) multiplayerHandler.postDelayed(this, 200L);
+            if (remoteRosterSyncRunning) multiplayerHandler.postDelayed(this, REMOTE_ROSTER_SYNC_INTERVAL_MS);
         }
     };
 
