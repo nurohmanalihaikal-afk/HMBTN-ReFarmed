@@ -235,7 +235,10 @@ int ship_bin_refuses(CPU *c, int32_t fs, int32_t ts, int32_t fp, int32_t tp) {
         /* Menu slots are 0-16 (0-8 inventory, 9-16 storage); pages
          * cannot be negative. Reject malformed indices before MENU_PLACE. */
         if (slot[k] < 0 || slot[k] > 16 || page[k] < 0) return 1;
-        if (slot[k] >= 9 && page[k] * 8 + slot[k] - 9 >= BIN_PLACES) return 1;
+        /* Storage has 24 places across three 8-slot pages. Bound the page
+         * before multiplying so hostile/corrupt page values cannot overflow. */
+        if (slot[k] >= 9 && (page[k] >= (BIN_PLACES / 8) ||
+                             page[k] * 8 + slot[k] - 9 >= BIN_PLACES)) return 1;
     }
     for (int k = 0; k < 2; k++) {       /* what lands in the storage: from's to a place there, to's back */
         if (slot[1 - k] < 9 || slot[k] >= 9) continue;
