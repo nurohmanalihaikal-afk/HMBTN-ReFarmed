@@ -1504,7 +1504,14 @@ static void present(int w, int h, int wide, bool same) {
     if (vkp) {
         hd_vk(0, w > 0 && main_gpu ? hd_get(hd_main_view2) : 0);
         vk_size(0, win);
+#ifdef __ANDROID__
+        int out_w = 0, out_h = 0;
+        SDL_Vulkan_GetDrawableSize(win, &out_w, &out_h);
+        double output_aspect = out_h > 0 ? (double)out_w / (double)out_h : display_aspect(w, h, wide);
+        vkr_present(0, main_gpu ? 0 : -1, main_gpu ? NULL : frame_px, w, h, output_aspect, g_cfg.scaling);
+#else
         vkr_present(0, main_gpu ? 0 : -1, main_gpu ? NULL : frame_px, w, h, display_aspect(w, h, wide), g_cfg.scaling);
+#endif
         return;
     }
 #endif
@@ -1515,10 +1522,16 @@ static void present(int w, int h, int wide, bool same) {
     SDL_GetRendererOutputSize(ren, &ww, &wh);
     if (w > 0 && h > 0) {
         if (!same) SDL_UpdateTexture(tex, &src, frame_px, w * 4);   /* same: tex holds it already */
+#ifdef __ANDROID__
+        /* Mobile fullscreen mode: fill the complete drawable in both orientations.
+         * The original 4:3 game image is stretched slightly rather than letterboxed. */
+        dst = (SDL_Rect){ 0, 0, ww, wh };
+#else
         double aspect = display_aspect(w, h, wide);
         int dw = ww, dh = (int)(ww / aspect);
         if (dh > wh) { dh = wh; dw = (int)(wh * aspect); }
         dst = (SDL_Rect){ (ww - dw) / 2, (wh - dh) / 2, dw, dh };
+#endif
         SDL_SetTextureScaleMode(tex, g_cfg.scaling == SCALING_SHARP ? SDL_ScaleModeNearest : SDL_ScaleModeLinear);
         if (g_cfg.scaling == SCALING_SHARP_BILINEAR && pre_ok) {
             /* enlarge by whole numbers with sharp pixels to at least the output size, then let the
