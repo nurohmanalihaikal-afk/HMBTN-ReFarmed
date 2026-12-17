@@ -1,7 +1,7 @@
 "use strict";
 
 const MAX_STATE_BYTES = 256 * 1024;
-const MAX_PLOTS = 1024;
+const MAX_FIELDS = 1391;
 const MAX_ANIMALS = 32;
 const MAX_INVENTORY_SLOTS = 256;
 const BUILDINGS = new Set(["coop", "kitchen", "barn", "big_house", "greenhouse"]);
@@ -34,20 +34,21 @@ function validateFarmState(state) {
     if (typeof state.buildings[key] !== "boolean") fail("buildings." + key + " must be boolean");
   }
 
-  if (!Array.isArray(state.plots) || state.plots.length > MAX_PLOTS) fail("plots must be an array of at most 1024 entries");
-  const plotIds = new Set();
-  for (const [index, plot] of state.plots.entries()) {
-    plainObject(plot, "plots[" + index + "]");
-    if (typeof plot.id !== "string" || !/^[a-zA-Z0-9_-]{1,40}$/.test(plot.id) || plotIds.has(plot.id)) {
-      fail("plots[" + index + "].id is invalid or duplicated");
+  if (!Array.isArray(state.fields) || state.fields.length > MAX_FIELDS) fail("fields must be an array of at most 1391 entries");
+  const fieldIds = new Set();
+  for (const [index, field] of state.fields.entries()) {
+    plainObject(field, "fields[" + index + "]");
+    if (!["farm", "greenhouse"].includes(field.region)) fail("fields[" + index + "].region is invalid");
+    const maxX = field.region === "farm" ? 44 : 6;
+    const maxRow = field.region === "farm" ? 24 : 37;
+    integer(field.x, 0, maxX, "fields[" + index + "].x");
+    integer(field.row, 0, maxRow, "fields[" + index + "].row");
+    const key = field.region + ":" + field.x + ":" + field.row;
+    if (fieldIds.has(key)) fail("Duplicate field coordinate " + key);
+    fieldIds.add(key);
+    if (typeof field.recordHex !== "string" || !/^[a-fA-F0-9]{16}$/.test(field.recordHex)) {
+      fail("fields[" + index + "].recordHex must contain exactly 8 bytes");
     }
-    plotIds.add(plot.id);
-    integer(plot.x, -256, 256, "plots[" + index + "].x");
-    integer(plot.z, -256, 256, "plots[" + index + "].z");
-    integer(plot.seedItemId, 1, 65535, "plots[" + index + "].seedItemId");
-    integer(plot.growthStage, 0, 15, "plots[" + index + "].growthStage");
-    if (typeof plot.watered !== "boolean") fail("plots[" + index + "].watered must be boolean");
-    integer(plot.plantedDay, 0, 3650000, "plots[" + index + "].plantedDay");
   }
 
   if (!Array.isArray(state.animals) || state.animals.length > MAX_ANIMALS) fail("animals must be an array of at most 32 entries");
@@ -97,7 +98,7 @@ function emptyFarmState() {
     farmName: "",
     money: 0,
     buildings: { coop: false, kitchen: false, barn: false, big_house: false, greenhouse: false },
-    plots: [],
+    fields: [],
     animals: [],
     inventory: []
   };
