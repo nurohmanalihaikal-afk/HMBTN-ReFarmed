@@ -57,6 +57,23 @@ def touch_layout_consistent():
     return ''
 
 
+def android_installer_recovery_safe():
+    """Ensure an installed PAK is verified before its recovery backup can be discarded."""
+    src = open(os.path.join(ROOT, 'android', 'app', 'src', 'main', 'java',
+                            'org', 'hmbtn', 'refarmed', 'HMBTNActivity.java'),
+               encoding='utf-8').read()
+    expected = src.find('byte[] expectedHash = expected.digest();')
+    verified = src.find('if (target.isFile() && MessageDigest.isEqual(expectedHash, sha256(target)))')
+    backup_delete = src.find('if (backup.exists() && !backup.delete())')
+    recovery = src.find('if (!target.isFile() && backup.isFile() && !backup.renameTo(target))')
+    retry_recovery = src.find('if (backup.isFile()) {', verified + 1)
+    if min(expected, verified, backup_delete, recovery, retry_recovery) < 0:
+        return 'PAK verification or backup-recovery guard is missing'
+    if not (expected < recovery < verified < backup_delete < retry_recovery):
+        return 'backup cleanup must follow hash verification; recovery must precede replacement'
+    return ''
+
+
 def fetch_fallback():
     """fetch_deps.py tries the next source when one is down or sends the wrong file, and fails cleanly
     when all do (fake downloads, nothing leaves this PC); '' when it does"""
@@ -114,6 +131,11 @@ def main():
                             layout_problem or 'rendering and hitboxes share shoulder geometry'))
     if layout_problem:
         failed.append('touch_layout')
+    installer_problem = android_installer_recovery_safe()
+    print('%-16s %s  %s' % ('android_installer', 'FAIL' if installer_problem else 'ok  ',
+                            installer_problem or 'verified PAK keeps its recovery backup'))
+    if installer_problem:
+        failed.append('android_installer')
     problem = fetch_fallback()
     print('%-16s %s  %s' % ('fetch_fallback', 'FAIL' if problem else 'ok  ',
                             problem or 'a dead or wrong mirror is skipped'))
