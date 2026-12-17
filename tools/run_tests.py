@@ -158,7 +158,7 @@ def p2_machine_state():
     # present in the in-memory machine snapshot.
     savestate = open(os.path.join(RT, 'savestate.c'), encoding='utf-8').read()
     init_start = savestate.find('static int init(void)')
-    init_end = savestate.find('\\n}', init_start)
+    init_end = savestate.find('\n}', init_start)
     init_body = savestate[init_start:init_end] if init_start >= 0 and init_end >= 0 else ''
     if not init_body or 'machine_parts(add);' not in init_body:
         return 'save-state initialization must register all machine parts'
@@ -171,12 +171,12 @@ def p2_machine_state():
     # The generic save/load loops must copy every registered part, including p2.*
     # and p2_buttons, in both directions; registration alone is not enough.
     snap_start = savestate.find('static void snap(uint8_t *b)')
-    snap_end = savestate.find('\\n}', snap_start)
+    snap_end = savestate.find('\n}', snap_start)
     snap_body = savestate[snap_start:snap_end] if snap_start >= 0 and snap_end >= 0 else ''
     if not snap_body or 'for (int i = 0; i < nparts; i++)' not in snap_body or 'memcpy(b + part[i].off, part[i].p, part[i].n)' not in snap_body:
         return 'save snapshots must copy every registered machine part'
     unsnap_start = savestate.find('static void unsnap(const uint8_t *b)')
-    unsnap_end = savestate.find('\\n}', unsnap_start)
+    unsnap_end = savestate.find('\n}', unsnap_start)
     unsnap_body = savestate[unsnap_start:unsnap_end] if unsnap_start >= 0 and unsnap_end >= 0 else ''
     if not unsnap_body or 'for (int i = 0; i < nparts; i++)' not in unsnap_body or 'memcpy(part[i].p, b + part[i].off, part[i].n)' not in unsnap_body:
         return 'load snapshots must restore every registered machine part'
