@@ -23,13 +23,24 @@ public class HMBTNActivity extends SDLActivity {
     /* Returns a stable binary snapshot: count (u32 LE), generation (u64 LE), then 11-byte field records. */
     public static native byte[] nativeReadFarmSnapshot();
     public static native int[] nativeReadPlayerPosition();
+    public static native void nativeSetRemotePlayers(byte[] snapshot);
     private HMBTNNetwork multiplayer;
     private final Handler multiplayerHandler = new Handler(Looper.getMainLooper());
     private boolean positionSyncRunning;
+    private boolean remoteRosterSyncRunning;
     private int trackedMapId = Integer.MIN_VALUE;
     private int expectedMultiplayerMapId = Integer.MIN_VALUE;
     private int lastPlayerX;
     private int lastPlayerZ;
+    private final Runnable multiplayerRosterPoll = new Runnable() {
+        @Override public void run() {
+            if (!remoteRosterSyncRunning) return;
+            if (multiplayer != null)
+                nativeSetRemotePlayers(multiplayer.getVisiblePlayersBinary());
+            if (remoteRosterSyncRunning) multiplayerHandler.postDelayed(this, 200L);
+        }
+    };
+
     private final Runnable multiplayerPositionPoll = new Runnable() {
         @Override public void run() {
             if (!positionSyncRunning) return;
@@ -77,6 +88,7 @@ public class HMBTNActivity extends SDLActivity {
         stopMultiplayerPositionSync();
         multiplayer.connect(wssUrl, sessionToken, zoneId, displayName, new HMBTNNetwork.Listener() {
             @Override public void onConnected() {
+                startRemoteRosterSync();
                 startMultiplayerPositionSync();
                 if (listener != null) listener.onConnected();
             }
@@ -84,10 +96,12 @@ public class HMBTNActivity extends SDLActivity {
                 if (listener != null) listener.onMessage(message);
             }
             @Override public void onFailure(String reason) {
+                stopRemoteRosterSync();
                 stopMultiplayerPositionSync();
                 if (listener != null) listener.onFailure(reason);
             }
             @Override public void onClosed() {
+                stopRemoteRosterSync();
                 stopMultiplayerPositionSync();
                 if (listener != null) listener.onClosed();
             }
@@ -107,6 +121,18 @@ public class HMBTNActivity extends SDLActivity {
         return multiplayer == null ? "[]" : multiplayer.getVisiblePlayers().toString();
     }
 
+    private void startRemoteRosterSync() {
+        stopRemoteRosterSync();
+        remoteRosterSyncRunning = true;
+        multiplayerHandler.post(multiplayerRosterPoll);
+    }
+
+    private void stopRemoteRosterSync() {
+        remoteRosterSyncRunning = false;
+        multiplayerHandler.removeCallbacks(multiplayerRosterPoll);
+        nativeSetRemotePlayers(new byte[] {0, 0});
+    }
+
     private void startMultiplayerPositionSync() {
         stopMultiplayerPositionSync();
         trackedMapId = Integer.MIN_VALUE;
@@ -124,6 +150,7 @@ public class HMBTNActivity extends SDLActivity {
     }
 
     public synchronized void disconnectMultiplayer() {
+        stopRemoteRosterSync();
         stopMultiplayerPositionSync();
         if (multiplayer != null) multiplayer.disconnect();
     }
