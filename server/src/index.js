@@ -76,6 +76,8 @@ function createAppServer(options = {}) {
     Number(options.maxConnections ?? process.env.MAX_CONNECTIONS ?? DEFAULT_MAX_CONNECTIONS)
   ));
   const rooms = new Map();
+  // One authenticated farmer may own only one live world connection at a time.
+  const activePlayers = new Map();
   const sessionRegistry = options.sessionRegistry || null;
   const requireSession = options.requireSession === true;
   if (requireSession && (!sessionRegistry || typeof sessionRegistry.resolve !== "function")) {
@@ -131,6 +133,7 @@ function createAppServer(options = {}) {
       if (room.size === 0) rooms.delete(roomId);
     }
     ws.roomId = null;
+    if (activePlayers.get(ws.playerId) === ws) activePlayers.delete(ws.playerId);
   }
 
   wss.on("connection", (ws) => {
@@ -179,6 +182,10 @@ function createAppServer(options = {}) {
         if (!roomId || !PUBLIC_ZONES[roomId]) {
           return send(ws, { type: "error", code: "INVALID_ZONE", available: Object.keys(PUBLIC_ZONES) });
         }
+        const activeConnection = activePlayers.get(ws.playerId);
+        if (activeConnection && activeConnection !== ws) {
+          return send(ws, { type: "error", code: "PLAYER_ALREADY_CONNECTED" });
+        }
         const existingRoom = rooms.get(roomId);
         const existingPlayer = existingRoom && existingRoom.get(ws.playerId);
         if (existingPlayer && existingPlayer.ws !== ws) {
@@ -208,6 +215,7 @@ function createAppServer(options = {}) {
         ws.name = name;
         const player = { id: ws.playerId, name, x: 0, y: 0, direction: "down", ws };
         room.set(ws.playerId, player);
+        activePlayers.set(ws.playerId, ws);
         send(ws, { type: "joined", room: roomId, zoneId: roomId, zone: PUBLIC_ZONES[roomId], playerId: ws.playerId,
           players: roomSnapshot(room, player, interestRadius) });
         for (const peer of room.values()) {
