@@ -123,11 +123,15 @@ int gh_field_at(CPU *c) {
 /* the greenhouse's rows in 8011E090 (slti v1, a2, 7: the place's row, 19 at most), in the things
  * drawn (800DA358: all the rows) and the night's (the height at sp+24) */
 uint32_t gh_row_ok(uint32_t y, uint32_t ok) {
-    return big() ? (int32_t)(int16_t)y < GH_ROWS : ok;
+    if (!big()) return ok;
+    int row = (int16_t)y;
+    return row >= 0 && row < GH_ROWS;
 }
 
 uint32_t gh_draw_row_ok(uint32_t y, uint32_t ok) {
-    return big() ? (int32_t)(int16_t)y < rows_now() : ok;
+    if (!big()) return ok;
+    int row = (int16_t)y;
+    return row >= 0 && row < rows_now();
 }
 
 /* a field drawn by lot among the greenhouse's (49), its address worked out from the number */
@@ -243,9 +247,9 @@ void gh_draw_pos(CPU *c) {
 /* 8011E1E8 (column, row, look) paints a field's floor polygon: its slot in the fields' table
  * (v1 = a3 + 4 (45 row + column), a3 the table's base - 13832) */
 uint32_t gh_paint_slot(CPU *c, uint32_t slot) {
-    int y = (int16_t)c->r[5];
-    if (y < GH_ROWS || !big()) return slot;
-    return prim_slot((int16_t)c->r[8], y) - 13832u;
+    int y = (int16_t)c->r[5], x = (int16_t)c->r[8];
+    if (!big() || x < 0 || x >= GH_COLS || y < GH_ROWS || y >= rows_now()) return slot;
+    return prim_slot(x, y) - 13832u;
 }
 
 static void empty_fields(uint32_t from, uint32_t to) {
