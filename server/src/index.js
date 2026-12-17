@@ -16,9 +16,16 @@ const MOVE_INTERVAL_MS = 40; // At most 25 accepted movement updates/second/play
 const CHAT_WINDOW_MS = 5000;
 const CHAT_WINDOW_LIMIT = 5;
 const DEFAULT_MAX_CONNECTIONS = 2000; // Safety ceiling, not a measured capacity claim.
+const MAX_BUFFERED_BYTES = 256 * 1024; // Disconnect slow consumers before queues grow without bound.
 
 function send(ws, payload) {
-  if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(payload));
+  if (ws.readyState !== WebSocket.OPEN) return false;
+  if (ws.bufferedAmount > MAX_BUFFERED_BYTES) {
+    ws.close(1013, "Slow consumer");
+    return false;
+  }
+  ws.send(JSON.stringify(payload));
+  return true;
 }
 
 function roomSnapshot(room) {
@@ -244,4 +251,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { createAppServer };
+module.exports = { createAppServer, send, MAX_BUFFERED_BYTES };
