@@ -66,11 +66,6 @@ static uint16_t touch_map(float x, float y, uint16_t previous, int stick_active)
     int s = (w < h ? w : h) / 8;
     if (s < 44) s = 44;
 
-    /* Once a finger grabs the virtual stick, keep routing that finger to the
-     * stick even when it is dragged beyond the visible circle. It is released
-     * only on SDL_FINGERUP, not when it crosses the circle boundary. */
-    if (previous & 0x0000) { /* reserved; stick ownership is tracked per finger below */ }
-
     /* Shoulder buttons: two compact, clearly separated hit areas per side. */
     int sw = s * 13 / 10, sh = s * 3 / 4, gap = s / 5, top = h / 12;
     SDL_Rect l1 = {w/20, top, sw, sh};
