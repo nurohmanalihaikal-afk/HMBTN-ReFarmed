@@ -92,7 +92,7 @@ Implemented on `android-port-from-main`:
 - Android now keeps a concurrent, ID-keyed roster of remote farmers visible in the current server interest set.
 - The roster is initialized from the authoritative `joined.players` snapshot and updated by `player_joined`, `player_entered`, and `player_moved`; `player_left` removes the farmer.
 - `HMBTNActivity.getVisibleMultiplayerPlayersJson()` exposes a JSON snapshot for the native scene/rendering layer. It is a data bridge, not yet an in-scene avatar renderer.
-- Server integration coverage now includes 24 concurrent clients joining the same public zone and receiving movement fanout. This is a functional test, not a load/capacity benchmark.
+- Server integration coverage now includes 100 concurrent clients joining the same public zone and receiving movement fanout. This is a functional test, not a load/capacity benchmark.
 - Current room and process limits remain prototype guardrails. Production scale requires spatially partitioned zone workers, shared presence/session infrastructure, reconnect handoff, and measured load testing.
 
 
@@ -101,7 +101,7 @@ Implemented on `android-port-from-main`:
 - Public-zone movement fanout now uses a spatial hash keyed by world-coordinate cells. Each movement checks the 3×3 neighboring cells around the old and new position, then applies the exact circular interest-radius test.
 - Player join/leave and movement update the spatial index; empty cells and empty zone indexes are removed.
 - This reduces per-movement recipient discovery from scanning every player in the zone to inspecting nearby spatial buckets. Join snapshots still scan the room and should be optimized separately if profiling shows they are hot.
-- The 24-client integration test checks same-zone presence and movement delivery. It does not establish production capacity or prove horizontal scaling.
+- The 100-client integration test checks same-zone presence and movement delivery. It does not establish production capacity or prove horizontal scaling.
 - Do not raise the configured room cap as a substitute for zone-worker sharding and load testing.
 
 
