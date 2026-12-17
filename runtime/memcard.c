@@ -49,12 +49,30 @@ bool memcard_load(int slot, const char *path) {
     FILE *f = fopen(path, "rb");
     if (f) {
         size_t n = fread(card[slot], 1, 0x20000, f);
+        int read_error = ferror(f);
         fclose(f);
-        if (n == 0x20000 && card[slot][0] == 'M' && card[slot][1] == 'C') {
+        if (n == 0x20000 && !read_error &&
+            card[slot][0] == 'M' && card[slot][1] == 'C') {
             LOGI("memory card %d: %s", slot + 1, path);
             return true;
         }
-        LOGW("memory card %s is not a valid 128KB image; formatting a new one", path);
+
+        /* Never destroy an existing save image just because it is truncated or damaged.
+         * Keep the original under a unique recovery name before creating a fresh card. */
+        char recovery[1100];
+        int suffix = 0;
+        do {
+            if (suffix == 0)
+                snprintf(recovery, sizeof recovery, "%s.corrupt", path);
+            else
+                snprintf(recovery, sizeof recovery, "%s.corrupt.%d", path, suffix);
+            suffix++;
+        } while (suffix < 1000 && access(recovery, F_OK) == 0);
+        if (access(recovery, F_OK) == 0 || rename(path, recovery) != 0) {
+            LOGE("cannot preserve invalid memory card %s: %s", path, strerror(errno));
+            return false;
+        }
+        LOGW("invalid memory card preserved as %s; formatting a replacement", recovery);
     }
     format_card(card[slot]);
     card_dirty[slot] = true;
