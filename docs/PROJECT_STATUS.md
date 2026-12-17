@@ -3,7 +3,7 @@
 Last updated: 2026-12-17
 
 ## Project goal
-Port Harvest Moon: Back to Nature ReFarmed to a native Android APK first. Improve mobile presentation, controls, app identity, language experience, and save reliability. Defer online mass multiplayer until Android gameplay is stable. Multiplayer remains a required later milestone and must integrate with the actual game runtime, not remain a separate web demo.
+Port Harvest Moon: Back to the Nature ReFarmed project to a native Android APK first. Improve mobile presentation, controls, app identity, language experience, and save reliability. Defer online mass multiplayer until Android gameplay is stable. Multiplayer remains a required later milestone and must integrate with the actual game runtime, not remain a separate web demo.
 
 ## Repository
 - Repository: https://github.com/nurohmanalihaikal-afk/HMBTN-ReFarmed
@@ -14,10 +14,13 @@ Port Harvest Moon: Back to Nature ReFarmed to a native Android APK first. Improv
 
 ## Verified baseline
 - Android native project and SDL2 integration exist.
-- User confirms virtual D-pad directions left, right, and up work; Start and Select also work on the current installed build.
-- Down direction and face buttons (Triangle, Circle, Cross, Square) still need explicit confirmation.
+- User confirms virtual D-pad left, right, and up work on the current installed build.
+- User confirms Start and Select work.
+- User confirms the four face buttons (Triangle, Circle, Cross, Square) respond in the character-name, birthday/date-of-birth, and farm-name selection screens.
+- The face-button controls have not yet been confirmed across normal gameplay and all menus.
+- D-pad down and simultaneous multi-touch still need explicit testing.
 - User reports the virtual-button hit areas no longer activate far outside the visible buttons after the latest adjustment.
-- A debug APK was built and launched on the user's Android phone; it reached gameplay.
+- A debug APK was built and launched on the user's Android phone; it reached gameplay and character setup.
 - Remaining visual issue: game viewport has unused black areas; needs measurement and adjustment on the actual device.
 - Android app-private save/data path exists in `runtime/main.c`.
 - Android document picker exists in `android/app/src/main/java/org/hmbtn/refarmed/HMBTNActivity.java`.
@@ -28,7 +31,7 @@ Phase 1: Android gameplay presentation and usability.
 
 ## Priority backlog
 1. Fix game viewport sizing / black unused areas on the actual Android screen.
-2. Verify D-pad down and all four face buttons; verify simultaneous multi-touch.
+2. Verify D-pad down and all controls during normal gameplay; verify simultaneous multi-touch.
 3. Rebuild and test the latest immersive fullscreen/orientation changes if they are not already present in the installed APK.
 4. Verify Indonesian translation packaging and activation; do not assume desktop translation support automatically works on Android.
 5. Test data-pack installation, save creation, app restart, and save persistence.
