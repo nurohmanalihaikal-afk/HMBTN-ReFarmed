@@ -25,6 +25,8 @@
 uint16_t g_pad_buttons[2];
 bool g_pad_connected[2];
 
+static SDL_Window *win;
+
 #ifdef __ANDROID__
 /* Multi-touch virtual DualShock controls. Coordinates are normalized to the SDL window. */
 typedef struct { SDL_FingerID id; uint16_t buttons; } TouchPadFinger;
@@ -78,6 +80,7 @@ static uint16_t touch_map(float x, float y) {
         if (dx*dx + dy*dy <= hit*hit) return buttons[i];
     }
     return 0;
+}
 
 static void touch_update(const SDL_TouchFingerEvent *ev, int released) {
     int slot = -1, free_slot = -1;
@@ -99,7 +102,6 @@ static void touch_update(const SDL_TouchFingerEvent *ev, int released) {
 }
 #endif
 
-static SDL_Window *win;
 static void update_title(void);
 static SDL_Renderer *ren;
 static SDL_Texture *tex;
