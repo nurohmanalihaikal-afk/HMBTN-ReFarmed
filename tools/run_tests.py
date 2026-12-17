@@ -45,14 +45,14 @@ def touch_layout_consistent():
     """Ensure rendered shoulder buttons and their hitboxes share one geometry helper."""
     import re
     src = open(os.path.join(RT, 'platform_sdl.c'), encoding='utf-8').read()
-    helper = re.search(r'static void touch_shoulder_rects\\([^)]*\\)\\s*\\{(.*?)\\n\\}', src, re.S)
+    helper = re.search(r'static void touch_shoulder_rects\([^)]*\)\s*\{(.*?)\n\}', src, re.S)
     if not helper:
         return 'shared shoulder geometry helper is missing'
     body = helper.group(1)
     required = ('right_top = h / 5', 'out[2] =', 'out[3] =')
     if any(token not in body for token in required):
         return 'right shoulder geometry no longer places R1/R2 below the HUD'
-    if len(re.findall(r'touch_shoulder_rects\\s*\\(', src)) < 3:
+    if len(re.findall(r'touch_shoulder_rects\s*\(', src)) < 3:
         return 'drawing and hit testing must both call touch_shoulder_rects'
     return ''
 
