@@ -136,7 +136,7 @@ def p2_machine_state():
         return 'farmer-two state inventory is missing'
     fields = re.findall(r'X\((\w+)\)', macro.group(1))
     start = p2.find('void p2_machine(MachineAdd add)')
-    end = p2.find('\\n}', start)
+    end = p2.find('\n}', start)
     body = p2[start:end]
     if start < 0 or end < 0 or 'STATE(ADD)' not in body:
         return 'farmer-two state inventory must be registered by p2_machine'
@@ -145,13 +145,15 @@ def p2_machine_state():
               'trade_vram_frame', 'su_area', 'su_x', 'su_z', 'su_pending',
               'away', 'doors_before', 'on_farm')
     for name in extras:
-        if not re.search(r'\\bADD\\(' + re.escape(name) + r'\\)', body):
+        if 'ADD(' + name + ')' not in body:
             return 'farmer-two machine snapshot is missing ' + name
     if len(fields) != len(set(fields)):
         return 'farmer-two state inventory contains duplicate fields'
-    if 'p2_machine(add);' not in machine[machine.find('void machine_parts'):]:
+    machine_start = machine.find('void machine_parts')
+    if machine_start < 0 or 'p2_machine(add);' not in machine[machine_start:]:
         return 'machine snapshots must include farmer-two state'
     return ''
+
 
 def marks_machine_state():
     """Keep the daily horse-care reminder in machine/save-state snapshots."""
