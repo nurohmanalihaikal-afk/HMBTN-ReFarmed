@@ -33,6 +33,10 @@ Logical records (database technology is deliberately not selected yet):
 
 The client sends an intent, not a replacement copy of authoritative inventory, wallet or farm state. Server transactions validate ownership, constraints and expected revision before committing changes. Currency and item transfers must be atomic and auditable.
 
+### Private-farm snapshot boundary
+
+The current version-1 snapshot preserves BTN field records as eight raw guest-memory bytes (16 hexadecimal characters) with explicit farm/greenhouse grid coordinates. Main-farm bounds are 45 × 25; greenhouse bounds are 7 × 38, including documented expansion rows. This is intentionally lossless while the non-empty field bit layout is still being traced. Do not treat the raw record as a trusted gameplay command or infer seed/growth/watering semantics from it. The server validates encoding, bounds, uniqueness and revision, but authoritative crop simulation still requires decoded game rules and a server-owned command model. The source map is in `docs/BTN_FARM_STATE_MAPPING.md`.
+
 ## 3. Shared world vs private farm
 
 - Mineral Town is a shared logical world. Its realtime simulation is divided into zones/instances behind the service boundary.
