@@ -25,11 +25,11 @@ The current network representation is deliberately lossless:
   "region": "greenhouse",
   "x": 2,
   "row": 9,
-  "recordHex": "6700670000000000"
+  "recordHex": "6701670100000000"
 }
 ```
 
-`recordHex` is an opaque byte-preserving value, not a decoded crop description. The runtime's empty-field initializer writes halfword value 359 at offsets +0 and +2, zero at +4, +5 and +6..+7. This does not prove the meaning of non-empty values. Do not decode seed, watering, growth, harvest or fertilizer fields until the game routines that write/read those bytes have been traced.
+`recordHex` is an opaque byte-preserving value in guest-memory byte order (little-endian on this PS1 runtime), not a decoded crop description. The runtime's empty-field initializer writes halfword value 359 (bytes `67 01`) at offsets +0 and +2, then zero at +4, +5 and +6..+7. This does not prove the meaning of non-empty values. Do not decode seed, watering, growth, harvest or fertilizer fields until the game routines that write/read those bytes have been traced.
 
 ## Confirmed guest-memory sources
 
