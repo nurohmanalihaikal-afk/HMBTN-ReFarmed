@@ -111,7 +111,7 @@ def friends_machine_state():
     friends = open(os.path.join(RT, 'friends.c'), encoding='utf-8').read()
     machine = open(os.path.join(RT, 'machine.c'), encoding='utf-8').read()
     start = friends.find('void friends_machine(MachineAdd add)')
-    end = friends.find('\\n}', start)
+    end = friends.find('\n}', start)
     body = friends[start:end]
     required = ('bday_n, sizeof bday_n', 'bday_alone, sizeof bday_alone',
                 'bday_names, sizeof bday_names')
