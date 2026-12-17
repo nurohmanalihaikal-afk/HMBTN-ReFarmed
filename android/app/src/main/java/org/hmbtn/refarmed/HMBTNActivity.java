@@ -1,6 +1,8 @@
 package org.hmbtn.refarmed;
 
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.content.pm.ActivityInfo;
 import android.util.Log;
 import android.view.View;
@@ -20,13 +22,62 @@ public class HMBTNActivity extends SDLActivity {
 
     /* Returns a stable binary snapshot: count (u32 LE), generation (u64 LE), then 11-byte field records. */
     public static native byte[] nativeReadFarmSnapshot();
+    public static native int[] nativeReadPlayerPosition();
     private HMBTNNetwork multiplayer;
+    private final Handler multiplayerHandler = new Handler(Looper.getMainLooper());
+    private boolean positionSyncRunning;
+    private int trackedMapId = Integer.MIN_VALUE;
+    private int lastPlayerX;
+    private int lastPlayerZ;
+    private final Runnable multiplayerPositionPoll = new Runnable() {
+        @Override public void run() {
+            if (!positionSyncRunning) return;
+            int[] position = nativeReadPlayerPosition();
+            if (position != null && position.length == 3) {
+                int mapId = position[0], x = position[1], z = position[2];
+                if (trackedMapId == Integer.MIN_VALUE) {
+                    trackedMapId = mapId;
+                    lastPlayerX = x;
+                    lastPlayerZ = z;
+                } else if (mapId != trackedMapId) {
+                    stopMultiplayerPositionSync();
+                    Log.i(TAG, "Position sync paused at scene transition; map=" + mapId);
+                } else if (x != lastPlayerX || z != lastPlayerZ) {
+                    int dx = x - lastPlayerX, dz = z - lastPlayerZ;
+                    String direction;
+                    if (Math.abs(dx) >= Math.abs(dz)) direction = dx >= 0 ? "right" : "left";
+                    else direction = dz >= 0 ? "down" : "up";
+                    sendMultiplayerMove(x, z, direction);
+                    lastPlayerX = x;
+                    lastPlayerZ = z;
+                }
+            }
+            if (positionSyncRunning) multiplayerHandler.postDelayed(this, 100L);
+        }
+    };
 
     public synchronized void connectMultiplayer(String wssUrl, String sessionToken,
                                                  String zoneId, String displayName,
                                                  HMBTNNetwork.Listener listener) {
         if (multiplayer == null) multiplayer = new HMBTNNetwork();
-        multiplayer.connect(wssUrl, sessionToken, zoneId, displayName, listener);
+        stopMultiplayerPositionSync();
+        multiplayer.connect(wssUrl, sessionToken, zoneId, displayName, new HMBTNNetwork.Listener() {
+            @Override public void onConnected() {
+                startMultiplayerPositionSync();
+                if (listener != null) listener.onConnected();
+            }
+            @Override public void onMessage(String message) {
+                if (listener != null) listener.onMessage(message);
+            }
+            @Override public void onFailure(String reason) {
+                stopMultiplayerPositionSync();
+                if (listener != null) listener.onFailure(reason);
+            }
+            @Override public void onClosed() {
+                stopMultiplayerPositionSync();
+                if (listener != null) listener.onClosed();
+            }
+        });
     }
 
     public synchronized boolean sendMultiplayerMove(int x, int y, String direction) {
@@ -37,7 +88,20 @@ public class HMBTNActivity extends SDLActivity {
         return multiplayer != null && multiplayer.sendChat(message);
     }
 
+    private void startMultiplayerPositionSync() {
+        stopMultiplayerPositionSync();
+        trackedMapId = Integer.MIN_VALUE;
+        positionSyncRunning = true;
+        multiplayerHandler.post(multiplayerPositionPoll);
+    }
+
+    private void stopMultiplayerPositionSync() {
+        positionSyncRunning = false;
+        multiplayerHandler.removeCallbacks(multiplayerPositionPoll);
+    }
+
     public synchronized void disconnectMultiplayer() {
+        stopMultiplayerPositionSync();
         if (multiplayer != null) multiplayer.disconnect();
     }
 
