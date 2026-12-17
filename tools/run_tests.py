@@ -30,6 +30,7 @@ TESTS = {
     'machine_thread_test': ['machine_thread.c'],
     'farm_snapshot_test': ['farm_snapshot.c'],
     'player_snapshot_test': ['player_snapshot.c'],
+    'remote_players_test': ['remote_players.c'],
 }
 
 
