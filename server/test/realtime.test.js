@@ -412,3 +412,26 @@ test("many clients share one zone and receive nearby movement fanout", async (t)
     clients.forEach((ws) => ws.terminate());
   }
 });
+
+
+test("spatial interest index emits enter and leave across cell boundaries", async (t) => {
+  const { app, url } = await startServer({ interestRadius: 100 });
+  t.after(() => app.close());
+  const a = await connect(url);
+  const b = await connect(url);
+  t.after(() => { a.terminate(); b.terminate(); });
+
+  await join(a, "town/plaza", "A");
+  await join(b, "town/plaza", "B");
+
+  const left = nextMessage(a, "player_left");
+  b.send(JSON.stringify({ protocol: 1, type: "move", inputSequence: 1,
+    x: 1000, y: 0, direction: "right" }));
+  assert.equal((await left).reason, "out_of_range");
+
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  const entered = nextMessage(a, "player_entered");
+  b.send(JSON.stringify({ protocol: 1, type: "move", inputSequence: 2,
+    x: 40, y: 0, direction: "left" }));
+  assert.equal((await entered).player.x, 40);
+});
