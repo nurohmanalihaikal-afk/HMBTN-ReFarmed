@@ -161,13 +161,13 @@ uint32_t fridge_menu_places(uint32_t n) {
 
 /* the page drawn (800F7A2C: a3 = s3 + page x 48, s3 the storage) */
 uint32_t fridge_menu_page(uint32_t base, uint32_t a) {
-    if (!big() || base != FRIDGE) return a;
+    if (g_view2_run || !big() || base != FRIDGE) return a;
     return more_addr(a);
 }
 
 /* a place's address (800F83E4, v0) */
 uint32_t fridge_menu_place(uint32_t a) {
-    if (!big() || MEM_R32(MENU_KIND) != KIND_FRIDGE) return a;
+    if (g_view2_run || !big() || MEM_R32(MENU_KIND) != KIND_FRIDGE) return a;
     return more_addr(a);
 }
 
@@ -196,15 +196,15 @@ void fridge_menu_tidied(void) {
 
 /* the tab kept in 0..8 (80101F6C..80101F98): v0 = tab < 9 at 80101F78 and 80101F8C, 8 at 80101F7C */
 uint32_t fridge_cook_tab_ok(uint32_t v) {
-    if (!big()) return v;
+    if (g_view2_run || !big()) return v;
     /* The extended fridge has tabs 1-16; reject corrupt negative/signed tab values too. */
     return (uint8_t)MEM_R8(COOK_TAB) < 1u + 2u * 8u;
 }
 
-uint32_t fridge_cook_last_tab(uint32_t v) { return big() ? 16u : v; }
+uint32_t fridge_cook_last_tab(uint32_t v) { return !g_view2_run && big() ? 16u : v; }
 
 /* a tab's page (80102574, s5) and a place in it (8010287C, v0) */
-uint32_t fridge_cook_addr(uint32_t a) { return big() ? more_addr(a) : a; }
+uint32_t fridge_cook_addr(uint32_t a) { return !g_view2_run && big() ? more_addr(a) : a; }
 
 /* -- TV Shopping -- */
 
