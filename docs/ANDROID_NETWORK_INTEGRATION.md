@@ -85,3 +85,12 @@ Implemented on `android-port-from-main`:
 - A map-ID change pauses movement transmission. This deliberately avoids sending coordinates from a different scene into the old zone until a verified map-to-zone directory and transition handshake are implemented.
 - Direction is inferred from the dominant coordinate delta. Axis orientation and scale still require in-game validation against the actual scene.
 - This is movement input transmission only. Remote avatar rendering, authoritative collision/anti-cheat, map-to-zone transitions, and live endpoint configuration remain unfinished.
+
+
+## Multi-player receive path
+
+- Android now keeps a concurrent, ID-keyed roster of remote farmers visible in the current server interest set.
+- The roster is initialized from the authoritative `joined.players` snapshot and updated by `player_joined`, `player_entered`, and `player_moved`; `player_left` removes the farmer.
+- `HMBTNActivity.getVisibleMultiplayerPlayersJson()` exposes a JSON snapshot for the native scene/rendering layer. It is a data bridge, not yet an in-scene avatar renderer.
+- Server integration coverage now includes 24 concurrent clients joining the same public zone and receiving movement fanout. This is a functional test, not a load/capacity benchmark.
+- Current room and process limits remain prototype guardrails. Production scale requires spatially partitioned zone workers, shared presence/session infrastructure, reconnect handoff, and measured load testing.
