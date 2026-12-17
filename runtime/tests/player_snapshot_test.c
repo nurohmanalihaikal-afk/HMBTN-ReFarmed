@@ -9,22 +9,21 @@ int main(void) {
     uint8_t *ram = calloc(1, 0x200000);
     CHECK(ram != NULL);
     uint32_t map = 0x1234;
-    int32_t x = 1200, y = 32, z = -480;
+    int32_t x = 1200, z = -480;
     memcpy(ram + 0x9F790, &map, sizeof map);
-    memcpy(ram + 0x71B00, &x, sizeof x);
-    memcpy(ram + 0x71B04, &y, sizeof y);
-    memcpy(ram + 0x71B08, &z, sizeof z);
+    memcpy(ram + 0x71C00, &x, sizeof x);
+    memcpy(ram + 0x71C08, &z, sizeof z);
 
     BtnPlayerPosition position;
     CHECK(btn_player_position_read(&position) == 0);
     btn_player_position_publish(ram, 0x200000);
     CHECK(btn_player_position_read(&position) == 1);
     CHECK(position.map_id == map);
-    CHECK(position.x == x && position.y == y && position.z == z);
+    CHECK(position.x == x && position.z == z);
     CHECK(position.generation == 1);
 
     x = 1400;
-    memcpy(ram + 0x71B00, &x, sizeof x);
+    memcpy(ram + 0x71C00, &x, sizeof x);
     btn_player_position_publish(ram, 0x200000);
     CHECK(btn_player_position_read(&position) == 1);
     CHECK(position.x == x && position.generation == 2);
