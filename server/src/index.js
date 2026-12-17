@@ -145,6 +145,7 @@ function createAppServer(options = {}) {
     ws.connectionId = crypto.randomUUID();
     ws.playerId = requireSession ? null : ws.connectionId;
     ws.session = null;
+    ws.sessionToken = null;
     ws.isAlive = true;
     ws.lastMoveAt = 0;
     ws.lastInputSequence = -1;
@@ -167,6 +168,17 @@ function createAppServer(options = {}) {
         return send(ws, { type: "error", code: "UNSUPPORTED_PROTOCOL", supported: [1] });
       }
 
+      // Revocation must take effect for already-connected sockets, not only
+      // when a client attempts its next join.
+      if (requireSession && ws.session && !sessionRegistry.resolve(ws.sessionToken)) {
+        leave(ws);
+        ws.session = null;
+        ws.sessionToken = null;
+        send(ws, { type: "error", code: "INVALID_SESSION" });
+        ws.close(1008, "Session expired or revoked");
+        return;
+      }
+
       if (msg.type === "join") {
         if (requireSession) {
           const session = sessionRegistry.resolve(msg.sessionToken);
@@ -176,6 +188,7 @@ function createAppServer(options = {}) {
           }
           ws.playerId = session.playerId;
           ws.session = { sessionId: session.sessionId, accountId: session.accountId };
+          ws.sessionToken = msg.sessionToken;
         }
         const roomId = cleanText(msg.zoneId || msg.room || "town", 40);
         const name = cleanText(msg.name || "Farmer", MAX_NAME_LENGTH) || "Farmer";
