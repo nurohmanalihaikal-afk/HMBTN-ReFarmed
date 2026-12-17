@@ -25,8 +25,9 @@ static void *worker_main(void *arg) {
     void (*entry)(void) = (void (*)(void))arg;
     pthread_mutex_lock(&lock);
     while (!turn && !stopping) pthread_cond_wait(&changed, &lock);
+    int run = !stopping;
     pthread_mutex_unlock(&lock);
-    if (!stopping) entry();
+    if (run) entry();
     pthread_mutex_lock(&lock);
     finished = 1;
     turn = 0;                 /* wake the first machine if the entry unexpectedly returns */
