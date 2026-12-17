@@ -42,6 +42,19 @@ static int touch_is_stick(float x, float y) {
     int s = (w < h ? w : h) / 8;
     if (s < 44) s = 44;
 
+    float radius = (float)(s * 15 / 10);
+    return dx * dx + dy * dy <= radius * radius;
+}
+
+static uint16_t touch_map(float x, float y, uint16_t previous, int stick_active) {
+    int w = 0, h = 0;
+    SDL_GetWindowSize(win, &w, &h);
+    if (w <= 0 || h <= 0) return 0;
+    float px = x * (float)w, py = y * (float)h;
+    int s = (w < h ? w : h) / 8;
+    if (s < 44) s = 44;
+
+    /* A finger that started on the stick remains captured while dragged. */
     if (stick_active) {
         float dx = px - w / 6.0f, dy = py - h * 3.0f / 4.0f;
         const float engage = (float)s * 0.36f;
@@ -54,17 +67,6 @@ static int touch_is_stick(float x, float y) {
         if (dy >  engage || ((dirs & PAD_DOWN) && dy >  release)) b |= PAD_DOWN;
         return b;
     }
-    float radius = (float)(s * 15 / 10);
-    return dx * dx + dy * dy <= radius * radius;
-}
-
-static uint16_t touch_map(float x, float y, uint16_t previous, int stick_active) {
-    int w = 0, h = 0;
-    SDL_GetWindowSize(win, &w, &h);
-    if (w <= 0 || h <= 0) return 0;
-    float px = x * (float)w, py = y * (float)h;
-    int s = (w < h ? w : h) / 8;
-    if (s < 44) s = 44;
 
     /* Shoulder buttons: two compact, clearly separated hit areas per side. */
     int sw = s * 13 / 10, sh = s * 3 / 4, gap = s / 5, top = h / 12;
