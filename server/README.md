@@ -31,6 +31,7 @@ Events include `joined`, `player_joined`, `player_left`, `player_moved`, `chat`,
 ## Safety baseline added
 
 - Message payload capped at 8 KiB.
+- Outbound WebSocket queues are bounded: a client buffered above 256 KiB is disconnected with code `1013` instead of allowing unbounded per-client backlog.
 - Every client message is protocol-versioned; unsupported versions are rejected before state changes.
 - Player names and chat text are length-limited and control characters are removed.
 - Movement coordinates are checked for finite values and bounded range.
@@ -41,7 +42,7 @@ Events include `joined`, `player_joined`, `player_left`, `player_moved`, `chat`,
 - The process has a configurable connection safety ceiling (default 2,000, hard maximum 10,000); excess sockets receive `SERVER_BUSY` and are closed.
 - `/health` reports live connection count and configured process ceiling; these are diagnostics, not capacity guarantees.
 - A rejected room switch leaves the player in their existing room; capacity checks happen before membership changes.
-- `npm test` runs automated tests for health, two-client presence/movement/chat, protocol validation, room limits, failed room-switch preservation and process connection admission.
+- `npm test` runs automated tests for health, two-client presence/movement/chat, protocol validation, room limits, failed room-switch preservation process connection admission and slow-consumer backpressure.
 
 These are baseline protections, not production anti-cheat or a claim of MMO scalability.
 
