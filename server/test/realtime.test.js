@@ -42,7 +42,7 @@ function nextMessage(ws, expectedType) {
 
 async function join(ws, room, name) {
   const response = nextMessage(ws, "joined");
-  ws.send(JSON.stringify({ type: "join", room, name }));
+  ws.send(JSON.stringify({ protocol: 1, type: "join", room, name }));
   return response;
 }
 
@@ -73,14 +73,14 @@ test("two clients share presence, movement and chat in a room", async (t) => {
   assert.equal((await peerJoined).player.name, "Farmer B");
 
   const moved = nextMessage(b, "player_moved");
-  a.send(JSON.stringify({ type: "move", x: 12, y: 8, direction: "right" }));
+  a.send(JSON.stringify({ protocol: 1, type: "move", x: 12, y: 8, direction: "right" }));
   const movement = await moved;
   assert.equal(movement.player.x, 12);
   assert.equal(movement.player.y, 8);
   assert.equal(movement.player.direction, "right");
 
   const chat = nextMessage(b, "chat");
-  a.send(JSON.stringify({ type: "chat", text: "Halo Mineral Town!" }));
+  a.send(JSON.stringify({ protocol: 1, type: "chat", text: "Halo Mineral Town!" }));
   const message = await chat;
   assert.equal(message.name, "Farmer A");
   assert.equal(message.text, "Halo Mineral Town!");
@@ -97,7 +97,7 @@ test("room cap rejects the next player without evicting current players", async 
   await join(a, "town", "A");
   await join(b, "town", "B");
   const rejected = nextMessage(c, "error");
-  c.send(JSON.stringify({ type: "join", room: "town", name: "C" }));
+  c.send(JSON.stringify({ protocol: 1, type: "join", room: "town", name: "C" }));
   assert.equal((await rejected).code, "ROOM_FULL");
   assert.equal(app.rooms.get("town").size, 2);
 });
@@ -112,8 +112,27 @@ test("global room limit rejects new rooms without evicting active rooms", async 
 
   await join(a, "mineral-town", "A");
   const rejected = nextMessage(b, "error");
-  b.send(JSON.stringify({ type: "join", room: "mountain", name: "B" }));
+  b.send(JSON.stringify({ protocol: 1, type: "join", room: "mountain", name: "B" }));
   assert.equal((await rejected).code, "ROOM_LIMIT");
   assert.equal(app.rooms.size, 1);
   assert.equal(app.rooms.get("mineral-town").size, 1);
+});
+
+
+test("server rejects unversioned and unsupported protocol messages", async (t) => {
+  const { app, url } = await startServer();
+  t.after(() => app.close());
+  const ws = await connect(url);
+  t.after(() => ws.terminate());
+
+  const unversioned = nextMessage(ws, "error");
+  ws.send(JSON.stringify({ type: "join", room: "town", name: "A" }));
+  assert.equal((await unversioned).code, "UNSUPPORTED_PROTOCOL");
+
+  const unsupported = nextMessage(ws, "error");
+  ws.send(JSON.stringify({ protocol: 99, type: "join", room: "town", name: "A" }));
+  const error = await unsupported;
+  assert.equal(error.code, "UNSUPPORTED_PROTOCOL");
+  assert.deepEqual(error.supported, [1]);
+  assert.equal(app.rooms.size, 0);
 });
