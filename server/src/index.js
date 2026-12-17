@@ -17,7 +17,16 @@ const CHAT_WINDOW_MS = 5000;
 const CHAT_WINDOW_LIMIT = 5;
 const DEFAULT_MAX_CONNECTIONS = 2000; // Safety ceiling, not a measured capacity claim.
 const MAX_BUFFERED_BYTES = 256 * 1024;
-const DEFAULT_INTEREST_RADIUS = 1200; // Prototype world units; calibrate against BTN scene coordinates.\nconst PUBLIC_ZONES = Object.freeze({\n  town: { label: "Mineral Town (legacy test zone)", kind: "public" },\n  "mineral-town": { label: "Mineral Town (legacy test zone)", kind: "public" },\n  "town/plaza": { label: "Town Plaza", kind: "public" },\n  "town/beach": { label: "Beach", kind: "public" },\n  "town/clinic": { label: "Clinic", kind: "public" },\n  "town/blacksmith": { label: "Blacksmith", kind: "public" },\n  "town/festival": { label: "Festival Grounds", kind: "public" }\n});
+const DEFAULT_INTEREST_RADIUS = 1200; // Prototype world units; calibrate against BTN scene coordinates.
+const PUBLIC_ZONES = Object.freeze({
+  town: { label: "Mineral Town (legacy test zone)", kind: "public" },
+  "mineral-town": { label: "Mineral Town (legacy test zone)", kind: "public" },
+  "town/plaza": { label: "Town Plaza", kind: "public" },
+  "town/beach": { label: "Beach", kind: "public" },
+  "town/clinic": { label: "Clinic", kind: "public" },
+  "town/blacksmith": { label: "Blacksmith", kind: "public" },
+  "town/festival": { label: "Festival Grounds", kind: "public" }
+});
 
 function send(ws, payload) {
   if (ws.readyState !== WebSocket.OPEN) return false;
@@ -71,7 +80,11 @@ function createAppServer(options = {}) {
 
   const server = http.createServer((req, res) => {
     const pathname = new URL(req.url, "http://localhost").pathname;
-    if (req.method === "GET" && pathname === "/world/zones") {\n      res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" });\n      return res.end(JSON.stringify({ zones: Object.entries(PUBLIC_ZONES).map(([id, zone]) => ({ id, ...zone })) }));\n    }\n    if (req.method === "GET" && pathname === "/health") {
+    if (req.method === "GET" && pathname === "/world/zones") {
+      res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" });
+      return res.end(JSON.stringify({ zones: Object.entries(PUBLIC_ZONES).map(([id, zone]) => ({ id, ...zone })) }));
+    }
+    if (req.method === "GET" && pathname === "/health") {
       res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" });
       return res.end(JSON.stringify({
         ok: true,
@@ -145,7 +158,9 @@ function createAppServer(options = {}) {
       if (msg.type === "join") {
         const roomId = cleanText(msg.room || "town", 40);
         const name = cleanText(msg.name || "Farmer", MAX_NAME_LENGTH) || "Farmer";
-        if (!roomId || !PUBLIC_ZONES[roomId]) {\n          return send(ws, { type: "error", code: "INVALID_ZONE", available: Object.keys(PUBLIC_ZONES) });\n        }
+        if (!roomId || !PUBLIC_ZONES[roomId]) {
+          return send(ws, { type: "error", code: "INVALID_ZONE", available: Object.keys(PUBLIC_ZONES) });
+        }
         const existingRoom = rooms.get(roomId);
         if (existingRoom && existingRoom.size >= maxPlayersPerRoom &&
             !existingRoom.has(ws.playerId)) {
