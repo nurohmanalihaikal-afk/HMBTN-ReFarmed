@@ -200,7 +200,9 @@ int main(void) {
     /* A failed load must not redirect the active card to the rejected path. */
     memcard_flush();
     CHECK(memcard_data(0) == active_after_failed_load);
-    CHECK(fopen("test_card_target", "rb") == NULL);
+    tmp_check = fopen("test_card_target", "rb");
+    CHECK(tmp_check == NULL);
+    if (tmp_check) fclose(tmp_check);
 #endif
 
     printf(fails ? "%d FAILURES\n" : "memcard fs: all checks passed\n", fails);
