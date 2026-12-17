@@ -76,10 +76,30 @@ void memcard_flush(void) {
         snprintf(tmp, sizeof tmp, "%s.tmp", card_path[s]);
         FILE *f = fopen(tmp, "wb");
         if (!f) { LOGE("cannot write memory card %s", tmp); continue; }
-        fwrite(card[s], 1, 0x20000, f);
-        fclose(f);
-        remove(card_path[s]);
-        if (rename(tmp, card_path[s]) != 0) LOGE("cannot replace memory card %s", card_path[s]);
+        size_t written = fwrite(card[s], 1, 0x20000, f);
+        int flush_error = fflush(f);
+        int close_error = fclose(f);
+        if (written != 0x20000 || flush_error != 0 || close_error != 0) {
+            LOGE("incomplete memory card write %s (%zu/%u bytes)", tmp,
+                 written, (unsigned)0x20000);
+            remove(tmp);
+            continue;
+        }
+#ifdef _WIN32
+        /* Windows rename() does not replace an existing destination. */
+        if (remove(card_path[s]) != 0 && errno != ENOENT) {
+            LOGE("cannot remove old memory card %s", card_path[s]);
+            remove(tmp);
+            continue;
+        }
+#endif
+        /* POSIX rename replaces the destination atomically. Do not remove the old
+         * save first: if replacement fails, the last known-good card must survive. */
+        if (rename(tmp, card_path[s]) != 0) {
+            LOGE("cannot replace memory card %s: %s", card_path[s], strerror(errno));
+            remove(tmp);
+            continue;
+        }
         card_dirty[s] = false;
     }
 }
