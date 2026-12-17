@@ -6,143 +6,213 @@ const http = require("node:http");
 const crypto = require("node:crypto");
 const { WebSocketServer, WebSocket } = require("ws");
 
-const PORT = Number(process.env.PORT || 8080);
-const MAX_PLAYERS_PER_ROOM = Number(process.env.MAX_PLAYERS_PER_ROOM || 32);
-const rooms = new Map();
+const DEFAULT_PORT = 8080;
+const DEFAULT_ROOM_CAP = 32; // Prototype safety cap, not the final MMO world capacity.
+const MAX_NAME_LENGTH = 20;
+const MAX_CHAT_LENGTH = 300;
+const MAX_COORDINATE = 100000;
+const MOVE_INTERVAL_MS = 40; // At most 25 accepted movement updates/second/player.
+const CHAT_WINDOW_MS = 5000;
+const CHAT_WINDOW_LIMIT = 5;
 
 function send(ws, payload) {
   if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(payload));
 }
+
 function roomSnapshot(room) {
   return [...room.values()].map((p) => ({
     id: p.id, name: p.name, x: p.x, y: p.y, direction: p.direction
   }));
 }
-function leave(ws) {
-  const roomId = ws.roomId;
-  if (!roomId) return;
-  const room = rooms.get(roomId);
-  if (room) {
-    room.delete(ws.playerId);
-    for (const peer of room.values()) send(peer.ws, {
-      type: "player_left", playerId: ws.playerId, players: roomSnapshot(room)
-    });
-    if (room.size === 0) rooms.delete(roomId);
-  }
-  ws.roomId = null;
+
+function cleanText(value, maxLength) {
+  return String(value == null ? "" : value)
+    .replace(/[\u0000-\u001f\u007f]/g, "")
+    .trim()
+    .slice(0, maxLength);
 }
 
-const webRoot = path.join(__dirname, "..", "public");
-const server = http.createServer((req, res) => {
-  const pathname = new URL(req.url, "http://localhost").pathname;
-  if (req.method === "GET" && pathname === "/health") {
-    res.writeHead(200, { "content-type": "application/json" });
-    return res.end(JSON.stringify({
-      ok: true, service: "hmbtn-online-prototype",
-      rooms: rooms.size,
-      players: [...rooms.values()].reduce((n, room) => n + room.size, 0)
-    }));
-  }
-  if (req.method === "GET" && (pathname === "/" || pathname === "/index.html")) {
-    try {
-      const page = fs.readFileSync(path.join(webRoot, "index.html"));
-      res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
-      return res.end(page);
-    } catch (error) {
-      res.writeHead(503, { "content-type": "text/plain; charset=utf-8" });
-      return res.end("Online test client is not installed.");
-    }
-  }
-  res.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
-  res.end("Not found");
-});
+function createAppServer(options = {}) {
+  const port = Number(options.port ?? process.env.PORT ?? DEFAULT_PORT);
+  const maxPlayersPerRoom = Math.max(2, Math.min(
+    128, Number(options.maxPlayersPerRoom ?? process.env.MAX_PLAYERS_PER_ROOM ?? DEFAULT_ROOM_CAP)
+  ));
+  const rooms = new Map();
+  const webRoot = path.join(__dirname, "..", "public");
 
-const wss = new WebSocketServer({ server, maxPayload: 8 * 1024 });
-wss.on("connection", (ws) => {
-  ws.playerId = crypto.randomUUID();
-  ws.isAlive = true;
-  ws.on("pong", () => { ws.isAlive = true; });
-  send(ws, { type: "connected", playerId: ws.playerId, protocol: 1 });
-
-  ws.on("message", (raw) => {
-    let msg;
-    try { msg = JSON.parse(raw.toString()); } catch {
-      return send(ws, { type: "error", code: "BAD_JSON" });
+  const server = http.createServer((req, res) => {
+    const pathname = new URL(req.url, "http://localhost").pathname;
+    if (req.method === "GET" && pathname === "/health") {
+      res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" });
+      return res.end(JSON.stringify({
+        ok: true,
+        service: "hmbtn-realtime-prototype",
+        rooms: rooms.size,
+        players: [...rooms.values()].reduce((n, room) => n + room.size, 0),
+        prototypeRoomCapacity: maxPlayersPerRoom,
+        productionMmo: false
+      }));
     }
-    if (!msg || typeof msg.type !== "string") {
-      return send(ws, { type: "error", code: "BAD_MESSAGE" });
-    }
-
-    if (msg.type === "join") {
-      const roomId = String(msg.room || "town").slice(0, 40);
-      const name = String(msg.name || "Farmer").trim().slice(0, 20) || "Farmer";
-      leave(ws);
-      if (!rooms.has(roomId)) rooms.set(roomId, new Map());
-      const room = rooms.get(roomId);
-      if (room.size >= MAX_PLAYERS_PER_ROOM) {
-        return send(ws, { type: "error", code: "ROOM_FULL" });
+    if (req.method === "GET" && (pathname === "/" || pathname === "/index.html")) {
+      try {
+        const page = fs.readFileSync(path.join(webRoot, "index.html"));
+        res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
+        return res.end(page);
+      } catch {
+        res.writeHead(503, { "content-type": "text/plain; charset=utf-8" });
+        return res.end("Online test client is not installed.");
       }
-      ws.roomId = roomId;
-      ws.name = name;
-      const player = { id: ws.playerId, name, x: 0, y: 0, direction: "down", ws };
-      room.set(ws.playerId, player);
-      send(ws, { type: "joined", room: roomId, playerId: ws.playerId, players: roomSnapshot(room) });
-      for (const peer of room.values()) {
-        if (peer.id !== ws.playerId) send(peer.ws, {
-          type: "player_joined", player: { id: player.id, name: player.name },
-          players: roomSnapshot(room)
-        });
-      }
-      return;
     }
-
-    if (msg.type === "move") {
-      const room = rooms.get(ws.roomId);
-      const player = room && room.get(ws.playerId);
-      if (!player) return send(ws, { type: "error", code: "NOT_IN_ROOM" });
-      const x = Number(msg.x), y = Number(msg.y);
-      if (!Number.isFinite(x) || !Number.isFinite(y) ||
-          Math.abs(x) > 100000 || Math.abs(y) > 100000) {
-        return send(ws, { type: "error", code: "INVALID_POSITION" });
-      }
-      player.x = x; player.y = y;
-      player.direction = ["up", "down", "left", "right"].includes(msg.direction)
-        ? msg.direction : player.direction;
-      for (const peer of room.values()) if (peer.id !== ws.playerId) {
-        send(peer.ws, { type: "player_moved", player: {
-          id: player.id, x: player.x, y: player.y, direction: player.direction
-        }});
-      }
-      return;
-    }
-
-    if (msg.type === "chat") {
-      const room = rooms.get(ws.roomId);
-      if (!room || !room.has(ws.playerId)) return send(ws, { type: "error", code: "NOT_IN_ROOM" });
-      const text = String(msg.text || "").trim().slice(0, 300);
-      if (!text) return;
-      const packet = { type: "chat", playerId: ws.playerId, name: ws.name, text, at: Date.now() };
-      for (const peer of room.values()) send(peer.ws, packet);
-      return;
-    }
-
-    if (msg.type === "ping") return send(ws, { type: "pong", at: msg.at || null });
-    send(ws, { type: "error", code: "UNKNOWN_TYPE" });
+    res.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
+    res.end("Not found");
   });
 
-  ws.on("close", () => leave(ws));
-  ws.on("error", () => leave(ws));
-});
+  const wss = new WebSocketServer({ server, maxPayload: 8 * 1024 });
 
-const heartbeat = setInterval(() => {
-  for (const ws of wss.clients) {
-    if (!ws.isAlive) { ws.terminate(); continue; }
-    ws.isAlive = false;
-    ws.ping();
+  function leave(ws) {
+    const roomId = ws.roomId;
+    if (!roomId) return;
+    const room = rooms.get(roomId);
+    if (room) {
+      room.delete(ws.playerId);
+      for (const peer of room.values()) {
+        send(peer.ws, { type: "player_left", playerId: ws.playerId, players: roomSnapshot(room) });
+      }
+      if (room.size === 0) rooms.delete(roomId);
+    }
+    ws.roomId = null;
   }
-}, 30000);
-wss.on("close", () => clearInterval(heartbeat));
 
-server.listen(PORT, "0.0.0.0", () => {
-  console.log(`HMBTN online prototype listening on :${PORT}`);
-});
+  wss.on("connection", (ws) => {
+    ws.playerId = crypto.randomUUID();
+    ws.isAlive = true;
+    ws.lastMoveAt = 0;
+    ws.chatTimes = [];
+    ws.on("pong", () => { ws.isAlive = true; });
+    send(ws, { type: "connected", playerId: ws.playerId, protocol: 1 });
+
+    ws.on("message", (raw) => {
+      let msg;
+      try { msg = JSON.parse(raw.toString()); } catch {
+        return send(ws, { type: "error", code: "BAD_JSON" });
+      }
+      if (!msg || typeof msg.type !== "string") {
+        return send(ws, { type: "error", code: "BAD_MESSAGE" });
+      }
+
+      if (msg.type === "join") {
+        const roomId = cleanText(msg.room || "town", 40);
+        const name = cleanText(msg.name || "Farmer", MAX_NAME_LENGTH) || "Farmer";
+        if (!roomId) return send(ws, { type: "error", code: "INVALID_ROOM" });
+        const existingRoom = rooms.get(roomId);
+        if (existingRoom && existingRoom.size >= maxPlayersPerRoom &&
+            !existingRoom.has(ws.playerId)) {
+          return send(ws, { type: "error", code: "ROOM_FULL" });
+        }
+
+        leave(ws);
+        if (!rooms.has(roomId)) rooms.set(roomId, new Map());
+        const room = rooms.get(roomId);
+        if (room.size >= maxPlayersPerRoom) {
+          if (room.size === 0) rooms.delete(roomId);
+          return send(ws, { type: "error", code: "ROOM_FULL" });
+        }
+
+        ws.roomId = roomId;
+        ws.name = name;
+        const player = { id: ws.playerId, name, x: 0, y: 0, direction: "down", ws };
+        room.set(ws.playerId, player);
+        send(ws, { type: "joined", room: roomId, playerId: ws.playerId, players: roomSnapshot(room) });
+        for (const peer of room.values()) {
+          if (peer.id !== ws.playerId) send(peer.ws, {
+            type: "player_joined", player: { id: player.id, name: player.name },
+            players: roomSnapshot(room)
+          });
+        }
+        return;
+      }
+
+      if (msg.type === "move") {
+        const room = rooms.get(ws.roomId);
+        const player = room && room.get(ws.playerId);
+        if (!player) return send(ws, { type: "error", code: "NOT_IN_ROOM" });
+        const now = Date.now();
+        if (now - ws.lastMoveAt < MOVE_INTERVAL_MS) {
+          return send(ws, { type: "error", code: "RATE_LIMITED" });
+        }
+        const x = Number(msg.x), y = Number(msg.y);
+        if (!Number.isFinite(x) || !Number.isFinite(y) ||
+            Math.abs(x) > MAX_COORDINATE || Math.abs(y) > MAX_COORDINATE) {
+          return send(ws, { type: "error", code: "INVALID_POSITION" });
+        }
+        ws.lastMoveAt = now;
+        player.x = x;
+        player.y = y;
+        player.direction = ["up", "down", "left", "right"].includes(msg.direction)
+          ? msg.direction : player.direction;
+        for (const peer of room.values()) if (peer.id !== ws.playerId) {
+          send(peer.ws, { type: "player_moved", player: {
+            id: player.id, x: player.x, y: player.y, direction: player.direction
+          }});
+        }
+        return;
+      }
+
+      if (msg.type === "chat") {
+        const room = rooms.get(ws.roomId);
+        if (!room || !room.has(ws.playerId)) {
+          return send(ws, { type: "error", code: "NOT_IN_ROOM" });
+        }
+        const now = Date.now();
+        ws.chatTimes = ws.chatTimes.filter((at) => now - at < CHAT_WINDOW_MS);
+        if (ws.chatTimes.length >= CHAT_WINDOW_LIMIT) {
+          return send(ws, { type: "error", code: "CHAT_RATE_LIMITED" });
+        }
+        const text = cleanText(msg.text, MAX_CHAT_LENGTH);
+        if (!text) return;
+        ws.chatTimes.push(now);
+        const packet = { type: "chat", playerId: ws.playerId, name: ws.name, text, at: now };
+        for (const peer of room.values()) send(peer.ws, packet);
+        return;
+      }
+
+      if (msg.type === "ping") return send(ws, { type: "pong", at: msg.at ?? null });
+      send(ws, { type: "error", code: "UNKNOWN_TYPE" });
+    });
+
+    ws.on("close", () => leave(ws));
+    ws.on("error", () => leave(ws));
+  });
+
+  const heartbeat = setInterval(() => {
+    for (const ws of wss.clients) {
+      if (!ws.isAlive) { ws.terminate(); continue; }
+      ws.isAlive = false;
+      ws.ping();
+    }
+  }, 30000);
+  heartbeat.unref();
+
+  return {
+    server,
+    wss,
+    rooms,
+    port,
+    maxPlayersPerRoom,
+    async close() {
+      clearInterval(heartbeat);
+      for (const ws of wss.clients) ws.terminate();
+      await new Promise((resolve) => wss.close(resolve));
+      if (server.listening) await new Promise((resolve) => server.close(resolve));
+    }
+  };
+}
+
+if (require.main === module) {
+  const app = createAppServer();
+  app.server.listen(app.port, "0.0.0.0", () => {
+    console.log(`HMBTN realtime prototype listening on :${app.port}`);
+  });
+}
+
+module.exports = { createAppServer };
