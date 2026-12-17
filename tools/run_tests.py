@@ -167,6 +167,19 @@ def p2_machine_state():
         return 'save-state snapshots must preserve farmer-two controller input'
     if not (init_body.find('machine_parts(add);') < init_body.find(p2_buttons) < init_body.find('malloc(total)')):
         return 'farmer-two state and input must be registered before save-state allocation'
+
+    # The generic save/load loops must copy every registered part, including p2.*
+    # and p2_buttons, in both directions; registration alone is not enough.
+    snap_start = savestate.find('static void snap(uint8_t *b)')
+    snap_end = savestate.find('\\n}', snap_start)
+    snap_body = savestate[snap_start:snap_end] if snap_start >= 0 and snap_end >= 0 else ''
+    if not snap_body or 'for (int i = 0; i < nparts; i++)' not in snap_body or 'memcpy(b + part[i].off, part[i].p, part[i].n)' not in snap_body:
+        return 'save snapshots must copy every registered machine part'
+    unsnap_start = savestate.find('static void unsnap(const uint8_t *b)')
+    unsnap_end = savestate.find('\\n}', unsnap_start)
+    unsnap_body = savestate[unsnap_start:unsnap_end] if unsnap_start >= 0 and unsnap_end >= 0 else ''
+    if not unsnap_body or 'for (int i = 0; i < nparts; i++)' not in unsnap_body or 'memcpy(part[i].p, b + part[i].off, part[i].n)' not in unsnap_body:
+        return 'load snapshots must restore every registered machine part'
     return ''
 
 
