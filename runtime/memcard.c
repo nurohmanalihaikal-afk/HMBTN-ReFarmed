@@ -109,7 +109,7 @@ bool memcard_load(int slot, const char *path) {
         LOGW("invalid memory card preserved as %s; formatting a replacement", recovery);
     }
     format_card(card_candidate);
-    memcpy(card[slot], candidate, sizeof candidate);
+    memcpy(card[slot], card_candidate, sizeof card_candidate);
     memcpy(card_path[slot], new_path, sizeof new_path);
     card_present[slot] = true;
     card_dirty[slot] = true;
