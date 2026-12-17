@@ -7,6 +7,7 @@
 #ifdef _WIN32
 #include <io.h>
 #else
+#include <fcntl.h>
 #include <unistd.h>
 #endif
 
@@ -166,6 +167,31 @@ void memcard_flush(void) {
             remove(tmp);
             continue;
         }
+#ifndef _WIN32
+        /* Sync the containing directory as well: syncing the file alone does not
+         * make the rename durable across a sudden power loss on POSIX filesystems. */
+        char directory[sizeof card_path[s]];
+        snprintf(directory, sizeof directory, "%s", card_path[s]);
+        char *slash = strrchr(directory, '/');
+        if (slash) {
+            if (slash == directory) slash[1] = '\0';
+            else *slash = '\0';
+        } else {
+            strcpy(directory, ".");
+        }
+        int dir_fd = open(directory, O_RDONLY
+#ifdef O_DIRECTORY
+                          | O_DIRECTORY
+#endif
+        );
+        if (dir_fd < 0 || fsync(dir_fd) != 0) {
+            int sync_errno = errno;
+            if (dir_fd >= 0) close(dir_fd);
+            LOGE("cannot sync memory card directory %s: %s", directory, strerror(sync_errno));
+            continue;
+        }
+        close(dir_fd);
+#endif
         card_dirty[s] = false;
     }
 }
