@@ -676,7 +676,9 @@ static void save_screenshot_as(const char *name, const uint32_t *px, int w, int 
     if (!ok) {      /* the game folder read-only: the per-user folder's, from now on */
         char d[1100];
         config_user_dir(d, sizeof d);
-        snprintf(g_cfg.screenshot_dir, sizeof g_cfg.screenshot_dir, "%s/screenshots", d);
+        size_t dir_len = strnlen(d, sizeof g_cfg.screenshot_dir - sizeof("/screenshots"));
+        memcpy(g_cfg.screenshot_dir, d, dir_len);
+        memcpy(g_cfg.screenshot_dir + dir_len, "/screenshots", sizeof("/screenshots"));
 #ifdef _WIN32
         _mkdir(g_cfg.screenshot_dir);
 #else
