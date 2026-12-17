@@ -2,7 +2,7 @@
 
 Last updated: 2026-12-17
 
-Latest verified build update: the user rebuilt the Android debug APK successfully in Codespaces after resolving the C++ `Saved` member-name collision in `runtime/vk/vk_renderer.cpp`. Gradle reported `BUILD SUCCESSFUL`; the APK is at `android/app/build/outputs/apk/debug/app-debug.apk`. This confirms packaging/build only. The rebuilt APK's R1/R2 HUD placement and touch response have not yet been re-confirmed on the POCO X7 Pro.
+Latest verified build update (CI, 2026-12-17): commit `24a52b77df1012622de7a5f6a9e2579b10e954d5` passed Runtime Tests (run `50068637205`) and Android NDK compile smoke test (run `50068637171`). The NDK job successfully built both `arm64-v8a` and `armeabi-v7a` native targets and completed Java compilation (`BUILD SUCCESSFUL`). This workflow uses non-game link stubs and is a compile/link smoke test only; it does not produce a playable APK. Separately, the user previously built and ran a local debug APK in Codespaces and on the POCO X7 Pro. The R1/R2 HUD placement and touch response still need confirmation on the device after rebuilding with the HUD correction.
 
 ## Final product vision — unchanged
 Android-first Harvest Moon BTN ReFarmed that eventually becomes an MMO-scale shared world for hundreds and ultimately thousands of concurrent real players. Players gather in a lively shared Mineral Town, meet and interact, chat and attend events. Each player owns a persistent private farm; visits require permission. The world has a shared global calendar/time and hybrid NPC + real-player population.
@@ -125,3 +125,12 @@ Important limitations:
 - Android Java compilation passed on the same commit in run `50035988925`.
 - The memory-card durability changes are now source-tested and CI-validated for the covered cases. They are not a claim of complete power-loss immunity or final offline-game acceptance.
 - Remaining device-side validation is a fresh APK build followed by save/load testing on the POCO X7 Pro, including a normal save, force-close/relaunch, and a subsequent save after reload.
+
+
+## Latest CI verification — 2026-12-17
+
+- Branch: `android-port-from-main`; verified head commit: `24a52b77df1012622de7a5f6a9e2579b10e954d5`. The protected `main` branch was not changed.
+- Runtime Tests run `50068637205`: success. The suite reported all source guards and runtime checks passing, including SDL dynamic-loader coverage, shared shoulder-button geometry, memory-card durability, game-state snapshot coverage, shipping-bin index bounds, fridge-tab bounds, greenhouse coordinate bounds, Android installer/startup guards, POSIX scheduler wiring, 248 GTE checks, 204 GPU checks, 172 SPU checks, memory-card filesystem tests, and cooperative machine-thread handoffs. SDL frontend translation unit compilation also completed; compiler emitted non-fatal unused-variable warnings.
+- Android NDK compile smoke test run `50068637171`: success. Gradle configured and built native targets for both `arm64-v8a` and `armeabi-v7a`, then completed `:app:externalNativeBuildDebug` and `:app:compileDebugJavaWithJavac`; log ended with `BUILD SUCCESSFUL`.
+- CI injects non-game symbol stubs because proprietary generated game code and user game data must not be committed. Therefore this result verifies Android native compilation/linking and Java compilation for both configured ABIs, not a playable APK, full game-data link, store package, or physical-device behavior.
+- No online networking was activated. Phase 1 offline solo remains active. Next acceptance work is actual in-game progression and lifecycle validation; specifically, test shipping payout/day advance and seasonal/festival/NPC progression, and obtain user confirmation of the R1/R2 HUD fix on the POCO X7 Pro.
