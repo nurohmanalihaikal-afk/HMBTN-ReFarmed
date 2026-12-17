@@ -94,7 +94,8 @@ def buildorder_machine_state():
     build = open(os.path.join(RT, 'buildorder.c'), encoding='utf-8').read()
     machine = open(os.path.join(RT, 'machine.c'), encoding='utf-8').read()
     required = ('&phase', '&n_lines', '&work', '&work_text', 'lines, sizeof lines',
-                '&gh_price_orig', '&gh_price_set')
+                '&gh_price_orig', '&gh_price_set', 'shop_orig, sizeof shop_orig',
+                '&shop_saved, sizeof shop_saved', '&shop_generic, sizeof shop_generic')
     start = build.find('void buildorder_machine(MachineAdd add)')
     end = build.find('\n}', start)
     body = build[start:end]
