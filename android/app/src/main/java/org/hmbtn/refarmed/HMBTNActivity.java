@@ -35,6 +35,12 @@ public class HMBTNActivity extends SDLActivity {
 
         super.onCreate(savedInstanceState);
 
+        /* Do not resume SDL/native gameplay when the bundled game data is unavailable. */
+        if (!gameDataReady) {
+            finish();
+            return;
+        }
+
         setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
         hideSystemUi();
     }
