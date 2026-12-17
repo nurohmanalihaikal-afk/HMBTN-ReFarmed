@@ -106,12 +106,11 @@ static int chain_n;                      /* ... the game's part of them (above t
 static void *fiber[2];
 #endif
 
+#ifdef _WIN32
 static void second_entry(void) {
     boot_fn();
     fatal("the second machine's game returned");
 }
-
-#ifdef _WIN32
 static void CALLBACK second_main(void *arg) {
     (void)arg;
     second_entry();
