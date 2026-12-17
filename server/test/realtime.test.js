@@ -155,3 +155,29 @@ test("failed room switch at global room limit preserves current membership", asy
   assert.equal(app.rooms.get("town").has(joinedA.playerId), true);
   assert.equal(app.rooms.get("town").has(joinedB.playerId), true);
 });
+
+
+test("process connection ceiling rejects excess sockets without affecting admitted clients", async (t) => {
+  const { app, url } = await startServer({ maxConnections: 1 });
+  t.after(() => app.close());
+  const admitted = await connect(url);
+  t.after(() => admitted.terminate());
+
+  const rejectedPromise = new Promise((resolve, reject) => {
+    const ws = new WebSocket(url);
+    const timer = setTimeout(() => reject(new Error("Timed out waiting for SERVER_BUSY")), 3000);
+    ws.on("message", (raw) => {
+      const message = JSON.parse(raw.toString());
+      if (message.type === "error") {
+        clearTimeout(timer);
+        resolve({ ws, message });
+      }
+    });
+    ws.on("error", reject);
+  });
+  const { ws, message } = await rejectedPromise;
+  t.after(() => ws.terminate());
+  assert.equal(message.code, "SERVER_BUSY");
+  assert.equal(app.wss.clients.size, 1);
+  assert.equal(admitted.readyState, WebSocket.OPEN);
+});
