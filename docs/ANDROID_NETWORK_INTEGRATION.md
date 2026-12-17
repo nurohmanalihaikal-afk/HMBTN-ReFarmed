@@ -103,3 +103,12 @@ Implemented on `android-port-from-main`:
 - This reduces per-movement recipient discovery from scanning every player in the zone to inspecting nearby spatial buckets. Join snapshots still scan the room and should be optimized separately if profiling shows they are hot.
 - The 24-client integration test checks same-zone presence and movement delivery. It does not establish production capacity or prove horizontal scaling.
 - Do not raise the configured room cap as a substitute for zone-worker sharding and load testing.
+
+
+## Native remote-player snapshot bridge
+
+- Android serializes the current visible-player roster to a bounded little-endian packet (maximum 64 visible players).
+- JNI copies the packet into a mutex-protected native snapshot. The native runtime can read stable player IDs, display names, X/Z coordinates and facing direction without touching Java objects or WebSocket threads.
+- The roster is refreshed every 200 ms after authenticated zone join and cleared on disconnect.
+- Native storage and packet validation are covered by `remote_players_test`.
+- This completes the data path from server presence events to native runtime memory. It does **not** yet draw remote farmer models; the next milestone is connecting this snapshot to the game's scene/model renderer and validating sprite/model animation, depth ordering and collision policy.
