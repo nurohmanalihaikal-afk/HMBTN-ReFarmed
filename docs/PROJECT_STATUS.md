@@ -49,6 +49,13 @@ Required work, in order:
 - Audited Android memory-card storage: the runtime attempts the executable folder first, then falls back to SDL_GetPrefPath app-private storage when that folder is read-only. Memory cards are stored as `card1.mcd`, `card1_2.mcd` ... with selected bank in `card_bank.txt`.
 - Fixed a concrete save-safety defect in `runtime/memcard.c`: incomplete writes are now rejected, and POSIX replacement uses atomic `rename` without deleting the previous valid save first. Windows retains its required remove-before-rename behavior. User has since confirmed in-game save/load works; forced-close/relaunch persistence and failure recovery still need separate verification.
 
+## Offline progression code audit (source review; not a playthrough)
+- Reviewed the shipping-bin implementation in `runtime/shipbin.c`: it tracks up to 24 displayed item stacks separately from the game's actual sale totals; shipped items still use the game's own shipping routine when added through the cabinet UI. A gold-total mismatch invalidates the display list so external sales, day payout, diary restore or save-state changes are not misrepresented. This review is not evidence of a full harvest-to-cash gameplay test.
+- Reviewed the friendship page in `runtime/friends.c`: it reads the game's per-person friendship and daily talk/gift flags, and draws a town roster page. The source review does not prove that every NPC schedule, gift response, heart threshold or marriage event progresses correctly in play.
+- Reviewed the expanded fridge in `runtime/fridge.c`: its extra 64 slots and TV-shopping delivery are gated by the option and kitchen state; delivery is routed through the game's existing Zack event path. Ordering cadence, delivery timing and persistence still require gameplay verification.
+- Reviewed greenhouse field addressing in `runtime/greenhouse.c` and farm building stages in `runtime/farmmix.c` / `runtime/buildorder.c`: these are memory-layout-sensitive extensions to the original game's field/building systems. No changes were made to these systems during this audit because correctness depends on actual game data and playtesting.
+- These source reviews are deliberately not presented as proof of seasonal progression, harvest quality, shipping payouts, festivals or NPC relationship milestones. The remaining evidence must come from a real offline playthrough using the user's own game data.
+
 ## Online prototype status — parked during Phase 1
 - `server/` is a separate browser WebSocket prototype with in-memory rooms and basic presence/movement/chat.
 - Input limits and automated tests have been added.
@@ -66,7 +73,10 @@ Required work, in order:
 - Never commit or publicly distribute disc images, generated copyrighted game source, game data packs or APKs containing proprietary game data.
 
 ## Engineering/CI additions
-- Added `.github/workflows/runtime-tests.yml` (commit `df21986`) to run `python3 tools/run_tests.py` and compile `runtime/platform_sdl.c` against SDL2 on pushes and pull requests to `android-port-from-main`. This gives automated coverage for runtime unit tests and catches frontend C compile regressions. The workflow has not yet reported a run; do not claim CI passed until a run appears.
+- Added `.github/workflows/runtime-tests.yml` (commit `df21986`) to run `python3 tools/run_tests.py` and compile `runtime/platform_sdl.c` against SDL2 on pushes and pull requests to `android-port-from-main`.
+- `tools/run_tests.py` now checks that every SDL function called by `platform_sdl.c` is present in both the dynamic-loader registration and macro mapping. The audit caught five missing SDL loader entries; commit `032da07` added them.
+- Added `touch_layout_consistent()` to `tools/run_tests.py` (commits `9f7fffa`, `c67b43c`) to guard the shared R1/R2 drawing and hit-test geometry. This is a source-level regression guard, not a substitute for on-device touch testing.
+- Latest runtime CI run for `c67b43c` is still running as of 2026-12-17; earlier runs exposed the SDL loader omissions. Do not claim the full workflow passed until the latest run completes successfully.
 
 ## Immediate next task
 Implemented the Android HUD-overlap correction in `runtime/platform_sdl.c` (commit `58fe84d`): moved only R1/R2 below the upper-right HUD. Follow-up commit `df3cf73` extracted a shared `touch_shoulder_rects()` geometry helper, so rendered button rectangles and touch hitboxes now use exactly the same coordinates; left L1/L2, analog stick, face buttons, and Start/Select remain unchanged. Source-level checks passed; still not built or device-verified. Next build and test on the user's POCO X7 Pro; confirm HUD visibility and R1/R2 touch response before claiming completion. Then continue offline solo acceptance testing: full farming/day progression, seasonal calendar/festivals and NPC relationship/schedule progression. In parallel, check Indonesian localization coverage and save persistence after force-close/relaunch. Do not restart basic tool/shop/audio/NPC/controller checks, and do not activate networking.
