@@ -27,7 +27,7 @@ small{color:#aebba7}
 <section class="panel"><b>Chat ruang</b><div id="messages"></div><div class="row" style="margin-top:8px"><input id="chat" maxlength="300" placeholder="Tulis pesan..."><button id="send">Kirim</button></div></section>
 </main>
 <script>
-const $=id=>document.getElementById(id);let ws=null,myId=null,players=new Map(),pos={x:0,y:0},dir="down";
+const $=id=>document.getElementById(id);let ws=null,myId=null,players=new Map(),pos={x:0,y:0},dir="down",inputSequence=0;
 function status(t){$("status").textContent=t}
 function send(o){if(ws&&ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify({protocol:1,...o}))}
 function addMessage(t){const d=document.createElement("div");d.textContent=t;$("messages").append(d);$("messages").scrollTop=$("messages").scrollHeight}
@@ -41,7 +41,7 @@ else if(m.type==="player_moved"){const p=players.get(m.player.id);if(p){Object.a
 else if(m.type==="chat"){addMessage(m.name+": "+m.text)}
 else if(m.type==="error"){status("Server: "+m.code)}
 };ws.onclose=()=>status("Koneksi terputus.");ws.onerror=()=>status("Gagal terhubung ke server.")}
-function move(d){if(!myId)return;dir=d;const step=5;if(d==="up")pos.y-=step;if(d==="down")pos.y+=step;if(d==="left")pos.x-=step;if(d==="right")pos.x+=step;pos.x=Math.max(-140,Math.min(140,pos.x));pos.y=Math.max(-90,Math.min(90,pos.y));const me=players.get(myId);if(me)Object.assign(me,pos,{direction:dir});render();send({type:"move",x:pos.x,y:pos.y,direction:dir})}
+function move(d){if(!myId)return;dir=d;const step=5;if(d==="up")pos.y-=step;if(d==="down")pos.y+=step;if(d==="left")pos.x-=step;if(d==="right")pos.x+=step;pos.x=Math.max(-140,Math.min(140,pos.x));pos.y=Math.max(-90,Math.min(90,pos.y));const me=players.get(myId);if(me)Object.assign(me,pos,{direction:dir});render();send({type:"move",inputSequence:++inputSequence,x:pos.x,y:pos.y,direction:dir})}
 $("join").onclick=join;document.querySelectorAll("[data-dir]").forEach(b=>b.addEventListener("click",()=>move(b.dataset.dir)));
 document.addEventListener("keydown",e=>{const d={w:"up",arrowup:"up",s:"down",arrowdown:"down",a:"left",arrowleft:"left",d:"right",arrowright:"right"}[e.key.toLowerCase()];if(d){e.preventDefault();move(d)}});
 function chat(){const text=$("chat").value.trim();if(text){send({type:"chat",text});$("chat").value=""}}$("send").onclick=chat;$("chat").addEventListener("keydown",e=>{if(e.key==="Enter")chat()});
