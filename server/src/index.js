@@ -105,6 +105,10 @@ function createAppServer(options = {}) {
         return send(ws, { type: "error", code: "BAD_MESSAGE" });
       }
 
+      if (msg.protocol !== 1) {
+        return send(ws, { type: "error", code: "UNSUPPORTED_PROTOCOL", supported: [1] });
+      }
+
       if (msg.type === "join") {
         const roomId = cleanText(msg.room || "town", 40);
         const name = cleanText(msg.name || "Farmer", MAX_NAME_LENGTH) || "Farmer";
