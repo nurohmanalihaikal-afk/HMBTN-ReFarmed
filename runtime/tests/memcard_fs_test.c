@@ -200,9 +200,20 @@ int main(void) {
     /* A failed load must not redirect the active card to the rejected path. */
     memcard_flush();
     CHECK(memcard_data(0) == active_after_failed_load);
+    /* The previous backing path remains authoritative: the dirty active card
+     * must be flushed there, never to the rejected directory path. */
+    tmp_check = fopen("test_card.mcd", "rb");
+    CHECK(tmp_check != NULL);
+    if (tmp_check) {
+        uint8_t retained_header[2] = {0};
+        CHECK(fread(retained_header, 1, sizeof retained_header, tmp_check) == sizeof retained_header);
+        CHECK(retained_header[0] == 'M' && retained_header[1] == 'C');
+        fclose(tmp_check);
+    }
     tmp_check = fopen("test_card_target", "rb");
     CHECK(tmp_check == NULL);
     if (tmp_check) fclose(tmp_check);
+    remove("test_card.mcd");
 #endif
 
     printf(fails ? "%d FAILURES\n" : "memcard fs: all checks passed\n", fails);
