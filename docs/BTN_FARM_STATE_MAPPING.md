@@ -8,11 +8,28 @@ Status: reverse-engineering map for the Android MMO bridge. Addresses below are 
 
 - `calendar`: year, season (0–3), day (1–30).
 - `farmName`, `money`, `buildings`.
-- `plots`: stable plot identity, farm/greenhouse grid coordinate, seed item ID, growth stage, watered flag and planted day.
+- `fields`: exact eight-byte BTN field records encoded as 16 hexadecimal characters, keyed by farm/greenhouse grid coordinates. This preserves unknown bits instead of inventing crop fields.
 - `animals`: stable animal identity, kind, affection and care/product state.
 - `inventory`: separate backpack, tool chest, cabinet and fridge slots.
 
 This is a normalized domain contract, not a claim that the Android runtime already exports these objects. The client must not be allowed to submit authoritative currency, crop growth or animal affection as trusted changes; the server will eventually accept intents and simulate/validate resulting state.
+
+### Field record representation
+
+Each field occupies exactly 8 bytes. The runtime confirms the main-farm grid is 45 columns × 25 rows at `0x80071DFC`; the standard greenhouse is 7 × 7 at `0x80074124`; greenhouse extension rows 7–18 are at `0x8009B9F0`; and wide-greenhouse rows 19–37 are at `0x8009C400`. The extension logic indexes the same 8-byte records row by row.
+
+The current network representation is deliberately lossless:
+
+```json
+{
+  "region": "greenhouse",
+  "x": 2,
+  "row": 9,
+  "recordHex": "6700670000000000"
+}
+```
+
+`recordHex` is an opaque byte-preserving value, not a decoded crop description. The runtime's empty-field initializer writes halfword value 359 at offsets +0 and +2, zero at +4, +5 and +6..+7. This does not prove the meaning of non-empty values. Do not decode seed, watering, growth, harvest or fertilizer fields until the game routines that write/read those bytes have been traced.
 
 ## Confirmed guest-memory sources
 
