@@ -51,8 +51,16 @@ static bool memcard_file_exists(const char *path) {
 }
 
 bool memcard_load(int slot, const char *path) {
-    snprintf(card_path[slot], sizeof card_path[slot], "%s", path);
-    card_present[slot] = true;
+    if (slot < 0 || slot >= 2 || !path || !path[0]) {
+        LOGE("invalid memory card slot or path");
+        return false;
+    }
+    int path_len = snprintf(card_path[slot], sizeof card_path[slot], "%s", path);
+    if (path_len < 0 || (size_t)path_len >= sizeof card_path[slot]) {
+        card_path[slot][0] = '\0';
+        LOGE("memory card path is too long");
+        return false;
+    }
     FILE *f = fopen(path, "rb");
     int open_error = f ? 0 : errno;
     if (!f && open_error != ENOENT) {
@@ -62,8 +70,8 @@ bool memcard_load(int slot, const char *path) {
     if (f) {
         size_t n = fread(card[slot], 1, 0x20000, f);
         int read_error = ferror(f);
-        fclose(f);
-        if (n == 0x20000 && !read_error &&
+        int close_error = fclose(f);
+        if (n == 0x20000 && !read_error && close_error == 0 &&
             card[slot][0] == 'M' && card[slot][1] == 'C') {
             LOGI("memory card %d: %s", slot + 1, path);
             return true;
@@ -87,6 +95,7 @@ bool memcard_load(int slot, const char *path) {
         LOGW("invalid memory card preserved as %s; formatting a replacement", recovery);
     }
     format_card(card[slot]);
+    card_present[slot] = true;
     card_dirty[slot] = true;
     memcard_flush();
     return true;
