@@ -13,7 +13,7 @@ npm test
 npm start
 ```
 
-Prototype limits can be tuned with `MAX_PLAYERS_PER_ROOM`, `MAX_ROOMS`, `MAX_CONNECTIONS`, and `INTEREST_RADIUS` (default 1,200 generic world units). Raising them does not make this single-process prototype production-ready.
+Prototype admission limits can be tuned with `MAX_PLAYERS_PER_ROOM` (default 128, hard ceiling 4,096), `MAX_ROOMS` (default 256, hard ceiling 1,024), `MAX_CONNECTIONS` (default 2,000, hard ceiling 10,000), and `INTEREST_RADIUS` (default 1,200 generic world units). These are guardrails, not measured capacity. Raising them does not make this single-process prototype production-ready.
 
 Set `PORT` to change the listening port. The browser test client is served at `/`, health is available at `/health`, the registered public-zone directory is available at `/world/zones`, and WebSocket uses the same port.
 
@@ -91,13 +91,13 @@ Events include `joined`, `player_joined`, `player_left`, `player_moved`, `chat`,
 ## Durable MMO schema (reference migration)\n\n`migrations/001_initial_mmo_schema.sql` defines the first PostgreSQL persistence contract for accounts, stable player profiles, hashed/revocable sessions, one private farm per player, permission-based farm access, versioned save snapshots, wallet ledger/idempotency, shared world clocks/events, and social edges. IDs are application-generated UUIDs; the migration requires no PostgreSQL extension. It is a schema artifact only: the migration runner and PostgreSQL driver are now present, but no live database, backups, or restore workflow is configured. The in-memory session registry remains the active prototype implementation. Before production use, add transactional service methods, migration execution in a disposable database, concurrency tests, backup/restore drills, and a threat-model review.\n\n## Safety baseline added
 
 - Message payload capped at 8 KiB.
-- Player movement uses prototype proximity interest filtering: only nearby peers receive movement updates; entering/leaving the configured radius emits visibility events. The radius is generic until mapped to actual BTN scene coordinates.\n- Outbound WebSocket queues are bounded: a client buffered above 256 KiB is disconnected with code `1013` instead of allowing unbounded per-client backlog.
+- Player movement, join snapshots and presence fanout use a per-zone spatial hash plus exact proximity filtering; only nearby peers receive updates. The radius is generic until mapped to actual BTN scene coordinates.\n- Outbound WebSocket queues are bounded: a client buffered above 256 KiB is disconnected with code `1013` instead of allowing unbounded per-client backlog.
 - Every client message is protocol-versioned; unsupported versions are rejected before state changes.
 - Player names and chat text are length-limited and control characters are removed.
 - Movement coordinates are checked for finite values and bounded range.
 - Movement updates are rate-limited to 25 accepted updates/second per client and require a strictly increasing non-negative `inputSequence`; missing, duplicate or stale inputs are rejected.
 - Chat is rate-limited to 5 messages per 5-second window per client.
-- Each prototype room is capped at 32 players by default (configurable, hard maximum 128).
+- Each prototype room is capped at 128 players by default (configurable, hard maximum 4,096); capacity has not been load-tested.
 - The process is capped at 256 active rooms by default (configurable, hard maximum 1,024).
 - The process has a configurable connection safety ceiling (default 2,000, hard maximum 10,000); excess sockets receive `SERVER_BUSY` and are closed.
 - `/health` reports live connection count and configured process ceiling; these are diagnostics, not capacity guarantees.
