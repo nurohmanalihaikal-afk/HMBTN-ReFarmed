@@ -115,11 +115,12 @@ def friends_machine_state():
     body = friends[start:end]
     required = ('top, sizeof top', 'sel, sizeof sel', 'here, sizeof here',
                 'face_loaded, sizeof face_loaded', 'bday_n, sizeof bday_n',
-                'bday_alone, sizeof bday_alone', 'bday_names, sizeof bday_names',
-                'static char bday_names[3][8][32]',
-                'snprintf(bday_names[k][i], sizeof bday_names[k][i], "%s", names[i])')
-    if start < 0 or end < 0 or any(token not in body for token in required):
-        return 'pending birthday text state must be registered for snapshots'
+                'bday_alone, sizeof bday_alone', 'bday_names, sizeof bday_names')
+    durable_names = ('static char bday_names[3][8][32]',
+                     'snprintf(bday_names[k][i], sizeof bday_names[k][i], "%s", names[i])')
+    if (start < 0 or end < 0 or any(token not in body for token in required)
+            or any(token not in friends for token in durable_names)):
+        return 'pending birthday text state must be registered without raw pointers'
     if 'friends_machine(add);' not in machine[machine.find('void machine_parts'):]:
         return 'machine snapshots must include pending birthday text state'
     return ''
