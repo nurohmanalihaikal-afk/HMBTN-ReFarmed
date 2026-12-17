@@ -10,7 +10,7 @@ static pthread_mutex_t position_mutex = PTHREAD_MUTEX_INITIALIZER;
 static BtnPlayerPosition latest;
 static int available;
 
-void btn_player_position_publish(const uint8_t *ram, unsigned long ram_size) {
+void btn_player_position_publish(const uint8_t *ram, size_t ram_size) {
     if (!ram || ram_size < RAM_SIZE) return;
     BtnPlayerPosition next;
     memcpy(&next.map_id, ram + MAP_OFFSET, sizeof(uint32_t));
