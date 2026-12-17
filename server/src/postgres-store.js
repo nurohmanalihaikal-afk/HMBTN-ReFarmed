@@ -1,5 +1,7 @@
 "use strict";
 
+const crypto = require("node:crypto");
+
 /**
  * PostgreSQL persistence boundary for the MMO domain.
  *
@@ -129,6 +131,24 @@ function createPostgresStore(pool) {
       return result.rows[0] || null;
     },
 
+    async loadFarmForPlayer(farmId, requesterPlayerId) {
+      const result = await pool.query(
+        `SELECT f.farm_id, f.owner_player_id, f.farm_state, f.revision, f.updated_at,
+                CASE WHEN f.owner_player_id = $2 THEN 'owner' ELSE fa.role END AS access_role
+         FROM private_farms f
+         LEFT JOIN farm_access fa
+           ON fa.farm_id = f.farm_id
+          AND fa.grantee_player_id = $2
+          AND fa.revoked_at IS NULL
+          AND (fa.expires_at IS NULL OR fa.expires_at > now())
+         WHERE f.farm_id = $1
+           AND (f.owner_player_id = $2 OR fa.grantee_player_id = $2)
+         LIMIT 1`,
+        [farmId, requesterPlayerId]
+      );
+      return result.rows[0] || null;
+    },
+
     async savePrivateFarm(ownerPlayerId, expectedRevision, farmState) {
       if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 0) {
         throw new TypeError("expectedRevision must be a non-negative safe integer");
@@ -136,19 +156,78 @@ function createPostgresStore(pool) {
       if (!farmState || typeof farmState !== "object" || Array.isArray(farmState)) {
         throw new TypeError("farmState must be a JSON object");
       }
+      const serialized = JSON.stringify(farmState);
+      if (Buffer.byteLength(serialized, "utf8") > 256 * 1024) {
+        throw new RangeError("Farm save exceeds 256 KiB");
+      }
+      const checksum = crypto.createHash("sha256").update(serialized).digest("hex");
+      return transaction(async (client) => {
+        const result = await client.query(
+          `UPDATE private_farms
+           SET farm_state = $3::jsonb, revision = revision + 1, updated_at = now()
+           WHERE owner_player_id = $1 AND revision = $2
+           RETURNING farm_id, owner_player_id, farm_state, revision, updated_at`,
+          [ownerPlayerId, expectedRevision, serialized]
+        );
+        if (!result.rows[0]) {
+          const error = new Error("Private farm revision conflict or farm not found");
+          error.code = "FARM_REVISION_CONFLICT";
+          throw error;
+        }
+        const saved = result.rows[0];
+        await client.query(
+          `INSERT INTO player_save_revisions (player_id, revision, save_data, checksum)
+           VALUES ($1, $2, $3::jsonb, $4)`,
+          [ownerPlayerId, saved.revision, serialized, checksum]
+        );
+        return saved;
+      });
+    },
+
+    async grantFarmAccess(ownerPlayerId, granteePlayerId, role = "visitor", expiresAt = null) {
+      if (!["visitor", "editor"].includes(role)) throw new TypeError("Invalid farm access role");
+      if (ownerPlayerId === granteePlayerId) throw new TypeError("Owner cannot grant access to self");
       const result = await pool.query(
-        `UPDATE private_farms
-         SET farm_state = $3::jsonb, revision = revision + 1, updated_at = now()
-         WHERE owner_player_id = $1 AND revision = $2
-         RETURNING farm_id, owner_player_id, farm_state, revision, updated_at`,
-        [ownerPlayerId, expectedRevision, JSON.stringify(farmState)]
+        `INSERT INTO farm_access (farm_id, grantee_player_id, role, expires_at)
+         SELECT farm_id, $2, $3, $4 FROM private_farms WHERE owner_player_id = $1
+         ON CONFLICT (farm_id, grantee_player_id)
+         DO UPDATE SET role = EXCLUDED.role, expires_at = EXCLUDED.expires_at,
+                       revoked_at = NULL, granted_at = now()
+         RETURNING farm_id, grantee_player_id, role, expires_at`,
+        [ownerPlayerId, granteePlayerId, role, expiresAt]
       );
       if (!result.rows[0]) {
-        const error = new Error("Private farm revision conflict or farm not found");
-        error.code = "FARM_REVISION_CONFLICT";
+        const error = new Error("Private farm not found");
+        error.code = "FARM_NOT_FOUND";
         throw error;
       }
       return result.rows[0];
+    },
+
+    async revokeFarmAccess(ownerPlayerId, granteePlayerId) {
+      const result = await pool.query(
+        `UPDATE farm_access fa SET revoked_at = now()
+         FROM private_farms f
+         WHERE fa.farm_id = f.farm_id AND f.owner_player_id = $1
+           AND fa.grantee_player_id = $2 AND fa.revoked_at IS NULL
+         RETURNING fa.farm_id, fa.grantee_player_id`,
+        [ownerPlayerId, granteePlayerId]
+      );
+      return result.rowCount === 1;
+    },
+
+    async listFarmAccess(ownerPlayerId) {
+      const result = await pool.query(
+        `SELECT fa.grantee_player_id, p.display_name, fa.role, fa.granted_at, fa.expires_at
+         FROM farm_access fa
+         JOIN private_farms f ON f.farm_id = fa.farm_id
+         JOIN player_profiles p ON p.player_id = fa.grantee_player_id
+         WHERE f.owner_player_id = $1 AND fa.revoked_at IS NULL
+           AND (fa.expires_at IS NULL OR fa.expires_at > now())
+         ORDER BY fa.granted_at DESC`,
+        [ownerPlayerId]
+      );
+      return result.rows;
     },
 
     async getWorldClock(worldId) {
