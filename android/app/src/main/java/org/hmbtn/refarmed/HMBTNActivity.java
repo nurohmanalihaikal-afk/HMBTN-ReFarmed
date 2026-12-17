@@ -59,9 +59,9 @@ public class HMBTNActivity extends SDLActivity {
     }
 
     private void installBundledGameData() throws Exception {
-        // SDL2 Android SDL_GetPrefPath() returns getFilesDir() directly.
-        // Match runtime/config_user_dir() instead of creating a nested folder.
-        File targetDir = getFilesDir();
+        // SDL_GetPrefPath("HMBTN", "ReFarmed") appends these two components
+        // to Android's internal files directory. Install the pack at that exact location.
+        File targetDir = new File(getFilesDir(), "HMBTN/ReFarmed");
         if (!targetDir.exists() && !targetDir.mkdirs()) {
             throw new Exception("Tidak dapat membuat folder data game");
         }
