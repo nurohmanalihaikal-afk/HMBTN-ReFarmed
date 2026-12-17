@@ -29,7 +29,7 @@ static SDL_Window *win;
 
 #ifdef __ANDROID__
 /* Multi-touch virtual DualShock controls. Coordinates are normalized to the SDL window. */
-typedef struct { SDL_FingerID id; uint16_t buttons; } TouchPadFinger;
+typedef struct { SDL_FingerID id; uint16_t buttons; float x, y; } TouchPadFinger;
 static TouchPadFinger touch_fingers[10];
 static uint16_t touch_pad_buttons;
 
@@ -37,51 +37,55 @@ static uint16_t touch_map(float x, float y) {
     int w = 0, h = 0;
     SDL_GetWindowSize(win, &w, &h);
     if (w <= 0 || h <= 0) return 0;
-
-    /* SDL finger coordinates are normalized; hit-test in actual screen pixels
-       so the active areas match the visible virtual buttons. */
     float px = x * (float)w, py = y * (float)h;
-    int s = (w < h ? w : h) / 10;
-    if (s < 38) s = 38;
+    int s = (w < h ? w : h) / 8;
+    if (s < 44) s = 44;
 
-    /* Start and Select: use the actual rectangles drawn at the bottom. */
-    int bw = s * 3 / 2, bh = s / 3, by = h * 9 / 10;
-    SDL_Rect sel = {w/2-bw-8, by-bh/2, bw, bh};
-    SDL_Rect sta = {w/2+8, by-bh/2, bw, bh};
-    if (px >= sel.x && px <= sel.x + sel.w && py >= sel.y && py <= sel.y + sel.h)
-        return PAD_SELECT;
-    if (px >= sta.x && px <= sta.x + sta.w && py >= sta.y && py <= sta.y + sta.h)
-        return PAD_START;
+    /* Shoulder buttons: two compact, clearly separated hit areas per side. */
+    int sw = s * 13 / 10, sh = s * 3 / 4, gap = s / 5, top = h / 12;
+    SDL_Rect l1 = {w/20, top, sw, sh};
+    SDL_Rect l2 = {w/20 + sw + gap, top, sw, sh};
+    SDL_Rect r2 = {w - w/20 - sw, top, sw, sh};
+    SDL_Rect r1 = {w - w/20 - 2*sw - gap, top, sw, sh};
+    if (px >= l1.x && px <= l1.x+l1.w && py >= l1.y && py <= l1.y+l1.h) return PAD_L1;
+    if (px >= l2.x && px <= l2.x+l2.w && py >= l2.y && py <= l2.y+l2.h) return PAD_L2;
+    if (px >= r1.x && px <= r1.x+r1.w && py >= r1.y && py <= r1.y+r1.h) return PAD_R1;
+    if (px >= r2.x && px <= r2.x+r2.w && py >= r2.y && py <= r2.y+r2.h) return PAD_R2;
 
-    /* D-pad: retain a small dead zone and map only its visible cross. */
-    int dcx = w / 6, dcy = h * 3 / 4, arm = s, thick = s * 2 / 3;
-    SDL_Rect dh = {dcx-arm, dcy-thick/2, arm*2, thick};
-    SDL_Rect dv = {dcx-thick/2, dcy-arm, thick, arm*2};
-    if ((px >= dh.x && px <= dh.x+dh.w && py >= dh.y && py <= dh.y+dh.h) ||
-        (px >= dv.x && px <= dv.x+dv.w && py >= dv.y && py <= dv.y+dv.h)) {
-        float dx = px - dcx, dy = py - dcy;
+    /* Start / Select. Hitboxes match the visible controls. */
+    int bw = s * 17 / 10, bh = s * 3 / 5, by = h * 9 / 10;
+    SDL_Rect sel = {w/2-bw-10, by-bh/2, bw, bh};
+    SDL_Rect sta = {w/2+10, by-bh/2, bw, bh};
+    if (px >= sel.x && px <= sel.x+sel.w && py >= sel.y && py <= sel.y+sel.h) return PAD_SELECT;
+    if (px >= sta.x && px <= sta.x+sta.w && py >= sta.y && py <= sta.y+sta.h) return PAD_START;
+
+    /* Analog stick: circular hit area with an inner dead zone and 8-way directions. */
+    int acx = w/6, acy = h*3/4, ar = s*13/10;
+    float dx = px - acx, dy = py - acy;
+    float d2 = dx*dx + dy*dy;
+    if (d2 <= (float)ar*ar) {
+        float dead = (float)s * 0.24f;
+        if (d2 < dead*dead) return 0;
+        float ax = fabsf(dx), ay = fabsf(dy);
         uint16_t b = 0;
-        if (dx < -thick/2) b |= PAD_LEFT;
-        if (dx >  thick/2) b |= PAD_RIGHT;
-        if (dy < -thick/2) b |= PAD_UP;
-        if (dy >  thick/2) b |= PAD_DOWN;
+        if (ax > ay * 0.42f) b |= dx < 0 ? PAD_LEFT : PAD_RIGHT;
+        if (ay > ax * 0.42f) b |= dy < 0 ? PAD_UP : PAD_DOWN;
         return b;
     }
 
-    /* Face buttons: hit circles only, with a modest 12% touch tolerance. */
-    int fcx = w * 5 / 6, fcy = h * 3 / 4;
-    int r = s * 9 / 20, off = s * 19 / 20;
+    /* Enlarged face-button circles; hit radius closely follows the visible circle. */
+    int fcx = w*5/6, fcy = h*3/4;
+    int r = s*53/100, off = s*11/10;
     const int bx[4] = {fcx, fcx+off, fcx, fcx-off};
     const int bys[4] = {fcy-off, fcy, fcy+off, fcy};
     const uint16_t buttons[4] = {PAD_TRIANGLE, PAD_CIRCLE, PAD_CROSS, PAD_SQUARE};
-    float hit = (float)r * 1.12f;
-    for (int i = 0; i < 4; i++) {
-        float dx = px - bx[i], dy = py - bys[i];
-        if (dx*dx + dy*dy <= hit*hit) return buttons[i];
+    float hit = (float)r * 1.18f;
+    for (int i=0; i<4; i++) {
+        float fx=px-bx[i], fy=py-bys[i];
+        if (fx*fx+fy*fy <= hit*hit) return buttons[i];
     }
     return 0;
 }
-
 static void touch_update(const SDL_TouchFingerEvent *ev, int released) {
     int slot = -1, free_slot = -1;
     for (int i = 0; i < 10; i++) {
@@ -95,6 +99,8 @@ static void touch_update(const SDL_TouchFingerEvent *ev, int released) {
         touch_fingers[slot].buttons = 0;
     } else {
         touch_fingers[slot].id = ev->fingerId;
+        touch_fingers[slot].x = ev->x;
+        touch_fingers[slot].y = ev->y;
         touch_fingers[slot].buttons = touch_map(ev->x, ev->y);
     }
     touch_pad_buttons = 0;
@@ -1338,45 +1344,94 @@ static void touch_fill_circle(int cx, int cy, int r, uint16_t bit) {
                            cx+(int)(cosf(b)*r), cy+(int)(sinf(b)*r));
     }
 }
+static void touch_draw_label(int x, int y, const char *label, int scale) {
+    /* Tiny 3x5 block font for L1/L2/R1/R2 labels. */
+    static const unsigned char glyphs[4][5] = {
+        {4,4,4,4,7}, {6,5,6,5,5}, {2,6,2,2,7}, {6,1,2,4,7}
+    };
+    for (int n=0; label[n]; n++) {
+        int g = label[n]=='L' ? 0 : label[n]=='R' ? 1 : label[n]=='1' ? 2 : 3;
+        for (int row=0; row<5; row++) for (int col=0; col<3; col++)
+            if (glyphs[g][row] & (1u << (2-col))) {
+                SDL_Rect px={x+n*4*scale+col*scale,y+row*scale,scale,scale};
+                SDL_RenderFillRect(ren,&px);
+            }
+    }
+}
 static void touch_draw_controls(int w, int h) {
     SDL_BlendMode old_blend;
     SDL_GetRenderDrawBlendMode(ren, &old_blend);
     SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
-    int s = (w < h ? w : h) / 10;
-    if (s < 38) s = 38;
-    int cx = w / 6, cy = h * 3 / 4, arm = s, thick = s * 2 / 3;
-    SDL_Rect dh = {cx-arm, cy-thick/2, arm*2, thick};
-    SDL_Rect dv = {cx-thick/2, cy-arm, thick, arm*2};
-    SDL_SetRenderDrawColor(ren, 35, 48, 62, 175);
-    SDL_RenderFillRect(ren, &dh); SDL_RenderFillRect(ren, &dv);
-    SDL_SetRenderDrawColor(ren, 245, 245, 235, 210);
-    SDL_RenderDrawRect(ren, &dh); SDL_RenderDrawRect(ren, &dv);
-    cx = w * 5 / 6; cy = h * 3 / 4;
-    int r = s * 9 / 20, off = s * 19 / 20;
-    touch_fill_circle(cx, cy-off, r, PAD_TRIANGLE);
-    touch_fill_circle(cx+off, cy, r, PAD_CIRCLE);
-    touch_fill_circle(cx, cy+off, r, PAD_CROSS);
-    touch_fill_circle(cx-off, cy, r, PAD_SQUARE);
-    SDL_SetRenderDrawColor(ren, 255, 255, 255, 235);
-    SDL_RenderDrawLine(ren, cx, cy-off-r/3, cx-r/3, cy-off+r/3);
-    SDL_RenderDrawLine(ren, cx-r/3, cy-off+r/3, cx+r/3, cy-off+r/3);
-    SDL_RenderDrawLine(ren, cx+r/3, cy-off+r/3, cx, cy-off-r/3);
-    for (int i=0;i<32;i++) {
-        float aa=(float)i*6.2831853f/32.0f, bb=(float)(i+1)*6.2831853f/32.0f;
-        SDL_RenderDrawLine(ren,cx+off+(int)(cosf(aa)*r/2),cy+(int)(sinf(aa)*r/2),
-                           cx+off+(int)(cosf(bb)*r/2),cy+(int)(sinf(bb)*r/2));
+    int s=(w<h?w:h)/8; if(s<44)s=44;
+
+    /* Large analog base and a movable knob following the active finger. */
+    int acx=w/6, acy=h*3/4, ar=s*13/10;
+    SDL_SetRenderDrawColor(ren,35,48,62,150);
+    for(int y=-ar;y<=ar;y++){
+        int x=(int)sqrtf((float)(ar*ar-y*y));
+        SDL_RenderDrawLine(ren,acx-x,acy+y,acx+x,acy+y);
+    }
+    SDL_SetRenderDrawColor(ren,245,245,235,220);
+    for(int i=0;i<48;i++){
+        float a=(float)i*6.2831853f/48.0f,b=(float)(i+1)*6.2831853f/48.0f;
+        SDL_RenderDrawLine(ren,acx+(int)(cosf(a)*ar),acy+(int)(sinf(a)*ar),
+                           acx+(int)(cosf(b)*ar),acy+(int)(sinf(b)*ar));
+    }
+    int kx=acx,ky=acy;
+    for(int i=0;i<10;i++) if(touch_fingers[i].id!=(SDL_FingerID)-1 &&
+        (touch_fingers[i].buttons&(PAD_UP|PAD_DOWN|PAD_LEFT|PAD_RIGHT))){
+        float dx=touch_fingers[i].x*w-acx,dy=touch_fingers[i].y*h-acy;
+        float d=sqrtf(dx*dx+dy*dy),lim=(float)ar*0.72f;
+        if(d>lim&&d>0){dx*=lim/d;dy*=lim/d;}
+        kx=acx+(int)dx;ky=acy+(int)dy;break;
+    }
+    touch_fill_circle(kx,ky,s*43/100,touch_pad_buttons&(PAD_UP|PAD_DOWN|PAD_LEFT|PAD_RIGHT));
+
+    /* Four enlarged action buttons, arranged in the familiar diamond. */
+    int cx=w*5/6,cy=h*3/4,r=s*53/100,off=s*11/10;
+    touch_fill_circle(cx,cy-off,r,PAD_TRIANGLE);
+    touch_fill_circle(cx+off,cy,r,PAD_CIRCLE);
+    touch_fill_circle(cx,cy+off,r,PAD_CROSS);
+    touch_fill_circle(cx-off,cy,r,PAD_SQUARE);
+    SDL_SetRenderDrawColor(ren,255,255,255,235);
+    SDL_RenderDrawLine(ren,cx,cy-off-r/3,cx-r/3,cy-off+r/3);
+    SDL_RenderDrawLine(ren,cx-r/3,cy-off+r/3,cx+r/3,cy-off+r/3);
+    SDL_RenderDrawLine(ren,cx+r/3,cy-off+r/3,cx,cy-off-r/3);
+    for(int i=0;i<32;i++){
+        float a=(float)i*6.2831853f/32.0f,b=(float)(i+1)*6.2831853f/32.0f;
+        SDL_RenderDrawLine(ren,cx+off+(int)(cosf(a)*r/2),cy+(int)(sinf(a)*r/2),
+                           cx+off+(int)(cosf(b)*r/2),cy+(int)(sinf(b)*r/2));
     }
     SDL_RenderDrawLine(ren,cx-r/3,cy+off-r/3,cx+r/3,cy+off+r/3);
     SDL_RenderDrawLine(ren,cx+r/3,cy+off-r/3,cx-r/3,cy+off+r/3);
-    SDL_Rect sq={cx-off-r/3,cy-r/3,r*2/3,r*2/3};
-    SDL_RenderDrawRect(ren,&sq);
-    int bw=s*3/2, bh=s/3, by=h*9/10;
-    SDL_Rect sel={w/2-bw-8,by-bh/2,bw,bh}, sta={w/2+8,by-bh/2,bw,bh};
-    SDL_SetRenderDrawColor(ren,35,48,62,175);
-    SDL_RenderFillRect(ren,&sel); SDL_RenderFillRect(ren,&sta);
-    SDL_SetRenderDrawColor(ren,245,245,235,210);
+    SDL_Rect sq={cx-off-r/3,cy-r/3,r*2/3,r*2/3}; SDL_RenderDrawRect(ren,&sq);
+
+    /* Shoulder buttons at the top edge; their visual and touch rectangles match. */
+    int sw=s*13/10,sh=s*3/4,gap=s/5,top=h/12;
+    SDL_Rect shoulder[4]={
+        {w/20,top,sw,sh},{w/20+sw+gap,top,sw,sh},
+        {w-w/20-2*sw-gap,top,sw,sh},{w-w/20-sw,top,sw,sh}
+    };
+    const uint16_t sbits[4]={PAD_L1,PAD_L2,PAD_R1,PAD_R2};
+    const char *labels[4]={"L1","L2","R1","R2"};
+    for(int i=0;i<4;i++){
+        touch_color(sbits[i]); SDL_RenderFillRect(ren,&shoulder[i]);
+        SDL_SetRenderDrawColor(ren,245,245,235,220); SDL_RenderDrawRect(ren,&shoulder[i]);
+        SDL_SetRenderDrawColor(ren,255,255,255,245);
+        int scale=sh/9; if(scale<2)scale=2;
+        int tw=7*scale,th=5*scale;
+        touch_draw_label(shoulder[i].x+(shoulder[i].w-tw)/2,
+                         shoulder[i].y+(shoulder[i].h-th)/2,labels[i],scale);
+    }
+
+    /* Start / Select are larger, and their hit areas match the drawn rectangles. */
+    int bw=s*17/10,bh=s*3/5,by=h*9/10;
+    SDL_Rect sel={w/2-bw-10,by-bh/2,bw,bh},sta={w/2+10,by-bh/2,bw,bh};
+    touch_color(PAD_SELECT); SDL_RenderFillRect(ren,&sel);
+    touch_color(PAD_START); SDL_RenderFillRect(ren,&sta);
+    SDL_SetRenderDrawColor(ren,245,245,235,220);
     SDL_RenderDrawRect(ren,&sel); SDL_RenderDrawRect(ren,&sta);
-    SDL_SetRenderDrawBlendMode(ren, old_blend);
+    SDL_SetRenderDrawBlendMode(ren,old_blend);
 }
 #endif
 
