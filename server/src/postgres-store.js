@@ -57,7 +57,7 @@ function createPostgresStore(pool) {
           "INSERT INTO player_wallets (player_id, balance) VALUES ($1, 0)",
           [playerId]
         );
-        return account.rows[0];
+        return { ...account.rows[0], player_id: playerId, display_name: displayName };
       });
     },
 
