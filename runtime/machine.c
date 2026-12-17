@@ -244,6 +244,16 @@ void machine_init(void (*boot)(void)) {
         g_mirror = 0;
         return;
     }
+#ifndef _WIN32
+#ifndef HMBTN_POSIX_MACHINE_WORKER_EXPERIMENTAL
+    /* The worker-thread prototype still needs an SDL main-thread bridge:
+     * platform_frame() polls events and presents windows. Never run that path
+     * from the second machine's worker until the bridge is implemented. */
+    LOGW("the second machine: POSIX backend disabled until SDL main-thread handoff is implemented");
+    g_mirror = g_split = 0;
+    return;
+#endif
+#endif
     machine_parts(add);
     state[0] = malloc(total);
     state[1] = malloc(total);
