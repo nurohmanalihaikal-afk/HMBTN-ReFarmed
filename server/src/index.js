@@ -124,6 +124,7 @@ function createAppServer(options = {}) {
     ws.playerId = crypto.randomUUID();
     ws.isAlive = true;
     ws.lastMoveAt = 0;
+    ws.lastInputSequence = -1;
     ws.chatTimes = [];
     ws.on("pong", () => { ws.isAlive = true; });
     send(ws, { type: "connected", playerId: ws.playerId, protocol: 1 });
@@ -191,6 +192,11 @@ function createAppServer(options = {}) {
         if (now - ws.lastMoveAt < MOVE_INTERVAL_MS) {
           return send(ws, { type: "error", code: "RATE_LIMITED" });
         }
+        const inputSequence = Number(msg.inputSequence);
+        if (!Number.isSafeInteger(inputSequence) || inputSequence < 0 ||
+            inputSequence <= ws.lastInputSequence) {
+          return send(ws, { type: "error", code: "STALE_INPUT" });
+        }
         const x = Number(msg.x), y = Number(msg.y);
         if (!Number.isFinite(x) || !Number.isFinite(y) ||
             Math.abs(x) > MAX_COORDINATE || Math.abs(y) > MAX_COORDINATE) {
@@ -198,6 +204,7 @@ function createAppServer(options = {}) {
         }
         const previousPosition = { x: player.x, y: player.y };
         ws.lastMoveAt = now;
+        ws.lastInputSequence = inputSequence;
         player.x = x;
         player.y = y;
         player.direction = ["up", "down", "left", "right"].includes(msg.direction)
