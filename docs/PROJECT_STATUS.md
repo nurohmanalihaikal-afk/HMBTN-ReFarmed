@@ -42,6 +42,9 @@ Required work, in order:
 - Indonesian activation, normal save/load persistence, lifecycle, audio and long-session stability are not yet fully verified.
 - Do not repeat completed controller/layout work unless a new reproducible defect is reported.
 
+- Audited Android memory-card storage: the runtime attempts the executable folder first, then falls back to SDL_GetPrefPath app-private storage when that folder is read-only. Memory cards are stored as `card1.mcd`, `card1_2.mcd` ... with selected bank in `card_bank.txt`.
+- Fixed a concrete save-safety defect in `runtime/memcard.c`: incomplete writes are now rejected, and POSIX replacement uses atomic `rename` without deleting the previous valid save first. Windows retains its required remove-before-rename behavior. This is code-reviewed but still needs an Android device save/load and forced-close test; do not call it verified until the user tests it.
+
 ## Online prototype status — parked during Phase 1
 - `server/` is a separate browser WebSocket prototype with in-memory rooms and basic presence/movement/chat.
 - Input limits and automated tests have been added.
