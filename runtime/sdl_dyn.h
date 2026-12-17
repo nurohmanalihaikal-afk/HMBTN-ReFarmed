@@ -15,6 +15,7 @@
     X(SDL_GetScancodeFromName) X(SDL_Init) X(SDL_IsGameController) X(SDL_JoystickInstanceID) \
     X(SDL_NumJoysticks) X(SDL_OpenAudioDevice) X(SDL_PauseAudioDevice) X(SDL_PollEvent) \
     X(SDL_QueueAudio) X(SDL_Quit) X(SDL_RenderClear) X(SDL_RenderCopy) X(SDL_RenderCopyF) X(SDL_SetTextureBlendMode) X(SDL_RenderPresent) \
+    X(SDL_GetRenderDrawBlendMode) X(SDL_RenderDrawLine) X(SDL_RenderDrawRect) X(SDL_RenderFillRect) X(SDL_SetRenderDrawBlendMode) \
     X(SDL_SetHint) X(SDL_SetRenderDrawColor) X(SDL_SetWindowFullscreen) X(SDL_SetWindowTitle) \
     X(SDL_ShowSimpleMessageBox) X(SDL_UpdateTexture) X(SDL_memset) \
     X(SDL_CreateSemaphore) X(SDL_CreateThread) X(SDL_SemPost) X(SDL_SemTryWait) X(SDL_SemWait) \
@@ -110,6 +111,11 @@ static const char *sdl_dyn_load(void) {
 #define SDL_RenderCopyF dyn_SDL_RenderCopyF
 #define SDL_SetTextureBlendMode dyn_SDL_SetTextureBlendMode
 #define SDL_RenderPresent dyn_SDL_RenderPresent
+#define SDL_GetRenderDrawBlendMode dyn_SDL_GetRenderDrawBlendMode
+#define SDL_RenderDrawLine dyn_SDL_RenderDrawLine
+#define SDL_RenderDrawRect dyn_SDL_RenderDrawRect
+#define SDL_RenderFillRect dyn_SDL_RenderFillRect
+#define SDL_SetRenderDrawBlendMode dyn_SDL_SetRenderDrawBlendMode
 #define SDL_SetHint dyn_SDL_SetHint
 #define SDL_SetRenderDrawColor dyn_SDL_SetRenderDrawColor
 #define SDL_SetWindowFullscreen dyn_SDL_SetWindowFullscreen
