@@ -96,3 +96,19 @@ Implemented the Android HUD-overlap correction in `runtime/platform_sdl.c` (comm
 - No APK rebuild/download unless a code change requires it.
 - Never say a feature is complete until the user has tested it on device or an automated test verifies it.
 - Keep small commits and record test evidence, known limitations, and next action.
+
+## Memory-card integrity hardening — in progress (2026-12-17)
+
+Recent source changes on `android-port-from-main`:
+- Flush temporary card images with `fflush` plus platform sync (`fsync` on POSIX, `_commit` on Windows) before replacement.
+- Preserve truncated/invalid existing card images under a unique `.corrupt[.N]` recovery name before formatting a replacement.
+- Refuse to initialize a card if an existing file cannot be inspected for a reason other than `ENOENT`.
+- Validate slot indices, null/empty paths, and path length before touching card state.
+- Check read and close errors before accepting an existing card image.
+- Avoid choosing an already-used recovery filename; regression coverage checks that a prior recovery image is retained.
+
+Important limitations:
+- Windows replacement still has a remove-then-rename window and is not fully atomic; this needs a platform-specific replacement implementation and tests.
+- POSIX parent-directory syncing after rename has not yet been implemented.
+- The source-level durability guard is not a substitute for injected filesystem failure tests.
+- Latest changes are awaiting GitHub Actions; do not call this verified or stable until runtime tests and Android compile pass.
