@@ -14,6 +14,12 @@ Status: design only. The current second-machine scheduler is Windows-only; do no
 
 Replacing `SwitchToFiber` with a single mutex/condition wait at vblank would break the farm-frame park/resume path. Running both game loops concurrently would race on shared globals and corrupt the emulated state.
 
+## Implementation status (2026-12-17)
+
+A first POSIX worker backend is now present in `runtime/machine_thread.c` and wired into `runtime/machine.c` for non-Windows builds. It uses a persistent 16 MiB pthread stack and condition-variable handoffs at the existing machine yield points. The parked call-chain comparison uses unwind metadata and an explicit worker-entry boundary. The Windows Fiber backend remains intact.
+
+A dedicated `machine_thread_test` is registered in `tools/run_tests.py` to check startup gating and repeated cooperative handoffs. Android native/device validation is still required. Do not describe split co-op as stable or MMO-ready until runtime CI, an Android NDK build, device tests, and deterministic state-hash comparisons pass.
+
 ## Proposed Android backend
 
 Use a dedicated POSIX worker thread as the second machine's persistent native stack. Keep the existing Windows Fiber backend unchanged.
