@@ -15,16 +15,16 @@ npm start
 
 Prototype limits can be tuned with `MAX_PLAYERS_PER_ROOM`, `MAX_ROOMS`, `MAX_CONNECTIONS`, and `INTEREST_RADIUS` (default 1,200 generic world units). Raising them does not make this single-process prototype production-ready.
 
-Set `PORT` to change the listening port. The browser test client is served at `/`, health is available at `/health`, and WebSocket uses the same port.
+Set `PORT` to change the listening port. The browser test client is served at `/`, health is available at `/health`, the registered public-zone directory is available at `/world/zones`, and WebSocket uses the same port.
 
 ## Current WebSocket protocol
 
 1. Server sends `{ "type":"connected", "playerId":"...", "protocol":1 }`.
-2. Every client message must include `protocol: 1`; unversioned or unsupported versions are rejected.
-3. Join: `{ "protocol":1, "type":"join", "room":"mineral-town", "name":"Farmer" }`.
-4. Move: `{ "protocol":1, "type":"move", "x":12, "y":8, "direction":"right" }`.
-5. Chat: `{ "protocol":1, "type":"chat", "text":"Hello!" }`.
-6. Keepalive: `{ "protocol":1, "type":"ping", "at":123 }`.
+2. Every client message must include `protocol: 1`; unversioned or unsupported versions are rejected.\n3. Join accepts only registered public zone IDs (`town/plaza`, `town/beach`, `town/clinic`, `town/blacksmith`, `town/festival`); arbitrary client-created room IDs are rejected. Legacy `town` and `mineral-town` aliases remain for tests.
+4. Join: `{ "protocol":1, "type":"join", "zoneId":"town/plaza", "name":"Farmer" }`.
+5. Move: `{ "protocol":1, "type":"move", "x":12, "y":8, "direction":"right" }`.
+6. Chat: `{ "protocol":1, "type":"chat", "text":"Hello!" }`.
+7. Keepalive: `{ "protocol":1, "type":"ping", "at":123 }`.
 
 Events include `joined`, `player_joined`, `player_left`, `player_moved`, `chat`, `pong` and `error`.
 
@@ -54,7 +54,7 @@ Open the server root URL on two devices, enter the same room name, and press **M
 
 - In-memory rooms only; restarting the process loses all sessions.
 - No account authentication, database, durable player/farm saves, moderation, TLS termination or production anti-cheat.
-- Coordinates are generic test coordinates, not Harvest Moon scene coordinates.
+- Coordinates are generic test coordinates, not Harvest Moon scene coordinates. Registered zone IDs are an initial routing contract, not proof that native BTN scene transitions are implemented.
 - No Android WebSocket client is integrated yet.
 - No remote farmer avatars are rendered in the native game. The current proximity radius uses generic test coordinates and is not yet calibrated to BTN maps.
 - The prototype is single-process and capped. It is not suitable for hundreds/thousands of concurrent users.
@@ -66,7 +66,7 @@ The product target remains hundreds and ultimately thousands of concurrent real 
 Next engineering milestones:
 1. Define authoritative accounts, sessions, player profiles, private-farm ownership and world-state schemas.
 2. Add authentication and durable storage with migrations, backups and recovery tests.
-3. Partition Mineral Town into spatial zones/instances and use proximity-based interest management; never broadcast every movement to every connected player.
+3. Expand the registered-zone model into authoritative zone instances with entry/exit snapshots, persistence and safe handoff. Partition Mineral Town into spatial zones/instances and use proximity-based interest management; never broadcast every movement to every connected player.
 4. Separate gateway, zone simulation and persistence responsibilities so realtime traffic can scale horizontally.
 5. Integrate a secure Android WebSocket client and map actual BTN scenes, coordinates and remote-avatar rendering.
 6. Deploy behind HTTPS/WSS and load-test progressively: 25, 50, 100, 500, 1,000 and beyond. Publish capacity only after measuring latency, memory, CPU, reconnect behavior and persistence under load.
