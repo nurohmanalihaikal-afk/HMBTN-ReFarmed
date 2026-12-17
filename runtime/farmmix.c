@@ -427,8 +427,12 @@ static uint8_t *build(uint32_t area, unsigned t, int g, uint32_t *len) {
     for (int k = 0; k < STAGES; k++) { total += stage[k].ngeo; cap += stage[k].n; }
     uint32_t msize = 1; while (msize < total * 2 + 16) msize <<= 1;
     Want *shapes = calloc(msize, sizeof *shapes), *fulls = calloc(msize, sizeof *fulls);
-    uint8_t *taken[STAGES];
-    for (int k = 0; k < STAGES; k++) taken[k] = calloc(stage[k].ngeo + 1, 1);
+    uint8_t *taken[STAGES] = {0};
+    if (!shapes || !fulls) goto cleanup_maps;
+    for (int k = 0; k < STAGES; k++) {
+        taken[k] = calloc(stage[k].ngeo + 1, 1);
+        if (!taken[k]) goto cleanup_maps;
+    }
     int order[STAGES], no = 0;
     order[no++] = hs;
     for (int k = 0; k < STAGES; k++) if (k != hs) order[no++] = k;
@@ -447,7 +451,13 @@ static uint8_t *build(uint32_t area, unsigned t, int g, uint32_t *len) {
 
     /* the objects: the header stage's all in its order (the field's squares keep theirs), then
      * the others with polygons taken */
-    uint8_t *os = malloc(cap); uint32_t *oi = malloc(cap * sizeof *oi), *on = malloc(cap * sizeof *on);
+    uint8_t *os = malloc(cap ? cap : 1);
+    uint32_t *oi = malloc((size_t)(cap ? cap : 1) * sizeof *oi);
+    uint32_t *on = malloc((size_t)(cap ? cap : 1) * sizeof *on);
+    if (!os || !oi || !on) {
+        free(os); free(oi); free(on);
+        goto cleanup_maps;
+    }
     uint32_t n = 0;
     for (int oo = 0; oo < STAGES; oo++) {
         const Area *a = &stage[order[oo]];
@@ -478,6 +488,10 @@ static uint8_t *build(uint32_t area, unsigned t, int g, uint32_t *len) {
     int32_t *slot = malloc(sizeof *slot * hsize);
     int16_t *vert = malloc(6 * (size_t)(maxv + 1));
     uint32_t *ptop = malloc(sizeof *ptop * (n + 1));
+    if (!prims || !vkey || !slot || !vert || !ptop) {
+        free(os); free(oi); free(on); free(prims); free(vkey); free(slot); free(vert); free(ptop);
+        goto cleanup_maps;
+    }
     for (uint32_t k = 0; k < hsize; k++) slot[k] = -1;
     uint32_t pp = 0, nvert = 0;
     for (uint32_t j = 0; j < n; j++) {
@@ -512,6 +526,9 @@ static uint8_t *build(uint32_t area, unsigned t, int g, uint32_t *len) {
     int ok = nvert <= 0xFFFF && end <= biggest + MAX_MORE;
     if (ok) {
         uint8_t *out = calloc(1, room);
+        if (!out) {
+            LOGE("farmmix: cannot allocate %u-byte farm area", room);
+        } else {
         memcpy(out, h->b, TMD);
         wr32(out, 4, area);
         wr32(out, TMD, rd32(h->b, TMD));
@@ -559,8 +576,10 @@ static uint8_t *build(uint32_t area, unsigned t, int g, uint32_t *len) {
 
         res = out;
         *len = end;
+        }
     } else LOGE("farmmix: area %u too big (%u of %u bytes, %u points), the game's own", area, tail + tail_len, biggest, nvert);
     free(os); free(oi); free(on); free(prims); free(vkey); free(slot); free(vert); free(ptop);
+cleanup_maps:
     free(shapes); free(fulls);
     for (int k = 0; k < STAGES; k++) free(taken[k]);
     return res;
