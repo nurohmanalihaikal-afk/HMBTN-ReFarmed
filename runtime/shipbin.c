@@ -268,9 +268,13 @@ static void unship(CPU *c, int16_t item, int n) {
     uint32_t price = call(c, ITEM_VALUE, (uint16_t)item, 0) * (uint32_t)n, gold = MEM_R32(SHIP_GOLD);
     MEM_W32(SHIP_GOLD, gold > price ? gold - price : 0);
     int32_t kind = (int32_t)call(c, ITEM_KIND, (uint16_t)item, 0);
-    if (kind >= 0) {
+    /* SHIP_KINDS has exactly 25 entries. A bad item-kind result must not
+     * turn an inventory correction into a write into unrelated game RAM. */
+    if (kind >= 0 && kind < 25) {
         uint32_t k = SHIP_KINDS + (uint32_t)kind * 2;
         MEM_W16(k, MEM_R16(k) > n ? MEM_R16(k) - n : 0);
+    } else if (kind >= 25) {
+        LOGE("shipopen: invalid shipped item kind %d (item %d)", kind, item);
     }
     if (item >= 161 && item <= 163) MEM_W16(FISH_COUNT, MEM_R16(FISH_COUNT) > n ? MEM_R16(FISH_COUNT) - n : 0);
 }
