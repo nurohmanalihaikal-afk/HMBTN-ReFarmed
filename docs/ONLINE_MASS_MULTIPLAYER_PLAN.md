@@ -1,62 +1,58 @@
-# Online Mass Multiplayer — implementation plan
+# Locked Online MMO Plan — Harvest Moon BTN ReFarmed
 
-## Product target
+Last updated: 2026-12-17
 
-The Android port is the first client. The product goal is a shared online Harvest Moon: Back to Nature-inspired world where many players can meet, chat, visit shared town spaces, and manage their own farm. A successful Android APK build is only a packaging milestone; it is not multiplayer.
+## Non-negotiable product goal
+Build an Android-first online Harvest Moon world where **hundreds and ultimately thousands of real players can be online concurrently**, gather together in a lively shared Mineral Town, meet and interact in real time, attend festivals/events, and maintain their own persistent farms. This is an MMO-scale target, not a two-player co-op game and not a small 2–10-player room game.
 
-## Important baseline
+The town must feel populated by real players, not merely computer-controlled NPCs. Hybrid NPCs may fill roles and keep the world active, but real-player presence and interaction are central.
 
-The upstream ReFarmed co-op implementation is peer-to-peer TCP co-op for two players (host/guest, TCP port 7845). It is not a scalable MMO server. Do not label it as mass multiplayer and do not expose it as the final online mode.
+## Locked world design
+- **Shared global world and calendar/time:** players share the same world timeline and seasonal/event calendar.
+- **Busy shared Mineral Town:** public gathering areas include the town square/town hall, restaurant, clinic, library, neighbors' areas, blacksmith, beach and festival spaces. Players can gather, see each other, chat, and interact.
+- **Private farms:** every player owns an independent persistent farm. Other players cannot enter without permission/invitation. Farm visits and co-op activities are supported when allowed.
+- **Real-player interactions:** presence, movement, chat, social interactions, shared activities and festivals must involve actual connected players.
+- **Hybrid population:** retain suitable NPCs for town roles and ambience, alongside real players.
+- **Mobile-first:** Android is the first supported client. iOS and PC can be considered later, not before the Android MMO foundation.
 
-## Proposed architecture
+## Scale and architecture constraints
+The design target is hundreds and potentially thousands of concurrent players across the global world. Do not put all players into one unbounded simulation process or one giant room. Achieve scale through:
+- horizontal server scaling;
+- multiple town zones/instances or spatial shards;
+- interest management / proximity-based replication so each client receives nearby relevant player updates rather than every world event;
+- authoritative server validation for movement, interactions, inventory, currency and persistent state;
+- shared global services for identity, calendar, chat/social state and persistence;
+- regional deployment, monitoring, backups and recovery.
 
-- Android game client: existing recompiled game, touch controls, account/session UI, network client.
-- Backend API: account registration/login, session tokens, player profile, farm metadata, inventory persistence, moderation/admin endpoints.
-- Realtime zone service: authoritative player presence, movement snapshots, chat, interaction events and room membership over WebSocket.
-- Persistence: PostgreSQL for accounts/profiles/farm metadata; Redis for ephemeral presence, room membership and rate limits.
-- World model: begin with a shared social town instance and private farm instances. Do not attempt to synchronize every byte of the original PlayStation RAM between many clients.
-- Security: server validates movement bounds, interaction distance, item/economy changes and message rate. Never trust client-sent currency or inventory totals.
+The world should feel globally shared while the realtime simulation is distributed behind the scenes. Players in a crowded public place should be able to encounter many other real players; zone/instance capacity and transitions must be designed and load-tested rather than guessed. Avoid arbitrary low caps as the final product target.
 
-## Delivery phases
+## Existing technical baseline — do not misrepresent
+- `server/` currently contains only an early Node.js + WebSocket browser test prototype with in-memory rooms, basic presence/movement/chat.
+- That prototype is not connected to the Android APK, has no durable accounts/world persistence, and is not an MMO server.
+- The upstream ReFarmed TCP co-op is host/guest for two players; it is not the intended online architecture.
+- No public MMO server has been deployed yet. No hundreds/thousands concurrency has been demonstrated.
 
-### Phase 0 — Android foundation (current)
-- Build APK reproducibly.
-- Fix Indonesian language selection and touch layout.
-- Verify app launch, data-pack installation, save persistence and resume on physical Android devices.
-- Keep the game data pack user-supplied and out of Git.
+## Agreed development sequence
+1. Cloud development setup and repository audit.
+2. Understand and preserve the ReFarmed game/runtime before modifying it.
+3. Complete Android native foundation and device controls/display.
+4. Design and implement backend identity/accounts, player profiles, persistent state and the shared global calendar/time.
+5. Integrate realtime multiplayer into the actual Android game runtime.
+6. Implement shared Mineral Town with real-player presence, movement, proximity visibility, chat and interactions.
+7. Implement independent private farms, permissions, visits and persistence.
+8. Add hybrid NPCs, town services, social systems and real-player interactions.
+9. Add festivals and shared global events.
+10. Scale horizontally with zones/shards, interest management, regional deployment, load tests and operations until hundreds then thousands concurrent are supported by measurements.
 
-### Phase 1 — Online vertical slice
-- Add a separate backend service and deployment configuration.
-- Add guest account / registered account authentication.
-- Add a shared test-room screen with player list, presence, movement and text chat.
-- Test with 2–10 Android clients before integrating remote avatars into the BTN scene.
+## Acceptance milestones
+- Android clients on separate networks can authenticate to the same public service.
+- Players can gather in the same shared town area and see/interact with each other inside the BTN game scene.
+- Private farms remain isolated unless access is granted.
+- Global calendar/time and events remain consistent across zones.
+- Reconnects do not corrupt player/farm state.
+- Load tests demonstrate measured concurrent capacity at successive milestones (hundreds, then thousands); never advertise untested capacity.
 
-### Phase 2 — Shared town
-- Render remote player avatars in designated town scenes.
-- Add zone enter/leave, reconnect handling and server-authoritative movement.
-- Add moderation tools, report/mute/block and abuse/rate protections.
-
-### Phase 3 — Farms and persistence
-- Give each account a private farm instance.
-- Add visit permissions and co-op interactions.
-- Persist farm changes on the server with validated transactions and backups.
-
-### Phase 4 — Scale
-- Load test increasing concurrent users (25, 50, 100, then higher).
-- Add horizontal zone scaling, Redis-backed presence, observability, backups and operational alerts.
-- Set a realistic concurrency target only after measured load tests.
-
-## Acceptance criteria
-
-- Android app opens directly into the game, with no manual file-manager workflow for normal launches.
-- Indonesian text and touch controls are verified on supported Android versions.
-- Two separate Android devices can log in and see each other in the same test room.
-- Chat and movement recover correctly after a network interruption.
-- Server, not client, owns account identity and persistent economy state.
-- Concurrent-player capacity is published only after repeatable load testing.
-
-## Non-goals for the first online milestone
-
-- Do not claim hundreds or thousands of simultaneous users before load testing.
-- Do not treat the existing two-player TCP co-op as MMO infrastructure.
-- Do not put proprietary disc images, generated copyrighted game code, or the game data pack in the public repository.
+## Security and content handling
+- Server-authoritative validation for player movement, item transfers, currency, farm edits and interactions.
+- Rate limits, moderation, reporting, mute/block and abuse protection.
+- Never commit or publicly distribute disc images, generated copyrighted game source, user game data packs or APKs containing proprietary game data.
