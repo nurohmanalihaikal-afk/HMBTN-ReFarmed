@@ -105,6 +105,20 @@ def buildorder_machine_state():
     return ''
 
 
+def marks_machine_state():
+    """Keep the daily horse-care reminder in machine/save-state snapshots."""
+    marks = open(os.path.join(RT, 'marks.c'), encoding='utf-8').read()
+    machine = open(os.path.join(RT, 'machine.c'), encoding='utf-8').read()
+    start = marks.find('void marks_machine(MachineAdd add)')
+    end = marks.find('\n}', start)
+    body = marks[start:end]
+    if start < 0 or end < 0 or 'add("marks_horse_day", &horse_day, sizeof horse_day)' not in body:
+        return 'horse-care daily reminder must be registered as machine state'
+    if 'marks_machine(add);' not in machine[machine.find('void machine_parts'):]:
+        return 'machine snapshots must include horse-care daily reminder'
+    return ''
+
+
 def savestate_durable_write():
     """Require save-state replacement to preserve the previous slot until a synced temp is ready."""
     src = open(os.path.join(RT, 'savestate.c'), encoding='utf-8').read()
@@ -301,6 +315,11 @@ def main():
                             durable_problem or 'card image is synced before replacement'))
     if durable_problem:
         failed.append('memcard_durable')
+    marks_state_problem = marks_machine_state()
+    print('%-16s %s  %s' % ('marks_state', 'FAIL' if marks_state_problem else 'ok  ',
+                            marks_state_problem or 'daily horse-care state included in snapshots'))
+    if marks_state_problem:
+        failed.append('marks_state')
     buildorder_state_problem = buildorder_machine_state()
     print('%-16s %s  %s' % ('buildorder_state', 'FAIL' if buildorder_state_problem else 'ok  ',
                             buildorder_state_problem or 'extension globals included in machine snapshots'))
