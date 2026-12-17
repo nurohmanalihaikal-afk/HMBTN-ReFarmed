@@ -1048,7 +1048,6 @@ void remote_players_draw(CPU *c) {
 
     remote_drawing = 1;
     int was_inside = inside;
-    inside = 1;
     for (size_t i = 0; i < count; i++) {
         int32_t x = remote[i].x;
         int32_t z = remote[i].z;
@@ -1064,7 +1063,9 @@ void remote_players_draw(CPU *c) {
         MEM_W32(a + 4, (uint32_t)y);
         MEM_W32(a + 8, (uint32_t)z);
         c->r[4] = a;
+        inside = 1;
         call_addr(c, PLAYER_DRAW);
+        inside = was_inside;
     }
 
     memcpy(g_ram + (PLAYER & 0x1FFFFF), remote_saved_player, PLAYER_SIZE);
