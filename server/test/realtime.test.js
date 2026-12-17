@@ -4,6 +4,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const WebSocket = require("ws");
 const { createAppServer, send, MAX_BUFFERED_BYTES } = require("../src/index");
+const { createSessionRegistry } = require("../src/session-registry");
 
 async function startServer(options = {}) {
   const app = createAppServer({ port: 0, ...options });
@@ -316,3 +317,63 @@ test("zone transition removes old presence and returns authoritative destination
   assert.equal(app.rooms.get("town/plaza").size, 1);
   assert.equal(app.rooms.get("town/beach").size, 1);
 });
+
+test("authenticated joins derive farmer identity from the session and block duplicate live sockets", async (t) => {
+  const sessions = createSessionRegistry();
+  const issued = sessions.issue({ accountId: "account-auth-1", playerId: "farmer-auth-1" });
+  const { app, url } = await startServer({ requireSession: true, sessionRegistry: sessions });
+  t.after(() => app.close());
+
+  const first = await connect(url);
+  const second = await connect(url);
+  t.after(() => { first.terminate(); second.terminate(); });
+
+  const firstJoined = nextMessage(first, "joined");
+  first.send(JSON.stringify({
+    protocol: 1, type: "join", zoneId: "town/plaza", name: "Trusted Farmer",
+    sessionToken: issued.token, playerId: "attacker-chosen-id"
+  }));
+  const joined = await firstJoined;
+  assert.equal(joined.playerId, "farmer-auth-1");
+  assert.equal(joined.players[0].id, "farmer-auth-1");
+
+  const duplicate = nextMessage(second, "error");
+  second.send(JSON.stringify({
+    protocol: 1, type: "join", zoneId: "town/plaza", name: "Duplicate",
+    sessionToken: issued.token, playerId: "farmer-auth-1"
+  }));
+  assert.equal((await duplicate).code, "PLAYER_ALREADY_CONNECTED");
+  assert.equal(app.rooms.get("town/plaza").size, 1);
+
+  await new Promise((resolve) => first.once("close", resolve));
+  const rejoined = nextMessage(second, "joined");
+  second.send(JSON.stringify({
+    protocol: 1, type: "join", zoneId: "town/plaza", name: "Reconnect",
+    sessionToken: issued.token
+  }));
+  assert.equal((await rejoined).playerId, "farmer-auth-1");
+});
+
+test("revoking a session disconnects its already joined farmer on the next message", async (t) => {
+  const sessions = createSessionRegistry();
+  const issued = sessions.issue({ accountId: "account-auth-2", playerId: "farmer-auth-2" });
+  const { app, url } = await startServer({ requireSession: true, sessionRegistry: sessions });
+  t.after(() => app.close());
+
+  const ws = await connect(url);
+  t.after(() => ws.terminate());
+  const joined = nextMessage(ws, "joined");
+  ws.send(JSON.stringify({
+    protocol: 1, type: "join", zoneId: "town/beach", name: "Revocable Farmer",
+    sessionToken: issued.token
+  }));
+  assert.equal((await joined).playerId, "farmer-auth-2");
+  assert.equal(sessions.revoke(issued.token), true);
+
+  const rejected = nextMessage(ws, "error");
+  ws.send(JSON.stringify({ protocol: 1, type: "ping", at: 1 }));
+  assert.equal((await rejected).code, "INVALID_SESSION");
+  await new Promise((resolve) => ws.once("close", resolve));
+  assert.equal(app.rooms.has("town/beach"), false);
+});
+
