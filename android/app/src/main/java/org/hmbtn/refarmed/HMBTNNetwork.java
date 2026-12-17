@@ -7,6 +7,9 @@ import org.json.JSONObject;
 import org.json.JSONArray;
 
 import java.util.concurrent.ConcurrentHashMap;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.charset.StandardCharsets;
 
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
@@ -118,6 +121,43 @@ public final class HMBTNNetwork {
         JSONArray snapshot = new JSONArray();
         for (JSONObject player : visiblePlayers.values()) snapshot.put(player);
         return snapshot;
+    }
+
+    /**
+     * Little-endian native snapshot: u16 count, then 68-byte records:
+     * id[36], name[20], x[i32], z[i32], direction[u8], reserved[3].
+     */
+    public byte[] getVisiblePlayersBinary() {
+        int count = Math.min(64, visiblePlayers.size());
+        ByteBuffer buffer = ByteBuffer.allocate(2 + count * 68).order(ByteOrder.LITTLE_ENDIAN);
+        buffer.putShort((short)count);
+        int written = 0;
+        for (JSONObject player : visiblePlayers.values()) {
+            if (written >= count) break;
+            putFixed(buffer, player.optString("id", ""), 36, StandardCharsets.US_ASCII);
+            putFixed(buffer, player.optString("name", "Farmer"), 20, StandardCharsets.UTF_8);
+            buffer.putInt(player.optInt("x", 0));
+            buffer.putInt(player.optInt("y", 0));
+            String direction = player.optString("direction", "down");
+            int directionCode = "up".equals(direction) ? 0 :
+                "down".equals(direction) ? 1 : "left".equals(direction) ? 2 : 3;
+            buffer.put((byte)directionCode);
+            buffer.put((byte)0).put((byte)0).put((byte)0);
+            written++;
+        }
+        if (written == count) return buffer.array();
+        ByteBuffer exact = ByteBuffer.allocate(2 + written * 68).order(ByteOrder.LITTLE_ENDIAN);
+        exact.putShort((short)written);
+        exact.put(buffer.array(), 2, written * 68);
+        return exact.array();
+    }
+
+    private static void putFixed(ByteBuffer buffer, String value, int width,
+                                 java.nio.charset.Charset charset) {
+        byte[] encoded = value.getBytes(charset);
+        int length = Math.min(width, encoded.length);
+        buffer.put(encoded, 0, length);
+        for (int i = length; i < width; i++) buffer.put((byte)0);
     }
 
     public synchronized boolean sendMove(int x, int y, String direction) {
