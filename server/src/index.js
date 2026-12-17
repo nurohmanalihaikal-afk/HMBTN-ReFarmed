@@ -156,7 +156,7 @@ function createAppServer(options = {}) {
       }
 
       if (msg.type === "join") {
-        const roomId = cleanText(msg.room || "town", 40);
+        const roomId = cleanText(msg.zoneId || msg.room || "town", 40);
         const name = cleanText(msg.name || "Farmer", MAX_NAME_LENGTH) || "Farmer";
         if (!roomId || !PUBLIC_ZONES[roomId]) {
           return send(ws, { type: "error", code: "INVALID_ZONE", available: Object.keys(PUBLIC_ZONES) });
