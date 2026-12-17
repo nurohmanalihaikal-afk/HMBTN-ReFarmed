@@ -17,6 +17,22 @@ Prototype limits can be tuned with `MAX_PLAYERS_PER_ROOM`, `MAX_ROOMS`, `MAX_CON
 
 Set `PORT` to change the listening port. The browser test client is served at `/`, health is available at `/health`, the registered public-zone directory is available at `/world/zones`, and WebSocket uses the same port.
 
+## PostgreSQL persistence foundation
+
+The server now includes a PostgreSQL driver, a migration runner, and a persistence boundary for account creation, stable player profiles, private farms, wallets, durable sessions and shared world-clock reads.
+
+Configure a PostgreSQL database explicitly, then run:
+
+```sh
+cd server
+npm install
+DATABASE_URL='postgresql://USER:PASSWORD@HOST:5432/DBNAME' npm run migrate
+```
+
+For a TLS-required database, also set `DATABASE_SSL=1`; certificate verification remains enabled. The migration runner takes a PostgreSQL advisory lock, applies numbered SQL migrations in order, records each migration in `schema_migrations`, and rolls back a failed migration. It refuses to run without `DATABASE_URL`.
+
+The store is a persistence layer, not a complete account API. Public registration/login routes, password hashing policy, email verification, abuse controls, production secret management, deployment configuration and a real-database integration test still need to be implemented before opening account creation to players. Do not put production credentials in the repository or commit a populated `.env` file.
+
 ## Current WebSocket protocol
 
 1. Server sends `{ "type":"connected", "playerId":"...", "protocol":1 }`.
@@ -32,7 +48,7 @@ Events include `joined`, `player_joined`, `player_left`, `player_moved`, `chat`,
 
 `src/session-registry.js` provides an isolated in-memory primitive for issuing opaque bearer tokens bound to an `accountId` and stable `playerId`, resolving expiry, revoking one session, and revoking all sessions for a farmer. Only a SHA-256 digest of each token is retained in memory. The registry does not authenticate credentials, create accounts, or persist sessions across restarts. Its caller must obtain the account/player identity from a trusted authentication layer; never pass through a client-supplied `playerId` as proof of ownership. Do not deploy this in-memory registry as production session storage. `createAppServer({ requireSession: true, sessionRegistry })` can enforce a resolved session token on each join; in that mode the server derives `playerId` from the session, ignores client-supplied identity, rejects duplicate live farmer connections, and permits reconnect with the same stable farmer ID after the prior socket closes. This is an injectable integration seam for a trusted login layer, not a public login endpoint. The default browser prototype remains in legacy unauthenticated mode.
 
-## Durable MMO schema (reference migration)\n\n`migrations/001_initial_mmo_schema.sql` defines the first PostgreSQL persistence contract for accounts, stable player profiles, hashed/revocable sessions, one private farm per player, permission-based farm access, versioned save snapshots, wallet ledger/idempotency, shared world clocks/events, and social edges. IDs are application-generated UUIDs; the migration requires no PostgreSQL extension. It is a schema artifact only: no database driver, connection string, migration runner, live database, backups, or restore workflow is configured. The in-memory session registry remains the active prototype implementation. Before production use, add transactional service methods, migration execution in a disposable database, concurrency tests, backup/restore drills, and a threat-model review.\n\n## Safety baseline added
+## Durable MMO schema (reference migration)\n\n`migrations/001_initial_mmo_schema.sql` defines the first PostgreSQL persistence contract for accounts, stable player profiles, hashed/revocable sessions, one private farm per player, permission-based farm access, versioned save snapshots, wallet ledger/idempotency, shared world clocks/events, and social edges. IDs are application-generated UUIDs; the migration requires no PostgreSQL extension. It is a schema artifact only: the migration runner and PostgreSQL driver are now present, but no live database, backups, or restore workflow is configured. The in-memory session registry remains the active prototype implementation. Before production use, add transactional service methods, migration execution in a disposable database, concurrency tests, backup/restore drills, and a threat-model review.\n\n## Safety baseline added
 
 - Message payload capped at 8 KiB.
 - Player movement uses prototype proximity interest filtering: only nearby peers receive movement updates; entering/leaving the configured radius emits visibility events. The radius is generic until mapped to actual BTN scene coordinates.\n- Outbound WebSocket queues are bounded: a client buffered above 256 KiB is disconnected with code `1013` instead of allowing unbounded per-client backlog.
