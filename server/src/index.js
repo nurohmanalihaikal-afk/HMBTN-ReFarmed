@@ -262,6 +262,7 @@ function createAppServer(options = {}) {
     ws.playerId = requireSession ? null : ws.connectionId;
     ws.session = null;
     ws.sessionToken = null;
+    ws.lastSessionCheckAt = 0;
     ws.isAlive = true;
     ws.lastMoveAt = 0;
     ws.lastInputSequence = -1;
@@ -286,10 +287,11 @@ function createAppServer(options = {}) {
 
       // Revocation must take effect for already-connected sockets, not only
       // when a client attempts its next join.
-      if (requireSession && ws.session) {
+      if (requireSession && ws.session && Date.now() - ws.lastSessionCheckAt >= 30000) {
         const stillValid = authService
           ? await authService.authenticate(ws.sessionToken)
           : sessionRegistry.resolve(ws.sessionToken);
+        ws.lastSessionCheckAt = Date.now();
         if (!stillValid) {
           leave(ws);
           ws.session = null;
@@ -312,6 +314,7 @@ function createAppServer(options = {}) {
           ws.playerId = session.playerId;
           ws.session = { sessionId: session.sessionId, accountId: session.accountId, displayName: session.displayName };
           ws.sessionToken = msg.sessionToken;
+          ws.lastSessionCheckAt = Date.now();
         }
         const roomId = cleanText(msg.zoneId || msg.room || "town", 40);
         const name = cleanText(msg.name || ws.session?.displayName || "Farmer", MAX_NAME_LENGTH) || "Farmer";
