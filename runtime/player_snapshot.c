@@ -14,14 +14,12 @@ void btn_player_position_publish(const uint8_t *ram, size_t ram_size) {
     if (!ram || ram_size < RAM_SIZE) return;
     BtnPlayerPosition next;
     memcpy(&next.map_id, ram + MAP_OFFSET, sizeof(uint32_t));
-    memcpy(&next.x, ram + PLAYER_OFFSET, sizeof(int32_t));
-    memcpy(&next.y, ram + PLAYER_OFFSET + 4u, sizeof(int32_t));
-    memcpy(&next.z, ram + PLAYER_OFFSET + 8u, sizeof(int32_t));
+    memcpy(&next.x, ram + PLAYER_OFFSET + 0x100u, sizeof(int32_t));
+    memcpy(&next.z, ram + PLAYER_OFFSET + 0x108u, sizeof(int32_t));
 
     /* Ignore obviously uninitialized/out-of-world samples rather than publishing garbage. */
     if (next.map_id == 0 || next.map_id == 0xFFFFFFFFu ||
         next.x < -1000000 || next.x > 1000000 ||
-        next.y < -1000000 || next.y > 1000000 ||
         next.z < -1000000 || next.z > 1000000) return;
 
     pthread_mutex_lock(&position_mutex);
