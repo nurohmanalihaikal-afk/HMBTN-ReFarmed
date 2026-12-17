@@ -68,12 +68,6 @@ public class HMBTNActivity extends SDLActivity {
         File temporary = new File(targetDir, "HarvestMoonBTN.pak.tmp");
         File backup = new File(targetDir, "HarvestMoonBTN.pak.bak");
 
-        /* Recover the last known-good pack if the process died during replacement. */
-        if (!target.isFile() && backup.isFile() && !backup.renameTo(target)) {
-            throw new Exception("Tidak dapat memulihkan data game cadangan: " + backup.getAbsolutePath());
-        }
-        if (target.isFile() && backup.exists()) backup.delete();
-
         MessageDigest expected = MessageDigest.getInstance("SHA-256");
         try (InputStream asset = getAssets().open("HarvestMoonBTN.pak")) {
             byte[] buffer = new byte[64 * 1024];
@@ -82,10 +76,28 @@ public class HMBTNActivity extends SDLActivity {
         }
         byte[] expectedHash = expected.digest();
 
+        /* Verify the installed pack before discarding any recovery copy. */
+        if (!target.isFile() && backup.isFile() && !backup.renameTo(target)) {
+            throw new Exception("Tidak dapat memulihkan data game cadangan: " + backup.getAbsolutePath());
+        }
         if (target.isFile() && MessageDigest.isEqual(expectedHash, sha256(target))) {
+            if (backup.exists() && !backup.delete()) {
+                Log.w(TAG, "Data game valid, tetapi file cadangan belum dapat dihapus: "
+                    + backup.getAbsolutePath());
+            }
             Log.i(TAG, "Game data verified: " + target.getAbsolutePath()
                 + " (" + target.length() + " bytes, SHA-256 match)");
             return;
+        }
+
+        /* If replacement was interrupted, restore the backup before trying again. */
+        if (backup.isFile()) {
+            if (target.exists() && !target.delete()) {
+                throw new Exception("Tidak dapat mengganti data game yang rusak: " + target.getAbsolutePath());
+            }
+            if (!backup.renameTo(target)) {
+                throw new Exception("Tidak dapat memulihkan data game cadangan: " + backup.getAbsolutePath());
+            }
         }
 
         MessageDigest copied = MessageDigest.getInstance("SHA-256");
