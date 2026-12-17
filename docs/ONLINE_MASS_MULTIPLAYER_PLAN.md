@@ -27,22 +27,23 @@ The design target is hundreds and potentially thousands of concurrent players ac
 The world should feel globally shared while the realtime simulation is distributed behind the scenes. Players in a crowded public place should be able to encounter many other real players; zone/instance capacity and transitions must be designed and load-tested rather than guessed. Avoid arbitrary low caps as the final product target.
 
 ## Existing technical baseline — do not misrepresent
-- `server/` currently contains only an early Node.js + WebSocket browser test prototype with in-memory rooms, basic presence/movement/chat.
-- That prototype is not connected to the Android APK, has no durable accounts/world persistence, and is not an MMO server.
+- The server now has PostgreSQL migrations and a persistence layer; account registration/login uses scrypt password hashes and durable hashed bearer sessions.
+- Authenticated WebSocket joins derive stable player identity from the session.
+- Private farms support durable JSON saves with optimistic revisions, checksummed save history, owner-managed visitor/editor grants, and permission-checked reads.
+- The realtime zone/presence/movement/chat layer still runs in a single process with in-memory rooms.
+- The backend is not yet connected to the Android game runtime. No production PostgreSQL deployment, public MMO deployment, backup/restore drill or hundreds/thousands concurrency has been demonstrated.
 - The upstream ReFarmed TCP co-op is host/guest for two players; it is not the intended online architecture.
-- No public MMO server has been deployed yet. No hundreds/thousands concurrency has been demonstrated.
 
 ## Agreed development sequence
-1. Cloud development setup and repository audit.
-2. Understand and preserve the ReFarmed game/runtime before modifying it.
-3. Complete Android native foundation and device controls/display.
-4. Design and implement backend identity/accounts, player profiles, persistent state and the shared global calendar/time.
-5. Integrate realtime multiplayer into the actual Android game runtime.
-6. Implement shared Mineral Town with real-player presence, movement, proximity visibility, chat and interactions.
-7. Implement independent private farms, permissions, visits and persistence.
-8. Add hybrid NPCs, town services, social systems and real-player interactions.
-9. Add festivals and shared global events.
-10. Scale horizontally with zones/shards, interest management, regional deployment, load tests and operations until hundreds then thousands concurrent are supported by measurements.
+The offline phase has been accepted by the user; do not block MMO work on repeating it.
+1. Complete Android account registration/login and secure WSS client integration.
+2. Map the real BTN farm data model to the private-farm persistence contract; add strict domain validation and schema versioning.
+3. Implement authoritative farm simulation, save/reconnect recovery, and permission-aware visitor/editor actions.
+4. Implement shared global calendar/time and authoritative public town-zone instances.
+5. Integrate remote player avatars, movement, presence, chat and interactions into actual BTN scenes.
+6. Add hybrid NPCs, town services, social systems, festivals and shared events.
+7. Separate gateway, zone simulation and persistence; add distributed sessions/rate limits, backups, monitoring and recovery.
+8. Run real-PostgreSQL integration, backup/restore and staged load tests. Scale toward hundreds then thousands only as measured results support it.
 
 ## Acceptance milestones
 - Android clients on separate networks can authenticate to the same public service.
