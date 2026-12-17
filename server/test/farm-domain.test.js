@@ -14,8 +14,8 @@ test("empty farm has a complete versioned baseline", () => {
 
 test("raw BTN field records, animal care and separate inventory containers are accepted", () => {
   const state = emptyFarmState();
-  state.fields.push({ region: "farm", x: 12, row: 8, recordHex: "6700670000000000" });
-  state.fields.push({ region: "greenhouse", x: 6, row: 37, recordHex: "6700670000000000" });
+  state.fields.push({ region: "farm", x: 12, row: 8, recordHex: "6701670100000000" });
+  state.fields.push({ region: "greenhouse", x: 6, row: 37, recordHex: "6701670100000000" });
   state.animals.push({ id: "cow-1", kind: "cow", affection: 50, fed: true, talked: false, productReady: false });
   state.inventory.push({ container: "backpack", slot: 0, itemId: 44, quantity: 8 });
   state.inventory.push({ container: "fridge", slot: 0, itemId: 91, quantity: 2 });
@@ -36,7 +36,7 @@ test("farm rejects unsupported versions, invalid calendar and unknown buildings"
 
 test("farm rejects duplicate field coordinates and duplicate animal identities", () => {
   const state = emptyFarmState();
-  const field = { region: "farm", x: 0, row: 0, recordHex: "6700670000000000" };
+  const field = { region: "farm", x: 0, row: 0, recordHex: "6701670100000000" };
   state.fields = [field, { ...field }];
   assert.throws(() => validateFarmState(state), /Duplicate field coordinate/);
   const animals = emptyFarmState();
@@ -63,7 +63,7 @@ test("farm rejects out-of-range money and oversized field collections", () => {
   assert.throws(() => validateFarmState(state), /money/);
   const many = emptyFarmState();
   many.fields = Array.from({ length: 1392 }, (_, i) => ({
-    region: "farm", x: i % 45, row: Math.floor(i / 45), recordHex: "6700670000000000"
+    region: "farm", x: i % 45, row: Math.floor(i / 45), recordHex: "6701670100000000"
   }));
   assert.throws(() => validateFarmState(many), /1391/);
 });
