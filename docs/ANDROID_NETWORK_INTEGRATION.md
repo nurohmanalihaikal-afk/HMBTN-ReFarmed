@@ -60,3 +60,16 @@ Native C wrapper:
 ## Explicit non-claims
 
 A successful Java WebSocket handshake is not MMO completion. Multiplayer is only considered integrated after separate Android devices can see and interact with each other inside the actual BTN game scene. Hundreds/thousands capacity requires separate load testing across horizontally scaled zones.
+
+## Native snapshot capture and JNI read path
+
+Implemented on `android-port-from-main`:
+
+1. The farm-frame hook publishes only the primary machine's field snapshot (`g_machine == 0)); the second farmer simulation cannot overwrite it.
+2. Publication and reads use a mutex. JNI never reads live emulated RAM.
+3. `HMBTNActivity.nativeReadFarmSnapshot()` returns a compact binary payload:
+   - bytes 0–3: field count, unsigned 32-bit little-endian;
+   - bytes 4–11: snapshot generation, unsigned 64-bit little-endian;
+   - then 1,391 records of 11 bytes each: region, x, row, and eight raw field bytes.
+
+This is a local native-to-Java read path only. It does not open a socket, authenticate a user, or send farm data to a server. The next network step must consume this stable payload and use the server's authenticated WebSocket protocol.
