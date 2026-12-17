@@ -35,6 +35,13 @@ This is an MMO-scale target. It is not merely an offline Android port, a two-pla
 - SDL2 Android integration, virtual controls, app-private storage path and Android data import are present.
 - Indonesian build activation, save persistence, lifecycle, audio and long-session stability remain to be verified.
 
+## Latest engineering work (2026-12-17)
+- Refactored `server/src/index.js` into an importable server factory so protocol behavior can be tested without auto-starting the process.
+- Added baseline input protections: payload cap, sanitized/limited names and chat, bounded coordinates, movement/chat rate limits, and explicit prototype room cap.
+- Added Node built-in test suite for health, two-client presence/movement/chat, and room-cap behavior (`cd server && npm test`).
+- Added GitHub Actions workflow to run the server tests when server files change.
+- These changes harden the prototype only. The tests still need a successful CI run; no MMO scaling or Android game integration is claimed.
+
 ## Actual multiplayer baseline
 - `server/` is only a browser-based WebSocket prototype with in-memory rooms, simple presence/movement/chat.
 - It is not integrated into the Android game runtime, has no persistent accounts/world, and is not publicly deployed.
