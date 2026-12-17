@@ -1,6 +1,6 @@
 # HMBTN Realtime Server — early multiplayer prototype
 
-This service is an isolated networking foundation. It is **not yet connected to the Android game runtime and is not an MMO deployment**.
+This service is an early single-process realtime prototype with an Android Java WebSocket client and native remote-farmer renderer integration on `android-port-from-main`. It is **not a production MMO deployment**; live two-device visual behavior and production capacity remain unverified.
 
 ## Run
 
@@ -108,7 +108,7 @@ These are baseline protections, not production anti-cheat or a claim of MMO scal
 
 ## Browser test client
 
-Open the server root URL on two devices, enter the same room name, and press **Masuk**. It demonstrates room presence, movement synchronization and chat. It does not control the Android game or display remote avatars inside the BTN scene.
+Open the server root URL on two devices, enter the same room name, and press **Masuk**. It demonstrates room presence, movement synchronization and chat in a browser. It is separate from the Android game client and does not validate the native BTN renderer.
 
 ## Current implementation status — do not misrepresent
 
@@ -116,8 +116,9 @@ Open the server root URL on two devices, enter the same room name, and press **M
 - Realtime rooms and player presence remain in-memory; restarting a process loses live room state.
 - No live production database, deployment, backup/restore drill, moderation system, TLS termination or production anti-cheat has been configured or verified.
 - Coordinates are generic test coordinates, not Harvest Moon scene coordinates. Registered zone IDs are an initial routing contract, not proof that native BTN scene transitions are implemented.
-- Android has an authenticated WebSocket client, sends primary-player movement snapshots after join, and maintains an ID-keyed roster of nearby remote farmers. The roster is exposed to the native layer as JSON, but remote avatars are not yet rendered in the BTN scene.
-- No remote farmer avatars are rendered in the native game. The current proximity radius uses generic test coordinates and is not yet calibrated to BTN maps.
+- Android has an authenticated OkHttp WebSocket client, sends primary-player movement snapshots only when a verified map-ID-to-zone mapping is supplied, and maintains an ID-keyed roster of nearby remote farmers.
+- The Android activity passes a bounded binary roster through JNI into a mutex-protected native snapshot. The BTN player-draw hook now invokes the game's player renderer for up to 16 remote farmers per frame and maps server facing direction to the BTN facing enum. Remote appearance is currently cloned from the local farmer; nameplates, independent animation/costume state, collision and interactions are not implemented.
+- Native renderer compilation is covered by the Android NDK smoke workflow, but the visual result has not yet been confirmed in a two-physical-device gameplay test. Coordinates and interest radius still require calibration against verified BTN maps.
 - The prototype is single-process and capped. It is not suitable for hundreds/thousands of concurrent users.
 
 ## MMO target and next engineering work
@@ -125,11 +126,13 @@ Open the server root URL on two devices, enter the same room name, and press **M
 The product target remains hundreds and ultimately thousands of concurrent real players across a shared global world. Players must be able to gather in busy shared Mineral Town areas, see and interact with other real players, and retain separate persistent private farms with permission-based visits. A shared calendar and festivals are part of the target.
 
 Next engineering milestones:
-1. Connect the Android client to account registration/login and secure WSS sessions.
-2. Map the private-farm JSON contract to actual BTN tiles, crops, livestock, buildings, inventory and time state; validate and version every domain object rather than accepting arbitrary client state.
-3. Implement authoritative farm simulation and permission-aware visitor/editor interactions; currently editor grants are stored but no editor mutation API exists.
-4. Add shared world clock/event scheduling and authoritative public-zone instances with safe entry/exit handoff.
-5. Separate gateway, zone simulation and persistence responsibilities; add distributed session/rate-limit infrastructure and horizontal partitioning.
-6. Run disposable PostgreSQL integration tests, backup/restore drills and staged load tests. Publish capacity only after measuring latency, memory, CPU, reconnect behavior and persistence under load.
+1. Complete two-physical-device Android verification: authenticated WSS join, reciprocal remote avatar visibility, four-direction movement, zone enter/leave and reconnect cleanup.
+2. Establish a verified BTN map-ID-to-zone directory and calibrate coordinate axes, scale, interest radius and scene transitions. Keep movement gated until each mapping is proven.
+3. Synchronize per-player appearance and animation, add nameplates, and define authoritative collision and interaction behavior.
+4. Map the private-farm JSON contract to actual BTN tiles, crops, livestock, buildings, inventory and time state; validate and version every domain object rather than accepting arbitrary client state.
+5. Implement authoritative farm simulation and permission-aware visitor/editor interactions; currently editor grants are stored but no editor mutation API exists.
+6. Add shared world clock/event scheduling and authoritative public-zone instances with safe entry/exit handoff.
+7. Separate gateway, zone simulation and persistence responsibilities; add distributed session/rate-limit infrastructure and horizontal partitioning.
+8. Run disposable PostgreSQL integration tests, backup/restore drills and staged load tests across many devices. Publish capacity only after measuring latency, memory, CPU, reconnect behavior and persistence under load.
 
 The two-player upstream TCP co-op is not the MMO architecture. The browser prototype is not the finished online game.
