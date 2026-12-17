@@ -1398,8 +1398,20 @@ static void present(int w, int h, int wide, bool same) {
         if (!same) SDL_UpdateTexture(tex, &src, frame_px, w * 4);   /* same: tex holds it already */
         double aspect = display_aspect(w, h, wide);
         int dw = ww, dh = (int)(ww / aspect);
-        if (dh > wh) { dh = wh; dw = (int)(wh * aspect); }
-        dst = (SDL_Rect){ (ww - dw) / 2, (wh - dh) / 2, dw, dh };
+#ifdef __ANDROID__
+        if (wh > ww) {
+            /* Portrait: reserve the lower part of the screen for touch controls.
+               Keep the original game aspect ratio and place the picture in the
+               upper play area instead of vertically centring it in the whole screen. */
+            int play_h = wh * 58 / 100;
+            if (dh > play_h) { dh = play_h; dw = (int)(play_h * aspect); }
+            dst = (SDL_Rect){ (ww - dw) / 2, (play_h - dh) / 2, dw, dh };
+        } else
+#endif
+        {
+            if (dh > wh) { dh = wh; dw = (int)(wh * aspect); }
+            dst = (SDL_Rect){ (ww - dw) / 2, (wh - dh) / 2, dw, dh };
+        }
         SDL_SetTextureScaleMode(tex, g_cfg.scaling == SCALING_SHARP ? SDL_ScaleModeNearest : SDL_ScaleModeLinear);
         if (g_cfg.scaling == SCALING_SHARP_BILINEAR && pre_ok) {
             /* enlarge by whole numbers with sharp pixels to at least the output size, then let the
