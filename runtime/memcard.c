@@ -56,15 +56,15 @@ bool memcard_load(int slot, const char *path) {
         LOGE("invalid memory card slot or path");
         return false;
     }
-    int path_len = snprintf(card_path[slot], sizeof card_path[slot], "%s", path);
-    if (path_len < 0 || (size_t)path_len >= sizeof card_path[slot]) {
-        card_path[slot][0] = '\0';
+    char new_path[sizeof card_path[slot]];
+    int path_len = snprintf(new_path, sizeof new_path, "%s", path);
+    if (path_len < 0 || (size_t)path_len >= sizeof new_path) {
         LOGE("memory card path is too long");
         return false;
     }
-    /* A reused slot must not carry a dirty flag from its previous backing file. */
-    card_present[slot] = false;
-    card_dirty[slot] = false;
+    /* Stage the candidate image separately. A failed load must leave the active
+     * card, its dirty state, and its backing path untouched. */
+    uint8_t candidate[0x20000];
     FILE *f = fopen(path, "rb");
     int open_error = f ? 0 : errno;
     if (!f && open_error != ENOENT) {
@@ -72,7 +72,7 @@ bool memcard_load(int slot, const char *path) {
         return false;
     }
     if (f) {
-        size_t n = fread(card[slot], 1, 0x20000, f);
+        size_t n = fread(candidate, 1, 0x20000, f);
         int read_error = ferror(f);
         int close_error = fclose(f);
         if (read_error || close_error != 0) {
@@ -81,9 +81,12 @@ bool memcard_load(int slot, const char *path) {
             LOGE("cannot read memory card %s", path);
             return false;
         }
-        if (n == 0x20000 && card[slot][0] == 'M' && card[slot][1] == 'C') {
-            LOGI("memory card %d: %s", slot + 1, path);
+        if (n == 0x20000 && candidate[0] == 'M' && candidate[1] == 'C') {
+            memcpy(card[slot], candidate, sizeof candidate);
+            memcpy(card_path[slot], new_path, sizeof new_path);
+            card_dirty[slot] = false;
             card_present[slot] = true;
+            LOGI("memory card %d: %s", slot + 1, path);
             return true;
         }
 
@@ -104,7 +107,9 @@ bool memcard_load(int slot, const char *path) {
         }
         LOGW("invalid memory card preserved as %s; formatting a replacement", recovery);
     }
-    format_card(card[slot]);
+    format_card(candidate);
+    memcpy(card[slot], candidate, sizeof candidate);
+    memcpy(card_path[slot], new_path, sizeof new_path);
     card_present[slot] = true;
     card_dirty[slot] = true;
     memcard_flush();
