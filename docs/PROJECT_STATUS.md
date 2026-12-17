@@ -3,40 +3,36 @@
 Last updated: 2026-12-17
 
 ## Project goal
-Port Harvest Moon: Back to the Nature ReFarmed project to a native Android APK first. Improve mobile presentation, controls, app identity, language experience, and save reliability. Defer online mass multiplayer until Android gameplay is stable. Multiplayer remains a required later milestone and must integrate with the actual game runtime, not remain a separate web demo.
+Port Harvest Moon: Back to the Nature ReFarmed project to a native Android APK first. Complete a reliable mobile game experience: correct landscape/full-screen presentation without stretching, responsive touch controls, Indonesian language support, reliable saves, app identity, and stable lifecycle/performance. Defer online mass multiplayer until Android gameplay is stable. Multiplayer remains a required later milestone and must integrate with the actual game runtime, not remain a separate web demo.
 
-## Repository
+## Repository and workflow
 - Repository: https://github.com/nurohmanalihaikal-afk/HMBTN-ReFarmed
 - Working branch: `android-port-from-main`
-- Development: GitHub Codespaces through Chrome on Android
-- Test device: POCO X7 Pro, Android 16
+- Development: GitHub Codespaces through Chrome on Android; user has an Android phone only.
+- Test device: POCO X7 Pro, Android 16.
 - Game data must come from the user's own copy. Never commit or publicly distribute disc images, generated copyrighted game code, data packs, or APKs containing copyrighted game data.
 
-## Verified baseline
-- Android native project and SDL2 integration exist.
-- User confirms virtual D-pad left, right, and up work on the current installed build.
-- User confirms Start and Select work.
-- User confirms the four face buttons (Triangle, Circle, Cross, Square) respond in the character-name, birthday/date-of-birth, and farm-name selection screens.
-- The face-button controls have not yet been confirmed across normal gameplay and all menus.
-- D-pad down and simultaneous multi-touch still need explicit testing.
-- User reports the virtual-button hit areas no longer activate far outside the visible buttons after the latest adjustment.
-- A debug APK was built and launched on the user's Android phone; it reached gameplay and character setup.
-- Remaining visual issue: game viewport has unused black areas; needs measurement and adjustment on the actual device.
-- Android app-private save/data path exists in `runtime/main.c`.
-- Android document picker exists in `android/app/src/main/java/org/hmbtn/refarmed/HMBTNActivity.java`.
+## Verified baseline (user device)
+- Android debug APK builds successfully in GitHub Codespaces.
+- APK installs and launches on the user's Android phone.
+- Game reaches the title screen, character/farm setup, inventory, and normal gameplay.
+- User confirms all currently displayed virtual controls work: analog movement, face buttons, shoulder buttons, Start, and Select.
+- User reports the game image is now substantially more full-screen. The image must remain proportionate; never stretch the 4:3/16:9 game image to fill the phone. Any final no-black-bar mode must use a deliberate crop/viewport strategy and be checked on-device.
+- Native Android SDL2 integration, immersive landscape mode, virtual multi-touch controls, app-private data/save path, and Android document picker are present.
+- Indonesian fan translation support exists in the upstream build script (`build.py --lang id`), but Android packaging and actual in-game activation have not yet been verified.
+- Save creation, app restart, and save persistence have not yet been verified on-device.
 - Node.js multiplayer prototype under `server/` is not integrated with the native game runtime and is not mass multiplayer.
 
 ## Current phase
-Phase 1: Android gameplay presentation and usability.
+Phase 2: Android game-data/language packaging and save reliability.
 
 ## Priority backlog
-1. Fix game viewport sizing / black unused areas on the actual Android screen.
-2. Verify D-pad down and all controls during normal gameplay; verify simultaneous multi-touch.
-3. Rebuild and test the latest immersive fullscreen/orientation changes if they are not already present in the installed APK.
-4. Verify Indonesian translation packaging and activation; do not assume desktop translation support automatically works on Android.
-5. Test data-pack installation, save creation, app restart, and save persistence.
-6. Verify app icon, audio, pause/resume, long-session stability, and performance.
-7. Only after Android gameplay is stable, resume multiplayer integration.
+1. Verify the Android PAK packaging pipeline and test Indonesian language build (`build.py --lang id --pak`) without committing any game-derived files.
+2. Verify an in-game save is written to app-private storage, survives force-close/relaunch, and can be loaded.
+3. Verify the game resumes correctly after switching apps, locking/unlocking the phone, and returning from Android background.
+4. Verify audio, app icon, long-session stability, heat, and performance on the actual phone.
+5. Revisit viewport edge handling only if the user still sees unwanted black areas; preserve aspect ratio and avoid distortion.
+6. Once the Android build is stable, resume multiplayer integration with the actual native game runtime.
 
 ## Multiplayer status
 Deferred, not cancelled. The final target includes public server access, rooms, player identity, synchronized in-game movement/actions, and chat integrated with actual gameplay. Do not claim online multiplayer is implemented.
