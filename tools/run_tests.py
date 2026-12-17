@@ -172,6 +172,17 @@ def p2_machine_state():
         return 'split-world sync must preserve additive money and the larger bag capacity'
     if 'memcpy(s, b, WORLD_N);' not in sync or 'memcpy(gh_seen, b - WORLD_LO + GH_ROWS_AT, GH_ROWS_N);' not in sync:
         return 'split-world sync must establish world and greenhouse baselines before merging'
+    world_init_start = machine.find('static void world_init(void) {')
+    world_init_end = machine.find('\\n}', world_init_start)
+    world_init = machine[world_init_start:world_init_end] if world_init_start >= 0 and world_init_end >= 0 else ''
+    isolated = (
+        '{ 0x71A00, 0x71DFC, W_SKIP }',
+        '{ 0x70000, 0x70C88, W_SKIP }',
+        '{ 0x70CC0, 0x70CC4, W_SKIP }',
+        '{ 0x7BFF8, 0x7F7F8, W_SKIP }',
+    )
+    if not world_init or any(region not in world_init for region in isolated):
+        return 'world merge must isolate farmer RAM, area-load data, farm state and farmer animations'
 
     # Save states use the same machine-part registry. Guard the complete path so
     # farmer-two state cannot silently disappear from save/load while remaining
