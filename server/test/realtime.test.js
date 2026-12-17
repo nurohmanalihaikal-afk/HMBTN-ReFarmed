@@ -291,3 +291,28 @@ test("server rejects arbitrary client-created zone identifiers", async (t) => {
   assert.equal((await rejected).code, "INVALID_ZONE");
   assert.equal(app.rooms.size, 0);
 });
+
+
+test("zone transition removes old presence and returns authoritative destination snapshot", async (t) => {
+  const { app, url } = await startServer();
+  t.after(() => app.close());
+  const traveler = await connect(url);
+  const resident = await connect(url);
+  t.after(() => { traveler.terminate(); resident.terminate(); });
+
+  await join(traveler, "town/plaza", "Traveler");
+  await join(resident, "town/plaza", "Resident");
+  const oldZoneLeft = nextMessage(resident, "player_left");
+
+  const destinationJoined = nextMessage(traveler, "joined");
+  traveler.send(JSON.stringify({
+    protocol: 1, type: "join", zoneId: "town/beach", name: "Traveler"
+  }));
+  const destination = await destinationJoined;
+  assert.equal(destination.zoneId, "town/beach");
+  assert.equal(destination.zone.kind, "public");
+  assert.equal(destination.players.length, 1);
+  assert.equal((await oldZoneLeft).playerId, destination.playerId);
+  assert.equal(app.rooms.get("town/plaza").size, 1);
+  assert.equal(app.rooms.get("town/beach").size, 1);
+});
