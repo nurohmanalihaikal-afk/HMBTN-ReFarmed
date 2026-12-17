@@ -152,6 +152,21 @@ def p2_machine_state():
     machine_start = machine.find('void machine_parts')
     if machine_start < 0 or 'p2_machine(add);' not in machine[machine_start:]:
         return 'machine snapshots must include farmer-two state'
+
+    # Save states use the same machine-part registry. Guard the complete path so
+    # farmer-two state cannot silently disappear from save/load while remaining
+    # present in the in-memory machine snapshot.
+    savestate = open(os.path.join(RT, 'savestate.c'), encoding='utf-8').read()
+    init_start = savestate.find('static int init(void)')
+    init_end = savestate.find('\\n}', init_start)
+    init_body = savestate[init_start:init_end] if init_start >= 0 and init_end >= 0 else ''
+    if not init_body or 'machine_parts(add);' not in init_body:
+        return 'save-state initialization must register all machine parts'
+    p2_buttons = 'add("p2_buttons", &g_p2_buttons, sizeof g_p2_buttons);'
+    if p2_buttons not in init_body:
+        return 'save-state snapshots must preserve farmer-two controller input'
+    if not (init_body.find('machine_parts(add);') < init_body.find(p2_buttons) < init_body.find('malloc(total)')):
+        return 'farmer-two state and input must be registered before save-state allocation'
     return ''
 
 
