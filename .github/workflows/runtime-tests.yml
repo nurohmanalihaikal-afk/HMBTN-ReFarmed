@@ -1,0 +1,39 @@
+name: Runtime tests
+
+on:
+  push:
+    branches:
+      - android-port-from-main
+  pull_request:
+    branches:
+      - android-port-from-main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: runtime-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  runtime:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Run runtime unit tests
+        run: python3 tools/run_tests.py
+
+      - name: Compile SDL frontend translation unit
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libsdl2-dev
+          cc -std=gnu11 -Wall -Wextra -Werror=implicit-function-declaration \
+            -Iruntime -c runtime/platform_sdl.c -o /tmp/platform_sdl.o
