@@ -76,6 +76,11 @@ function createAppServer(options = {}) {
     Number(options.maxConnections ?? process.env.MAX_CONNECTIONS ?? DEFAULT_MAX_CONNECTIONS)
   ));
   const rooms = new Map();
+  const sessionRegistry = options.sessionRegistry || null;
+  const requireSession = options.requireSession === true;
+  if (requireSession && (!sessionRegistry || typeof sessionRegistry.resolve !== "function")) {
+    throw new TypeError("requireSession needs a sessionRegistry with resolve(token)");
+  }
   const webRoot = path.join(__dirname, "..", "public");
 
   const server = http.createServer((req, res) => {
@@ -134,13 +139,17 @@ function createAppServer(options = {}) {
       ws.close(1013, "Server busy");
       return;
     }
-    ws.playerId = crypto.randomUUID();
+    ws.connectionId = crypto.randomUUID();
+    ws.playerId = requireSession ? null : ws.connectionId;
+    ws.session = null;
     ws.isAlive = true;
     ws.lastMoveAt = 0;
     ws.lastInputSequence = -1;
     ws.chatTimes = [];
     ws.on("pong", () => { ws.isAlive = true; });
-    send(ws, { type: "connected", playerId: ws.playerId, protocol: 1 });
+    send(ws, requireSession
+      ? { type: "connected", connectionId: ws.connectionId, protocol: 1, authenticationRequired: true }
+      : { type: "connected", playerId: ws.playerId, connectionId: ws.connectionId, protocol: 1 });
 
     ws.on("message", (raw) => {
       let msg;
@@ -156,12 +165,25 @@ function createAppServer(options = {}) {
       }
 
       if (msg.type === "join") {
+        if (requireSession) {
+          const session = sessionRegistry.resolve(msg.sessionToken);
+          if (!session) return send(ws, { type: "error", code: "INVALID_SESSION" });
+          if (ws.playerId && ws.playerId !== session.playerId) {
+            return send(ws, { type: "error", code: "SESSION_IDENTITY_CHANGED" });
+          }
+          ws.playerId = session.playerId;
+          ws.session = { sessionId: session.sessionId, accountId: session.accountId };
+        }
         const roomId = cleanText(msg.zoneId || msg.room || "town", 40);
         const name = cleanText(msg.name || "Farmer", MAX_NAME_LENGTH) || "Farmer";
         if (!roomId || !PUBLIC_ZONES[roomId]) {
           return send(ws, { type: "error", code: "INVALID_ZONE", available: Object.keys(PUBLIC_ZONES) });
         }
         const existingRoom = rooms.get(roomId);
+        const existingPlayer = existingRoom && existingRoom.get(ws.playerId);
+        if (existingPlayer && existingPlayer.ws !== ws) {
+          return send(ws, { type: "error", code: "PLAYER_ALREADY_CONNECTED" });
+        }
         if (existingRoom && existingRoom.size >= maxPlayersPerRoom &&
             !existingRoom.has(ws.playerId)) {
           return send(ws, { type: "error", code: "ROOM_FULL" });
