@@ -103,6 +103,17 @@ def shipbin_menu_indices():
 
 
 
+def fridge_cook_tab_bounds():
+    """Reject signed/corrupt cooking-tab indices before selecting expanded-fridge storage."""
+    src = open(os.path.join(RT, 'fridge.c'), encoding='utf-8').read()
+    start = src.find('uint32_t fridge_cook_tab_ok(')
+    end = src.find('\nuint32_t fridge_cook_last_tab(', start)
+    body = src[start:end]
+    if start < 0 or end < 0 or '(uint8_t)MEM_R8(COOK_TAB) < 1u + 2u * 8u' not in body:
+        return 'expanded-fridge cooking tabs must accept only indices 0-16'
+    return ''
+
+
 def greenhouse_index_bounds():
     """Keep greenhouse row/column validation ahead of field-table address calculations."""
     src = open(os.path.join(RT, 'greenhouse.c'), encoding='utf-8').read()
@@ -236,6 +247,10 @@ def main():
     if shipbin_problem:
         failed.append('shipbin_indices')
     greenhouse_problem = greenhouse_index_bounds()
+    fridge_problem = fridge_cook_tab_bounds()
+    print('%-16s %s  %s' % ('fridge_tabs', 'FAIL' if fridge_problem else 'ok  ', fridge_problem or 'cooking tab indices are bounded to 0-16'))
+    if fridge_problem:
+        failed.append('fridge_tabs')
     print('%-16s %s  %s' % ('greenhouse_bounds', 'FAIL' if greenhouse_problem else 'ok  ',
                             greenhouse_problem or 'field coordinates checked before address mapping'))
     if greenhouse_problem:
