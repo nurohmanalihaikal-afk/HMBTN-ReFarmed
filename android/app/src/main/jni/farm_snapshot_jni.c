@@ -3,6 +3,7 @@
 #include <stdlib.h>
 
 #include "farm_snapshot.h"
+#include "player_snapshot.h"
 
 #define SNAPSHOT_HEADER_BYTES 12u
 #define SNAPSHOT_RECORD_BYTES 11u
@@ -56,5 +57,18 @@ Java_org_hmbtn_refarmed_HMBTNActivity_nativeReadFarmSnapshot(JNIEnv *env, jclass
     (*env)->SetByteArrayRegion(env, result, 0, (jsize)payload_size, (const jbyte *)payload);
     free(payload);
     free(fields);
+    return result;
+}
+
+/* Returns [mapId, worldX, worldZ] from the latest synchronized game-frame sample. */
+JNIEXPORT jintArray JNICALL
+Java_org_hmbtn_refarmed_HMBTNActivity_nativeReadPlayerPosition(JNIEnv *env, jclass clazz) {
+    (void)clazz;
+    BtnPlayerPosition position;
+    if (!btn_player_position_read(&position)) return NULL;
+    jint values[3] = {(jint)position.map_id, (jint)position.x, (jint)position.z};
+    jintArray result = (*env)->NewIntArray(env, 3);
+    if (!result) return NULL;
+    (*env)->SetIntArrayRegion(env, result, 0, 3, values);
     return result;
 }
