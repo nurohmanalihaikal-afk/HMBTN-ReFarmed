@@ -117,6 +117,12 @@ def greenhouse_index_bounds():
         return 'wide-greenhouse world lookup must reject negative field coordinates'
     if not (world.find('row >= (w == 2 ? GH_ROWS : 7)') < world.find('prim_slot(col, GH_ROWS + row)')):
         return 'wide-greenhouse world lookup must bound rows before prim_slot'
+    field_ok = body('int gh_field_ok(', '\n/* 800C5134')
+    if not field_ok or 'col < 0 || col >= GH_COLS' not in field_ok or 'row >= rows_now()' not in field_ok:
+        return 'wide-greenhouse tool field lookup must reject out-of-range coordinates'
+    paint = body('uint32_t gh_paint_slot(', '\nstatic void empty_fields')
+    if not paint or 'x < 0 || x >= GH_COLS' not in paint or 'y >= rows_now()' not in paint:
+        return 'greenhouse floor-polygon lookup must reject out-of-range coordinates'
     tool = body('void gh_tool_target(', '\n/* 800D812C')
     if not tool or 'br < 0 || br >= rows_now()' not in tool:
         return 'greenhouse tool target must validate its base row and column'
