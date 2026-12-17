@@ -123,6 +123,44 @@ function createAppServer(options = {}) {
       res.end(JSON.stringify(payload));
     };
 
+    if (pathname.startsWith("/api/farm")) {
+      if (!authService || !options.store) return json(503, { error: "FARM_SERVICE_NOT_CONFIGURED" });
+      const bearer = /^Bearer ([A-Za-z0-9_-]{40,128})$/.exec(req.headers.authorization || "");
+      if (!bearer) return json(401, { error: "INVALID_SESSION" });
+      let identity;
+      try { identity = await authService.authenticate(bearer[1]); }
+      catch { return json(503, { error: "AUTH_SERVICE_ERROR" }); }
+      if (!identity) return json(401, { error: "INVALID_SESSION" });
+      const store = options.store;
+      try {
+        if (pathname === "/api/farm" && req.method === "GET") {
+          const farm = await store.loadPrivateFarm(identity.playerId);
+          return farm ? json(200, farm) : json(404, { error: "FARM_NOT_FOUND" });
+        }
+        if (pathname === "/api/farm" && req.method === "PUT") {
+          if (req.headers["content-type"]?.split(";")[0].trim() !== "application/json") return json(415, { error: "JSON_REQUIRED" });
+          const body = await readJsonBody(req, 256 * 1024);
+          const saved = await store.savePrivateFarm(identity.playerId, body.expectedRevision, body.farmState);
+          return json(200, saved);
+        }
+        if (pathname === "/api/farm/access" && req.method === "GET") return json(200, { access: await store.listFarmAccess(identity.playerId) });
+        if (pathname === "/api/farm/access" && req.method === "POST") {
+          const body = await readJsonBody(req);
+          const access = await store.grantFarmAccess(identity.playerId, body.playerId, body.role || "visitor", body.expiresAt || null);
+          return json(201, access);
+        }
+        if (pathname === "/api/farm/access" && req.method === "DELETE") {
+          const body = await readJsonBody(req);
+          const revoked = await store.revokeFarmAccess(identity.playerId, body.playerId);
+          return json(revoked ? 200 : 404, { revoked });
+        }
+        return json(404, { error: "NOT_FOUND" });
+      } catch (error) {
+        const status = error.code === "FARM_REVISION_CONFLICT" ? 409 : error.code === "FARM_NOT_FOUND" ? 404 : error instanceof TypeError || error instanceof RangeError ? 400 : 500;
+        if (status === 500) console.error("Farm request failed:", error.message);
+        return json(status, { error: status === 500 ? "FARM_SERVICE_ERROR" : error.code || "INVALID_FARM_REQUEST" });
+      }
+    }
     if (req.method === "POST" && ["/auth/register", "/auth/login", "/auth/logout"].includes(pathname)) {
       if (!authService) return json(503, { error: "AUTH_NOT_CONFIGURED" });
       const now = Date.now();
@@ -430,10 +468,10 @@ if (require.main === module) {
           : {})
       });
       await runMigrations(pool);
-      options = {
-        authService: createAuthService(createPostgresStore(pool)),
-        requireSession: true
-      };
+      options.store = createPostgresStore(pool);
+      const { createAuthService } = require("./auth-service");
+      options.authService = createAuthService(options.store);
+      options.requireSession = true;
     } else {
       console.warn("DATABASE_URL is not configured: running unauthenticated browser prototype only.");
     }
