@@ -102,7 +102,7 @@ Events include `joined`, `player_joined`, `player_left`, `player_moved`, `chat`,
 - The process has a configurable connection safety ceiling (default 2,000, hard maximum 10,000); excess sockets receive `SERVER_BUSY` and are closed.
 - `/health` reports live connection count and configured process ceiling; these are diagnostics, not capacity guarantees.
 - A rejected room switch leaves the player in their existing room; capacity checks happen before membership changes. A successful public-zone transition removes old-zone presence and returns an authoritative snapshot for the destination zone.
-- `npm test` runs automated tests for health, multi-client presence/movement/chat (including a 24-client zone fanout test), protocol validation, room limits, failed room-switch preservation, process connection admission, slow-consumer backpressure and proximity interest filtering.
+- `npm test` runs automated tests for health, multi-client presence/movement/chat (including a 100-client zone fanout test), protocol validation, room limits, failed room-switch preservation, process connection admission, slow-consumer backpressure and proximity interest filtering.
 
 These are baseline protections, not production anti-cheat or a claim of MMO scalability.
 
