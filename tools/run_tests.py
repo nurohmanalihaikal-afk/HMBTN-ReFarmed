@@ -74,6 +74,22 @@ def android_installer_recovery_safe():
     return ''
 
 
+def android_installer_fails_closed():
+    """Do not allow SDL/native gameplay to resume after bundled PAK installation fails."""
+    src = open(os.path.join(ROOT, 'android', 'app', 'src', 'main', 'java',
+                            'org', 'hmbtn', 'refarmed', 'HMBTNActivity.java'),
+               encoding='utf-8').read()
+    start = src.find('super.onCreate(savedInstanceState);')
+    guard = src.find('if (!gameDataReady)', start)
+    finish = src.find('finish();', guard)
+    resume_setup = src.find('setRequestedOrientation(', start)
+    if min(start, guard, finish, resume_setup) < 0:
+        return 'startup must check gameDataReady and finish on installation failure'
+    if not (start < guard < finish < resume_setup):
+        return 'game-data failure guard must run before Android activity setup can resume SDL'
+    return ''
+
+
 def fetch_fallback():
     """fetch_deps.py tries the next source when one is down or sends the wrong file, and fails cleanly
     when all do (fake downloads, nothing leaves this PC); '' when it does"""
@@ -136,6 +152,11 @@ def main():
                             installer_problem or 'verified PAK keeps its recovery backup'))
     if installer_problem:
         failed.append('android_installer')
+    startup_problem = android_installer_fails_closed()
+    print('%-16s %s  %s' % ('android_startup', 'FAIL' if startup_problem else 'ok  ',
+                            startup_problem or 'missing game data stops the activity'))
+    if startup_problem:
+        failed.append('android_startup')
     problem = fetch_fallback()
     print('%-16s %s  %s' % ('fetch_fallback', 'FAIL' if problem else 'ok  ',
                             problem or 'a dead or wrong mirror is skipped'))
