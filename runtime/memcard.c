@@ -75,8 +75,13 @@ bool memcard_load(int slot, const char *path) {
         size_t n = fread(card[slot], 1, 0x20000, f);
         int read_error = ferror(f);
         int close_error = fclose(f);
-        if (n == 0x20000 && !read_error && close_error == 0 &&
-            card[slot][0] == 'M' && card[slot][1] == 'C') {
+        if (read_error || close_error != 0) {
+            /* An I/O failure is not evidence of a corrupt card. In particular, do not
+             * rename an unreadable path (which may be a directory or inaccessible file). */
+            LOGE("cannot read memory card %s", path);
+            return false;
+        }
+        if (n == 0x20000 && card[slot][0] == 'M' && card[slot][1] == 'C') {
             LOGI("memory card %d: %s", slot + 1, path);
             card_present[slot] = true;
             return true;
