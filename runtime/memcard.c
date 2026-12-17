@@ -1,6 +1,8 @@
 /* Memory card storage: raw 128 KiB images (same format as common .mcd/.mcr files). */
 #include "psx.h"
 #include "text_pt.h"
+#include <errno.h>
+#include <string.h>
 
 static uint8_t card[2][0x20000];
 static char card_path[2][1024];
