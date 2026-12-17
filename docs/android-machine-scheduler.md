@@ -16,9 +16,11 @@ Replacing `SwitchToFiber` with a single mutex/condition wait at vblank would bre
 
 ## Implementation status (2026-12-17)
 
-A first POSIX worker backend is now present in `runtime/machine_thread.c` and wired into `runtime/machine.c` for non-Windows builds. It uses a persistent 16 MiB pthread stack and condition-variable handoffs at the existing machine yield points. The parked call-chain comparison uses unwind metadata and an explicit worker-entry boundary. The Windows Fiber backend remains intact.
+A POSIX worker-thread prototype exists in `runtime/machine_thread.c` and is exercised by a dedicated cooperative-handoff unit test. The code is compiled into the Android native target, and the build retains unwind tables for stack inspection.
 
-A dedicated `machine_thread_test` is registered in `tools/run_tests.py` to check startup gating and repeated cooperative handoffs. Android native/device validation is still required. Do not describe split co-op as stable or MMO-ready until runtime CI, an Android NDK build, device tests, and deterministic state-hash comparisons pass.
+**Runtime activation is intentionally gated off on non-Windows platforms.** The game calls `platform_frame()` from its emulation path; that function polls SDL events, reads controllers, updates audio/UI state, renders and presents windows. Running the second machine on a pthread would execute those SDL operations from the worker thread. Windows Fibers do not have this problem because both machines share the UI thread. The POSIX worker must remain experimental until a main-thread platform-frame bridge is implemented and tested. Do not enable `HMBTN_POSIX_MACHINE_WORKER_EXPERIMENTAL` in production builds.
+
+The Android Java build is not proof of native scheduler correctness. Required gates remain: native NDK build, SDL main-thread ownership tests, deterministic park/resume and state-hash parity, Android device tests, and only then runtime activation. The server prototype is also separate from the local two-machine scheduler and is not an MMO deployment.
 
 ## Proposed Android backend
 
