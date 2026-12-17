@@ -112,18 +112,18 @@ def greenhouse_index_bounds():
         end = src.find(next_name, start)
         return src[start:end] if start >= 0 and end >= 0 else ''
 
-    world = body('int gh_world_field(', '\\n/* 800D806C')
+    world = body('int gh_world_field(', '\n/* 800D806C')
     if not world or not ('if (col < 0 || row < 0)' in world):
         return 'wide-greenhouse world lookup must reject negative field coordinates'
     if not (world.find('row >= (w == 2 ? GH_ROWS : 7)') < world.find('prim_slot(col, GH_ROWS + row)')):
         return 'wide-greenhouse world lookup must bound rows before prim_slot'
-    tool = body('void gh_tool_target(', '\\n/* 800D812C')
+    tool = body('void gh_tool_target(', '\n/* 800D812C')
     if not tool or 'br < 0 || br >= rows_now()' not in tool:
         return 'greenhouse tool target must validate its base row and column'
-    bed = body('int gh_bed_pos(', '\\n/* the things drawn')
+    bed = body('int gh_bed_pos(', '\n/* the things drawn')
     if not bed or 'x < 0 || x >= GH_COLS' not in bed or 'y >= rows_now()' not in bed:
         return 'greenhouse bed position must validate both coordinates'
-    draw = body('void gh_draw_pos(', '\\n/* 8011E1E8')
+    draw = body('void gh_draw_pos(', '\n/* 8011E1E8')
     if not draw or 'x < 0 || x >= GH_COLS' not in draw or 'y >= rows_now()' not in draw:
         return 'greenhouse draw position must validate both coordinates'
     return ''
