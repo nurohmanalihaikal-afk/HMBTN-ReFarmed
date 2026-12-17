@@ -85,6 +85,7 @@ public class HMBTNActivity extends SDLActivity {
                                                  HMBTNNetwork.Listener listener) {
         expectedMultiplayerMapId = expectedMapId;
         if (multiplayer == null) multiplayer = new HMBTNNetwork();
+        stopRemoteRosterSync();
         stopMultiplayerPositionSync();
         multiplayer.connect(wssUrl, sessionToken, zoneId, displayName, new HMBTNNetwork.Listener() {
             @Override public void onConnected() {
