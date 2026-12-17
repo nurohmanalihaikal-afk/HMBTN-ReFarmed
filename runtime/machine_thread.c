@@ -9,6 +9,7 @@ static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t changed = PTHREAD_COND_INITIALIZER;
 static pthread_t worker;
 static int created, turn, stopping, finished;
+static void (*worker_entry)(void);
 
 static void stop_worker(void) {
     if (!created) return;
@@ -22,10 +23,11 @@ static void stop_worker(void) {
 }
 
 static void *worker_main(void *arg) {
-    void (*entry)(void) = (void (*)(void))arg;
+    (void)arg;
     pthread_mutex_lock(&lock);
     while (!turn && !stopping) pthread_cond_wait(&changed, &lock);
     int run = !stopping;
+    void (*entry)(void) = worker_entry;
     pthread_mutex_unlock(&lock);
     if (run) entry();
     pthread_mutex_lock(&lock);
@@ -39,7 +41,13 @@ static void *worker_main(void *arg) {
 int machine_thread_start(void (*entry)(void)) {
     if (!entry || created) return 0;
     turn = stopping = finished = 0;
-    if (pthread_create(&worker, NULL, worker_main, (void *)entry) != 0) return 0;
+    worker_entry = entry;
+    pthread_attr_t attr;
+    if (pthread_attr_init(&attr) != 0) return 0;
+    int stack_ok = pthread_attr_setstacksize(&attr, 16u * 1024u * 1024u) == 0;
+    int create_result = stack_ok ? pthread_create(&worker, &attr, worker_main, NULL) : -1;
+    pthread_attr_destroy(&attr);
+    if (create_result != 0) return 0;
     created = 1;
     if (atexit(stop_worker) != 0) {
         stop_worker();
@@ -58,7 +66,9 @@ void machine_thread_switch(int second_machine) {
     pthread_cond_broadcast(&changed);
     while (!stopping && !finished && turn != (second_machine ? 1 : 0))
         pthread_cond_wait(&changed, &lock);
+    int should_exit_worker = stopping && second_machine;
     pthread_mutex_unlock(&lock);
+    if (should_exit_worker) pthread_exit(NULL);
 }
 
 int machine_thread_finished(void) {
