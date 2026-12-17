@@ -33,6 +33,7 @@ typedef struct { SDL_FingerID id; uint16_t buttons; float x, y, start_x, start_y
 static TouchPadFinger touch_fingers[10];
 static uint16_t touch_pad_buttons;
 static uint16_t touch_pulse_buttons;
+static uint16_t touch_map(float x, float y, uint16_t previous, int stick_active);
 
 static int touch_is_stick(float x, float y) {
     int w = 0, h = 0;
