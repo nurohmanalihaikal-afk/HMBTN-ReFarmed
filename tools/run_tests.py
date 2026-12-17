@@ -70,6 +70,11 @@ def memcard_durable_write():
     if not (body.find('fflush(f)') < body.find('fclose(f)') <
             body.find('sync_error != 0') < body.find('rename(tmp, card_path[s])')):
         return 'memory-card replacement must happen only after a successful durable write'
+    if '#ifndef _WIN32' not in body or 'fsync(dir_fd)' not in body:
+        return 'POSIX memory-card replacement must sync its containing directory'
+    if not (body.find('rename(tmp, card_path[s])') < body.find('fsync(dir_fd)') <
+            body.find('card_dirty[s] = false')):
+        return 'memory-card dirty state must clear only after directory sync'
     return ''
 
 
