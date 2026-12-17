@@ -15,6 +15,7 @@ const MAX_COORDINATE = 100000;
 const MOVE_INTERVAL_MS = 40; // At most 25 accepted movement updates/second/player.
 const CHAT_WINDOW_MS = 5000;
 const CHAT_WINDOW_LIMIT = 5;
+const MAX_CONNECTIONS = 2000; // Per-process safety ceiling; production capacity requires load tests.
 
 function send(ws, payload) {
   if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(payload));
@@ -42,6 +43,7 @@ function createAppServer(options = {}) {
     1024, Number(options.maxRooms ?? process.env.MAX_ROOMS ?? DEFAULT_MAX_ROOMS)
   ));
   const rooms = new Map();
+  const connections = new Set();
   const webRoot = path.join(__dirname, "..", "public");
 
   const server = http.createServer((req, res) => {
@@ -55,6 +57,8 @@ function createAppServer(options = {}) {
         players: [...rooms.values()].reduce((n, room) => n + room.size, 0),
         prototypeRoomCapacity: maxPlayersPerRoom,
         prototypeRoomLimit: maxRooms,
+        connections: wss.clients.size,
+        processConnectionLimit: MAX_CONNECTIONS,
         productionMmo: false
       }));
     }
@@ -89,6 +93,11 @@ function createAppServer(options = {}) {
   }
 
   wss.on("connection", (ws) => {
+    if (wss.clients.size > MAX_CONNECTIONS) {
+      send(ws, { type: "error", code: "SERVER_BUSY" });
+      ws.close(1013, "Server busy");
+      return;
+    }
     ws.playerId = crypto.randomUUID();
     ws.isAlive = true;
     ws.lastMoveAt = 0;
