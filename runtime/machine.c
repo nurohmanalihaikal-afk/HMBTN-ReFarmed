@@ -182,6 +182,8 @@ void machine_parts(MachineAdd add) {
     p2_machine(add);
     buildorder_machine(add);
     marks_machine(add);
+    outfit_machine(add);
+    fridge_machine(add);
     add("gp0_addr", &g_gp0_addr, sizeof g_gp0_addr);
     add("hud_call", &g_hud_call, sizeof g_hud_call);
     add("held_call", &g_held_call, sizeof g_held_call);
