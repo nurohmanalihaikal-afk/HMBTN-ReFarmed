@@ -1525,7 +1525,8 @@ static void present(int w, int h, int wide, bool same) {
 #ifdef __ANDROID__
         /* Mobile fullscreen mode: fill the complete drawable in both orientations.
          * The original 4:3 game image is stretched slightly rather than letterboxed. */
-        dst = (SDL_Rect){ 0, 0, ww, wh };
+        int dw = ww, dh = wh;
+        dst = (SDL_Rect){ 0, 0, dw, dh };
 #else
         double aspect = display_aspect(w, h, wide);
         int dw = ww, dh = (int)(ww / aspect);
