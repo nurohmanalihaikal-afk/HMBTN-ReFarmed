@@ -28,11 +28,11 @@ Set `PORT` to change the listening port. The browser test client is served at `/
 
 Events include `joined`, `player_joined`, `player_left`, `player_moved`, `chat`, `pong` and `error`.
 
-## Session identity scaffold (not wired into WebSocket yet)
+## Session identity scaffold
 
 `src/session-registry.js` provides an isolated in-memory primitive for issuing opaque bearer tokens bound to an `accountId` and stable `playerId`, resolving expiry, revoking one session, and revoking all sessions for a farmer. Only a SHA-256 digest of each token is retained in memory. The registry does not authenticate credentials, create accounts, or persist sessions across restarts. Its caller must obtain the account/player identity from a trusted authentication layer; never pass through a client-supplied `playerId` as proof of ownership. Do not deploy this in-memory registry as production session storage. `createAppServer({ requireSession: true, sessionRegistry })` can enforce a resolved session token on each join; in that mode the server derives `playerId` from the session, ignores client-supplied identity, rejects duplicate live farmer connections, and permits reconnect with the same stable farmer ID after the prior socket closes. This is an injectable integration seam for a trusted login layer, not a public login endpoint. The default browser prototype remains in legacy unauthenticated mode.
 
-## Safety baseline added
+## Durable MMO schema (reference migration)\n\n`migrations/001_initial_mmo_schema.sql` defines the first PostgreSQL persistence contract for accounts, stable player profiles, hashed/revocable sessions, one private farm per player, permission-based farm access, versioned save snapshots, wallet ledger/idempotency, shared world clocks/events, and social edges. IDs are application-generated UUIDs; the migration requires no PostgreSQL extension. It is a schema artifact only: no database driver, connection string, migration runner, live database, backups, or restore workflow is configured. The in-memory session registry remains the active prototype implementation. Before production use, add transactional service methods, migration execution in a disposable database, concurrency tests, backup/restore drills, and a threat-model review.\n\n## Safety baseline added
 
 - Message payload capped at 8 KiB.
 - Player movement uses prototype proximity interest filtering: only nearby peers receive movement updates; entering/leaving the configured radius emits visibility events. The radius is generic until mapped to actual BTN scene coordinates.\n- Outbound WebSocket queues are bounded: a client buffered above 256 KiB is disconnected with code `1013` instead of allowing unbounded per-client backlog.
