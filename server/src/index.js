@@ -479,7 +479,6 @@ if (require.main === module) {
       });
       await runMigrations(pool);
       options.store = createPostgresStore(pool);
-      const { createAuthService } = require("./auth-service");
       options.authService = createAuthService(options.store);
       options.requireSession = true;
     } else {
