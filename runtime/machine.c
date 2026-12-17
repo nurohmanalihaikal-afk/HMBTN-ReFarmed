@@ -131,7 +131,8 @@ typedef struct { void **frames; int count; } MachineTrace;
 static _Unwind_Reason_Code machine_trace_frame(struct _Unwind_Context *context, void *arg) {
     MachineTrace *trace = arg;
     uintptr_t ip = (uintptr_t)_Unwind_GetIP(context);
-    if (ip && trace->count < CHAIN) trace->frames[trace->count++] = (void *)ip;
+    void *address = __builtin_extract_return_addr((void *)ip);
+    if (address && trace->count < CHAIN) trace->frames[trace->count++] = address;
     return trace->count < CHAIN ? _URC_NO_REASON : _URC_END_OF_STACK;
 }
 static inline __attribute__((always_inline)) int capture(void **out) {
@@ -147,7 +148,7 @@ static inline __attribute__((always_inline)) int chain_same(void) {
 static void *second_stack_anchor;
 static void second_main(void) {
     /* The unwind chain is compared only up to this worker-thread boundary. */
-    second_stack_anchor = __builtin_return_address(0);
+    second_stack_anchor = __builtin_extract_return_addr(__builtin_return_address(0));
     boot_fn();
     fatal("the second machine's game returned");
 }
@@ -405,6 +406,9 @@ int machine_vblank(void) {
         g_spu_effects_only = split && !netplay_role();
         g_heard = split && netplay_role() == 2;
         switch_to_second();
+#ifndef _WIN32
+        if (machine_thread_finished()) fatal("machine: second-machine worker stopped unexpectedly");
+#endif
         g_spu_effects_only = 0;
         /* the second machine reached the same vblank and put the first back */
         g_pad_buttons[0] = mine;
