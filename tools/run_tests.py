@@ -107,6 +107,16 @@ def savestate_durable_write():
         return 'save-state replacement must not delete the previous slot first'
     if not (body.find('rename(tmp, path)') < body.find('fsync(dir_fd)')):
         return 'POSIX save-state replacement must sync its containing directory'
+    read_start = src.find('static int read_state(')
+    read_end = src.find('/* ------------------------------------------------------------------ asked', read_start)
+    read_body = src[read_start:read_end]
+    if read_start < 0 or read_end < 0 or 'fgetc(f)' not in read_body or 'ferror(f)' not in read_body:
+        return 'save-state loading must reject trailing data and read errors'
+    if 'fclose(f) != 0' not in read_body:
+        return 'save-state loading must check the file close result'
+    if not (read_body.find('fread(buf, 1, total, f)') < read_body.find('fgetc(f)') <
+            read_body.find('fclose(f)') < read_body.find('memcmp(buf')):
+        return 'save-state file validation must finish before comparing legacy code'
     return ''
 
 
