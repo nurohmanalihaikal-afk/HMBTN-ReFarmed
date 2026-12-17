@@ -131,10 +131,10 @@ def p2_machine_state():
     """Keep farmer-two persistent state registered in the machine/save-state snapshots."""
     p2 = open(os.path.join(RT, 'p2.c'), encoding='utf-8').read()
     machine = open(os.path.join(RT, 'machine.c'), encoding='utf-8').read()
-    macro = re.search(r'#define STATE\\(X\\)(.*?)(?=\\n#define SIZE)', p2, re.S)
+    macro = re.search(r'#define STATE\(X\)(.*?)(?=\n#define SIZE)', p2, re.S)
     if not macro:
         return 'farmer-two state inventory is missing'
-    fields = re.findall(r'X\\((\\w+)\\)', macro.group(1))
+    fields = re.findall(r'X\((\w+)\)', macro.group(1))
     start = p2.find('void p2_machine(MachineAdd add)')
     end = p2.find('\\n}', start)
     body = p2[start:end]
