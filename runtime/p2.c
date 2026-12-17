@@ -1061,6 +1061,9 @@ void remote_players_draw(CPU *c) {
         memcpy(ANIMS_RAM, remote_saved_anims, ANIMS_SIZE);
         if (!ground(c, sp, x, &y, z)) continue;
 
+        /* Protocol directions are up/down/left/right; BTN stores down/left/up/right. */
+        static const uint16_t facing[4] = {2, 0, 1, 3};
+        MEM_W16(PLAYER + FACING, facing[remote[i].direction]);
         MEM_W32(POS, (uint32_t)x);
         MEM_W32(POS + 4, (uint32_t)y);
         MEM_W32(POS + 8, (uint32_t)z);
