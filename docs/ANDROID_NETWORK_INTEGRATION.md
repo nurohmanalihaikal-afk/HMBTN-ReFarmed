@@ -81,7 +81,7 @@ Implemented on `android-port-from-main`:
 
 - The scene-independent primary-machine VBlank hook copies the current map ID and the verified player world X/Z fields (`player + 0x100`, `player + 0x108`) into a mutex-protected snapshot. Farm-only hooks are not used for town movement. The second farmer machine and probe mode are excluded.
 - JNI exposes the latest stable sample as `[mapId, worldX, worldZ]`; Java never reads live emulated RAM.
-- After the authenticated WebSocket join succeeds, Android polls the snapshot at 10 Hz and sends changed X/Z coordinates through the existing version-1 `move` message.
+- After the authenticated WebSocket join succeeds, Android polls the snapshot at 10 Hz. Movement packets are sent only when the caller supplies a verified expected BTN map ID for the selected server zone; the legacy connect overload deliberately disables movement until that mapping exists.
 - A map-ID change pauses movement transmission. This deliberately avoids sending coordinates from a different scene into the old zone until a verified map-to-zone directory and transition handshake are implemented.
 - Direction is inferred from the dominant coordinate delta. Axis orientation and scale still require in-game validation against the actual scene. A verified map-ID-to-zone mapping is still required before coordinates can safely be sent into public town zones.
 - This is movement input transmission only. Remote avatar rendering, authoritative collision/anti-cheat, map-to-zone transitions, and live endpoint configuration remain unfinished.
