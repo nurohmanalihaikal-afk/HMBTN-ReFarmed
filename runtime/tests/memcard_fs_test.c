@@ -48,7 +48,7 @@ int main(void) {
     CHECK(!memcard_load(0, ""));
     char oversized_path[1200];
     memset(oversized_path, 'x', sizeof oversized_path - 1);
-    oversized_path[sizeof oversized_path - 1] = '\\0';
+    oversized_path[sizeof oversized_path - 1] = '\0';
     CHECK(!memcard_load(0, oversized_path));
 
     /* Damaged cards are preserved, and an earlier recovery image must not be overwritten. */
