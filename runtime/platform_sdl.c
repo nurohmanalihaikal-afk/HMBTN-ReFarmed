@@ -47,10 +47,14 @@ static int touch_is_stick(float x, float y) {
     return dx * dx + dy * dy <= radius * radius;
 }
 
-/* In the central game picture, swipes move the inventory/menu cursor and a tap
- * confirms the highlighted entry. Physical virtual buttons remain unchanged. */
+/* Use the whole phone screen for menu gestures, except the dedicated virtual
+ * controls. This avoids a narrow center-only touch zone on tall portrait screens.
+ * A tap confirms the highlighted entry; a swipe moves the menu cursor. */
 static int touch_is_game_gesture(float x, float y) {
-    return x > 0.28f && x < 0.72f && y > 0.16f && y < 0.84f;
+    if (touch_is_stick(x, y)) return 0;
+    /* Any point already claimed by a visible PS button stays a PS button. */
+    if (touch_map(x, y, 0, 0) != 0) return 0;
+    return 1;
 }
 static uint16_t touch_gesture_map(const TouchPadFinger *finger, float x, float y) {
     float dx = x - finger->start_x, dy = y - finger->start_y;
