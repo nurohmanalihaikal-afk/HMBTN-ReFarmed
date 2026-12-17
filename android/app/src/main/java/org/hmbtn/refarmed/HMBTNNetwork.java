@@ -38,6 +38,7 @@ public final class HMBTNNetwork {
     private final AtomicLong inputSequence = new AtomicLong();
     private WebSocket socket;
     private Listener listener;
+    private volatile String localPlayerId = "";
     private final ConcurrentHashMap<String, JSONObject> visiblePlayers = new ConcurrentHashMap<>();
 
     public synchronized void connect(String url, String sessionToken,
@@ -52,6 +53,7 @@ public final class HMBTNNetwork {
         listener = callback;
         inputSequence.set(0);
         visiblePlayers.clear();
+        localPlayerId = "";
         Request request = new Request.Builder().url(url).build();
         socket = client.newWebSocket(request, new WebSocketListener() {
             @Override public void onOpen(WebSocket webSocket, Response response) {
@@ -89,6 +91,7 @@ public final class HMBTNNetwork {
         String type = event.optString("type");
         if ("joined".equals(type)) {
             visiblePlayers.clear();
+            localPlayerId = event.optString("playerId", "");
             JSONArray players = event.optJSONArray("players");
             if (players != null) for (int i = 0; i < players.length(); i++) {
                 JSONObject player = players.optJSONObject(i);
@@ -113,7 +116,7 @@ public final class HMBTNNetwork {
 
     private void putVisiblePlayer(JSONObject player) {
         String id = player.optString("id", "");
-        if (!id.isEmpty()) visiblePlayers.put(id, player);
+        if (!id.isEmpty() && !id.equals(localPlayerId)) visiblePlayers.put(id, player);
     }
 
     /** Snapshot of currently visible remote farmers; safe to read from the UI thread. */
