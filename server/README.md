@@ -47,6 +47,30 @@ All account and farm endpoints require HTTPS in deployment. Send JSON with `Cont
 - `POST /api/farm/access`: `{ "playerId":"<uuid>", "role":"visitor" }` or `"editor"`; only the owner can grant access.
 - `DELETE /api/farm/access`: `{ "playerId":"<uuid>" }`; owner revokes access.
 
+### Farm snapshot schema v1
+
+The `farmState` body is validated by `src/farm-domain.js`. Field records are lossless: each record stores the original eight BTN bytes as 16 hexadecimal characters rather than guessing the crop/growth bit layout.
+
+```json
+{
+  "schemaVersion": 1,
+  "calendar": { "year": 1, "season": 0, "day": 1 },
+  "farmName": "My Farm",
+  "money": 500,
+  "buildings": {
+    "coop": false, "kitchen": false, "barn": false,
+    "big_house": false, "greenhouse": false
+  },
+  "fields": [
+    { "region": "farm", "x": 12, "row": 8, "recordHex": "6700670000000000" }
+  ],
+  "animals": [],
+  "inventory": []
+}
+```
+
+Valid grid bounds are the main farm (45 × 25) and greenhouse (7 × 38, including extension rows). The exact memory map and unresolved byte semantics are documented in `docs/BTN_FARM_STATE_MAPPING.md`. The example record is illustrative only, not a claim that these bytes represent a particular crop.
+
 The current API treats the owner as the only writer through the private-farm save endpoint; the editor role is recorded for the next in-game interaction layer and does not yet authorize mutation endpoints. Session TTL defaults to 24 hours. Registration/login have a per-process IP rate limit; production deployment still needs a shared rate limiter, email verification/recovery, observability, TLS/WSS termination, backup/restore drills, and real-PostgreSQL integration tests.
 
 ## Current WebSocket protocol
