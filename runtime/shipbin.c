@@ -231,8 +231,12 @@ void shipbin_text_loaded(void) {
 int ship_bin_refuses(CPU *c, int32_t fs, int32_t ts, int32_t fp, int32_t tp) {
     if (!MEM_R16(B_OPEN)) return 0;
     int32_t slot[2] = { fs, ts }, page[2] = { fp, tp };
-    for (int k = 0; k < 2; k++)
+    for (int k = 0; k < 2; k++) {
+        /* Menu slots are 0-16 (0-8 inventory, 9-16 storage); pages
+         * cannot be negative. Reject malformed indices before MENU_PLACE. */
+        if (slot[k] < 0 || slot[k] > 16 || page[k] < 0) return 1;
         if (slot[k] >= 9 && page[k] * 8 + slot[k] - 9 >= BIN_PLACES) return 1;
+    }
     for (int k = 0; k < 2; k++) {       /* what lands in the storage: from's to a place there, to's back */
         if (slot[1 - k] < 9 || slot[k] >= 9) continue;
         uint32_t e = call(c, MENU_PLACE, (uint32_t)slot[k], (uint32_t)page[k]);
