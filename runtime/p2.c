@@ -32,6 +32,7 @@
  * as usual (so the projection it leaves at 80128B88 is the player's). */
 #include "psx.h"
 #include "psx_recomp.h"
+#include "remote_players.h"
 
 int g_p2_enabled;               /* --p2 */
 int g_p2_demo;                  /* --p2demo: farmer 2 walks around by itself (testing) */
@@ -1009,6 +1010,75 @@ void p2_draw(CPU *c) {
     memcpy(c->r, regs, sizeof regs);
     c->hi = hi;
     c->lo = lo;
+}
+
+
+/* Online farmers use the game's own player draw routine. Their world X/Z comes from the
+ * authenticated zone snapshot; ground height is queried from the currently loaded scene.
+ * A bounded shared sprite slot is reused in command order, like the existing second-farmer path. */
+#define REMOTE_DRAW_MAX 16
+static uint8_t remote_saved_player[PLAYER_SIZE];
+static uint8_t remote_saved_anims[ANIMS_SIZE];
+static int remote_drawing;
+
+void remote_players_draw(CPU *c) {
+    if (!c || inside || remote_drawing || g_view2_run) return;
+    BtnRemotePlayer remote[BTN_REMOTE_PLAYERS_MAX];
+    size_t count = btn_remote_players_read(remote, BTN_REMOTE_PLAYERS_MAX, NULL);
+    if (!count) return;
+    if (count > REMOTE_DRAW_MAX) count = REMOTE_DRAW_MAX;
+
+    uint32_t a = c->r[4], sp = c->r[29];
+    uint32_t regs[32], hi = c->hi, lo = c->lo;
+    memcpy(regs, c->r, sizeof regs);
+    uint32_t arg_x = MEM_R32(a), arg_y = MEM_R32(a + 4), arg_z = MEM_R32(a + 8);
+    uint32_t slot = SLOTS + (MEM_R32(BUFFER) & 1) * P2_SLOTS * 8;
+    uint16_t places[P2_SLOTS * 4];
+
+    memcpy(remote_saved_player, g_ram + (PLAYER & 0x1FFFFF), PLAYER_SIZE);
+    memcpy(remote_saved_anims, ANIMS_RAM, ANIMS_SIZE);
+    for (int i = 0; i < P2_SLOTS; i++) {
+        uint32_t at = slot + (uint32_t)i * 8;
+        for (int k = 0; k < 4; k++)
+            places[i * 4 + k] = (uint16_t)MEM_R16(at + (uint32_t)k * 2);
+        MEM_W16(at + 2, (uint32_t)(places[i * 4 + 1] + P2_PALETTE_DY));
+        MEM_W16(at + 4, (uint32_t)(places[i * 4 + 2] + P2_PIXELS_DX));
+        MEM_W16(at + 6, (uint32_t)(places[i * 4 + 3] + P2_PIXELS_DY));
+    }
+
+    remote_drawing = 1;
+    int was_inside = inside;
+    inside = 1;
+    for (size_t i = 0; i < count; i++) {
+        int32_t x = remote[i].x;
+        int32_t z = remote[i].z;
+        int32_t y = (int32_t)MEM_R32(PLAYER + 0x104u);
+        memcpy(g_ram + (PLAYER & 0x1FFFFF), remote_saved_player, PLAYER_SIZE);
+        memcpy(ANIMS_RAM, remote_saved_anims, ANIMS_SIZE);
+        if (!ground(c, sp, x, &y, z)) continue;
+
+        MEM_W32(POS, (uint32_t)x);
+        MEM_W32(POS + 4, (uint32_t)y);
+        MEM_W32(POS + 8, (uint32_t)z);
+        MEM_W32(a, (uint32_t)x);
+        MEM_W32(a + 4, (uint32_t)y);
+        MEM_W32(a + 8, (uint32_t)z);
+        c->r[4] = a;
+        call_addr(c, PLAYER_DRAW);
+    }
+
+    memcpy(g_ram + (PLAYER & 0x1FFFFF), remote_saved_player, PLAYER_SIZE);
+    memcpy(ANIMS_RAM, remote_saved_anims, ANIMS_SIZE);
+    for (int i = 0; i < P2_SLOTS * 4; i++)
+        MEM_W16(slot + (uint32_t)i * 2, places[i]);
+    MEM_W32(a, arg_x);
+    MEM_W32(a + 4, arg_y);
+    MEM_W32(a + 8, arg_z);
+    memcpy(c->r, regs, sizeof regs);
+    c->hi = hi;
+    c->lo = lo;
+    inside = was_inside;
+    remote_drawing = 0;
 }
 
 int p2_drawing(void) { return inside; }
