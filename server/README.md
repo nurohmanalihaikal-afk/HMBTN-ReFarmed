@@ -17,17 +17,19 @@ Set `PORT` to change the listening port. The browser test client is served at `/
 
 ## Current WebSocket protocol
 
-1. Server sends `{ "type":"connected", "playerId":"..." }`.
-2. Join: `{ "type":"join", "room":"mineral-town", "name":"Farmer" }`.
-3. Move: `{ "type":"move", "x":12, "y":8, "direction":"right" }`.
-4. Chat: `{ "type":"chat", "text":"Hello!" }`.
-5. Keepalive: `{ "type":"ping", "at":123 }`.
+1. Server sends `{ "type":"connected", "playerId":"...", "protocol":1 }`.
+2. Every client message must include `protocol: 1`; unversioned or unsupported versions are rejected.
+3. Join: `{ "protocol":1, "type":"join", "room":"mineral-town", "name":"Farmer" }`.
+4. Move: `{ "protocol":1, "type":"move", "x":12, "y":8, "direction":"right" }`.
+5. Chat: `{ "protocol":1, "type":"chat", "text":"Hello!" }`.
+6. Keepalive: `{ "protocol":1, "type":"ping", "at":123 }`.
 
 Events include `joined`, `player_joined`, `player_left`, `player_moved`, `chat`, `pong` and `error`.
 
 ## Safety baseline added
 
 - Message payload capped at 8 KiB.
+- Every client message is protocol-versioned; unsupported versions are rejected before state changes.
 - Player names and chat text are length-limited and control characters are removed.
 - Movement coordinates are checked for finite values and bounded range.
 - Movement updates are rate-limited to 25 accepted updates/second per client.
