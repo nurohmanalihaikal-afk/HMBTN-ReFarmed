@@ -27,6 +27,7 @@ TESTS = {
                  'texpack.c', 'cdpak.c'],
     'spu_test': ['spu.c'],
     'memcard_fs_test': None,
+    'machine_thread_test': ['machine_thread.c'],
 }
 
 
