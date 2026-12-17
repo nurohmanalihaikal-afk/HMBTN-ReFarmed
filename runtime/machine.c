@@ -124,8 +124,8 @@ static inline __attribute__((always_inline)) int chain_same(void) {
     int n = capture(t);
     return n >= chain_n && !memcmp(t, chain, (size_t)chain_n * sizeof *t);
 }
-static void switch_to_first(void) { switch_to_first(); }
-static void switch_to_second(void) { switch_to_second(); }
+static void switch_to_first(void) { SwitchToFiber(fiber[0]); }
+static void switch_to_second(void) { SwitchToFiber(fiber[1]); }
 #else
 typedef struct { void **frames; int count; } MachineTrace;
 static _Unwind_Reason_Code machine_trace_frame(struct _Unwind_Context *context, void *arg) {
@@ -173,27 +173,6 @@ static void save(uint8_t *b) {
 static void load(const uint8_t *b) {
     for (int i = 0; i < nreg; i++) memcpy(reg[i].p, b + reg[i].off, reg[i].n);
 }
-
-#ifdef _WIN32
-static void CALLBACK second_main(void *arg) {
-    (void)arg;
-    boot_fn();
-    fatal("the second machine's game returned");
-}
-
-/* the native return addresses above this function's caller (inlined: the caller's frame is skipped
- * wherever it is called from in it) */
-static inline __attribute__((always_inline)) int capture(void **out) {
-    return RtlCaptureStackBackTrace(1, CHAIN, out, NULL);
-}
-/* the native calls under this hook are those under the parked second's (machine_farm_frame) */
-static inline __attribute__((always_inline)) int chain_same(void) {
-    void *t[CHAIN];
-    int n = capture(t);
-    return n >= chain_n && !memcmp(t, chain, (size_t)chain_n * sizeof *t);
-}
-
-#endif
 
 /* the second GPU, as the second view sets it up (p2view.c) */
 static void second_gpu(void) {
@@ -341,7 +320,7 @@ void machine_farm_frame(CPU *c) {
         /* the second GPU has the first's again (the rest of this frame never reached it; the first
          * fed it nothing while the second ran) */
         if (g_split) gpu_to_second();
-        SwitchToFiber(fiber[0]);
+        switch_to_first();
         /* taken up again: the first's state was put in place (machine_vblank) */
         LOGI("mirror: going on from the first's state at frame %llu", (unsigned long long)frame_count());
         if (split) p2_become_player();      /* farmer 2 is this machine's player now */
@@ -368,7 +347,12 @@ void machine_farm_frame(CPU *c) {
     }
     void *t[CHAIN];
     int n = capture(t);
-    if (n < chain_n || memcmp(t, chain, (size_t)chain_n * sizeof *t)) {
+#ifdef _WIN32
+    int chain_matches = n >= chain_n && !memcmp(t, chain, (size_t)chain_n * sizeof *t);
+#else
+    int chain_matches = n > chain_n && !memcmp(t + 1, chain, (size_t)chain_n * sizeof *t);
+#endif
+    if (!chain_matches) {
         static uint64_t told;
         if (frame_count() - told >= 600) {
             told = frame_count();
@@ -412,7 +396,7 @@ int machine_vblank(void) {
          * hears all of it (and not the first's), the host none of it */
         g_spu_effects_only = split && !netplay_role();
         g_heard = split && netplay_role() == 2;
-        SwitchToFiber(fiber[1]);
+        switch_to_second();
         g_spu_effects_only = 0;
         /* the second machine reached the same vblank and put the first back */
         g_pad_buttons[0] = mine;
@@ -458,7 +442,7 @@ int machine_vblank(void) {
     load(state[0]);
     g_machine = 0;
     g_gpu_route = split || second == PARKING ? 0 : route_first;
-    SwitchToFiber(fiber[0]);
+    switch_to_first();
     return 1;
 }
 
