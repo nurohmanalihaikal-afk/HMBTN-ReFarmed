@@ -137,6 +137,11 @@ function createAppServer(options = {}) {
           const farm = await store.loadPrivateFarm(identity.playerId);
           return farm ? json(200, farm) : json(404, { error: "FARM_NOT_FOUND" });
         }
+        const sharedFarmMatch = /^\/api\/farm\/([0-9a-f-]{36})$/.exec(pathname);
+        if (sharedFarmMatch && req.method === "GET") {
+          const farm = await store.loadFarmForPlayer(sharedFarmMatch[1], identity.playerId);
+          return farm ? json(200, farm) : json(404, { error: "FARM_NOT_FOUND_OR_NO_ACCESS" });
+        }
         if (pathname === "/api/farm" && req.method === "PUT") {
           if (req.headers["content-type"]?.split(";")[0].trim() !== "application/json") return json(415, { error: "JSON_REQUIRED" });
           const body = await readJsonBody(req, 256 * 1024);
