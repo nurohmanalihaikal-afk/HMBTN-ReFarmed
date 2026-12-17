@@ -186,10 +186,19 @@ static bool locate_disc(void) {
         if (scan_dir_for_disc(dir, g_cfg.disc_path, sizeof g_cfg.disc_path)) return true;
         /* a translation that changes text only (build.py --lang id) has the USA code: without its
          * disc the game would run in English without a word, so say it like a missing disc */
-        if (g_game_lang != 1)
-            fatal("This game was built with its text in another language and needs that disc image\n"
-                  "(the disc-%s folder the build made), which is missing.\n"
-                  "Build again in the launcher to make it again, or to play in English.", GAME_LANG_CODE);
+        if (g_game_lang != 1) {
+#ifdef __ANDROID__
+            /* The Android build embeds the complete translated disc as HarvestMoonBTN.pak.
+             * Check the same SDL preference directory before requiring the desktop disc folder. */
+            char userdir[1200], pak[1400];
+            config_user_dir(userdir, sizeof userdir);
+            snprintf(pak, sizeof pak, "%sHarvestMoonBTN.pak", userdir);
+            if (!file_exists(pak))
+#endif
+                fatal("This game was built with its text in another language and needs that disc image\\n"
+                      "(the disc-%s folder the build made), which is missing.\\n"
+                      "Build again in the launcher to make it again, or to play in English.", GAME_LANG_CODE);
+        }
     }
     if (g_cfg.disc_path[0]) {
         if (file_exists(g_cfg.disc_path)) return true;
