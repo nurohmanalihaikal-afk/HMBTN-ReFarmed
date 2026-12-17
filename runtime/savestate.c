@@ -208,8 +208,8 @@ static int write_state(int s) {
             snprintf(directory, sizeof directory, "%s", path);
             char *slash = strrchr(directory, '/');
             if (slash) {
-                if (slash == directory) slash[1] = '\\0';
-                else *slash = '\\0';
+                if (slash == directory) slash[1] = '\0';
+                else *slash = '\0';
             } else {
                 strcpy(directory, ".");
             }
