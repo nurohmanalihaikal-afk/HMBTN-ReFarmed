@@ -45,7 +45,8 @@ Required work, in order:
 - User confirms tools, shops, audio playback and basic NPC interaction work in the current solo game.
 - Screenshots supplied 2026-12-17 visibly confirm Indonesian dialogue, NPC conversations, blacksmith/shop scenes and shop item/price menus. This verifies those displayed screens, not every text string in the game.
 - Screenshot review found a concrete UI issue: the upper-right R1/R2 touch buttons overlap the in-game clock/date/weather HUD in town/shop scenes. This should be fixed without moving or shrinking the already working left analog and face-button cluster.
-- These confirmations establish basic functionality only; progression depth, force-close/relaunch persistence, full localization coverage, lifecycle and long-session stability remain unverified.
+- User-tested on POCO X7 Pro: force-closing the game and reopening it preserved the game state/progress in the tested session. Treat this as a successful device-level force-close/relaunch persistence check for that scenario, not proof against every interruption or storage failure.
+- Remaining lifecycle checks: background/resume, screen lock/unlock, interruptions, audio pause/resume, and repeated/long-session recovery. Progression depth, full localization coverage and long-session stability remain unverified.
 - Do not repeat completed controller/layout work unless a new reproducible defect is reported.
 
 - Audited Android memory-card storage: the runtime attempts the executable folder first, then falls back to SDL_GetPrefPath app-private storage when that folder is read-only. Memory cards are stored as `card1.mcd`, `card1_2.mcd` ... with selected bank in `card_bank.txt`.
@@ -96,6 +97,10 @@ Implemented the Android HUD-overlap correction in `runtime/platform_sdl.c` (comm
 - No APK rebuild/download unless a code change requires it.
 - Never say a feature is complete until the user has tested it on device or an automated test verifies it.
 - Keep small commits and record test evidence, known limitations, and next action.
+
+## User device verification update (2026-12-17)
+
+The user reports that on the POCO X7 Pro they force-closed the game and reopened it; the game reopened safely and the tested progress remained available. This closes the previously open basic force-close/relaunch check for that test scenario. It does not establish resilience to every crash, power loss, filesystem failure, or long-session condition.
 
 ## Memory-card integrity hardening — in progress (2026-12-17)
 
