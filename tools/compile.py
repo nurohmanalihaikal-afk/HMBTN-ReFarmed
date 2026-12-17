@@ -108,6 +108,8 @@ def build(release=False, linux_cross=False, clean=False, jobs=None):
                 flags = flags + sdl_cflags
             if f == 'netplay.c':
                 flags = flags + ['-DHMBTN_BUILD_ID=0x' + build_id]
+            if f == 'machine.c':
+                flags = flags + ['-funwind-tables']
             srcs.append((os.path.join(rt, f), flags))
     # experiment: parallel-psx (runtime/vk, C++; Vulkan is loaded at runtime) behind "renderer = vulkan"
     vk = os.path.join(rt, 'vk')
