@@ -73,7 +73,7 @@ test("two clients share presence, movement and chat in a room", async (t) => {
   assert.equal((await peerJoined).player.name, "Farmer B");
 
   const moved = nextMessage(b, "player_moved");
-  a.send(JSON.stringify({ protocol: 1, type: "move", x: 12, y: 8, direction: "right" }));
+  a.send(JSON.stringify({ protocol: 1, type: "move", inputSequence: 1, x: 12, y: 8, direction: "right" }));
   const movement = await moved;
   assert.equal(movement.player.x, 12);
   assert.equal(movement.player.y, 8);
@@ -216,7 +216,7 @@ test("movement updates are limited to nearby players and visibility changes are 
 
   const leftA = nextMessage(a, "player_left");
   const leftB = nextMessage(b, "player_left");
-  c.send(JSON.stringify({ protocol: 1, type: "move", x: 1000, y: 0, direction: "right" }));
+  c.send(JSON.stringify({ protocol: 1, type: "move", inputSequence: 1, x: 1000, y: 0, direction: "right" }));
   assert.equal((await leftA).reason, "out_of_range");
   assert.equal((await leftB).reason, "out_of_range");
 
@@ -232,7 +232,37 @@ test("movement updates are limited to nearby players and visibility changes are 
     c.on("message", onMessage);
     setTimeout(() => { c.off("message", onMessage); resolve(false); }, 120);
   });
-  a.send(JSON.stringify({ protocol: 1, type: "move", x: 20, y: 0, direction: "right" }));
+  a.send(JSON.stringify({ protocol: 1, type: "move", inputSequence: 1, x: 20, y: 0, direction: "right" }));
   assert.equal((await movedB).player.x, 20);
   assert.equal(await distantReceivedMovement, false);
+});
+
+
+test("movement rejects missing, duplicate and stale input sequence numbers", async (t) => {
+  const { app, url } = await startServer();
+  t.after(() => app.close());
+  const ws = await connect(url);
+  t.after(() => ws.terminate());
+  await join(ws, "town", "Sequence Farmer");
+
+  const missing = nextMessage(ws, "error");
+  ws.send(JSON.stringify({ protocol: 1, type: "move", x: 10, y: 0, direction: "right" }));
+  assert.equal((await missing).code, "STALE_INPUT");
+
+  const acceptedPosition = new Promise((resolve) => {
+    const poll = () => {
+      const p = app.rooms.get("town").get([...app.rooms.get("town").keys()][0]);
+      if (p.x === 10) return resolve(true);
+      setTimeout(poll, 5);
+    };
+    poll();
+  });
+  ws.send(JSON.stringify({ protocol: 1, type: "move", inputSequence: 5, x: 10, y: 0, direction: "right" }));
+  await acceptedPosition;
+
+  const duplicate = nextMessage(ws, "error");
+  await new Promise((resolve) => setTimeout(resolve, 45));
+  ws.send(JSON.stringify({ protocol: 1, type: "move", inputSequence: 5, x: 99, y: 0, direction: "right" }));
+  assert.equal((await duplicate).code, "STALE_INPUT");
+  assert.equal(app.rooms.get("town").values().next().value.x, 10);
 });
