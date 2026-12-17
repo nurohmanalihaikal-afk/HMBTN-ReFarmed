@@ -11,6 +11,7 @@
 #endif
 
 static uint8_t card[2][0x20000];
+static uint8_t card_candidate[0x20000];
 static char card_path[2][1024];
 static bool card_dirty[2];
 static bool card_present[2];
@@ -64,7 +65,6 @@ bool memcard_load(int slot, const char *path) {
     }
     /* Stage the candidate image separately. A failed load must leave the active
      * card, its dirty state, and its backing path untouched. */
-    uint8_t candidate[0x20000];
     FILE *f = fopen(path, "rb");
     int open_error = f ? 0 : errno;
     if (!f && open_error != ENOENT) {
@@ -72,7 +72,7 @@ bool memcard_load(int slot, const char *path) {
         return false;
     }
     if (f) {
-        size_t n = fread(candidate, 1, 0x20000, f);
+        size_t n = fread(card_candidate, 1, 0x20000, f);
         int read_error = ferror(f);
         int close_error = fclose(f);
         if (read_error || close_error != 0) {
@@ -81,8 +81,8 @@ bool memcard_load(int slot, const char *path) {
             LOGE("cannot read memory card %s", path);
             return false;
         }
-        if (n == 0x20000 && candidate[0] == 'M' && candidate[1] == 'C') {
-            memcpy(card[slot], candidate, sizeof candidate);
+        if (n == 0x20000 && card_candidate[0] == 'M' && card_candidate[1] == 'C') {
+            memcpy(card[slot], card_candidate, sizeof card_candidate);
             memcpy(card_path[slot], new_path, sizeof new_path);
             card_dirty[slot] = false;
             card_present[slot] = true;
@@ -107,7 +107,7 @@ bool memcard_load(int slot, const char *path) {
         }
         LOGW("invalid memory card preserved as %s; formatting a replacement", recovery);
     }
-    format_card(candidate);
+    format_card(card_candidate);
     memcpy(card[slot], candidate, sizeof candidate);
     memcpy(card_path[slot], new_path, sizeof new_path);
     card_present[slot] = true;
