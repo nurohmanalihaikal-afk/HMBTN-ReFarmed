@@ -157,7 +157,7 @@ def p2_machine_state():
     # The two independently running farmers share money additively, while the
     # larger rucksack capacity wins. Keep the baseline and both RAM writes paired.
     sync_start = machine.find('static void world_sync(uint8_t *b, int first_time) {')
-    sync_end = machine.find('\\n}', sync_start)
+    sync_end = machine.find('\n}', sync_start)
     sync = machine[sync_start:sync_end] if sync_start >= 0 and sync_end >= 0 else ''
     sync_required = (
         'if (first_time)',
@@ -174,7 +174,7 @@ def p2_machine_state():
     if 'memcpy(s, b, WORLD_N);' not in sync or 'memcpy(gh_seen, b - WORLD_LO + GH_ROWS_AT, GH_ROWS_N);' not in sync:
         return 'split-world sync must establish world and greenhouse baselines before merging'
     world_init_start = machine.find('static void world_init(void) {')
-    world_init_end = machine.find('\\n}', world_init_start)
+    world_init_end = machine.find('\n}', world_init_start)
     world_init = machine[world_init_start:world_init_end] if world_init_start >= 0 and world_init_end >= 0 else ''
     isolated = (
         '{ 0x71A00, 0x71DFC, W_SKIP }',
