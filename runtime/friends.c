@@ -621,7 +621,7 @@ void birthday_marks(CPU *c) {
 /* the day's events asked for (8002261C's entry, a1 the text): the names are put in once it is
  * loaded */
 static int bday_n[3], bday_alone[3];
-static const char *bday_names[3][8];
+static char bday_names[3][8][32];
 
 /* A birthday event may be between its text request and text load when a state is saved. */
 void friends_machine(MachineAdd add) {
@@ -634,7 +634,10 @@ void birthday_text_asked(CPU *c) {
     int k = slot();
     bday_n[k] = 0;
     if (!g_cfg.birthdays || c->r[31] != EVENTS_TEXT_RA) return;
-    bday_n[k] = born_on((int16_t)MEM_R16(SEASON), (int)MEM_R32(CAL_CURSOR), bday_names[k], 8);
+    const char *names[8] = {0};
+    bday_n[k] = born_on((int16_t)MEM_R16(SEASON), (int)MEM_R32(CAL_CURSOR), names, 8);
+    for (int i = 0; i < bday_n[k]; i++)
+        snprintf(bday_names[k][i], sizeof bday_names[k][i], "%s", names[i]);
     bday_alone[k] = c->r[5] == NOTHING_TEXT;
 }
 
