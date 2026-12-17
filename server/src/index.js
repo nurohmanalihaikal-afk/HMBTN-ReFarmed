@@ -267,7 +267,7 @@ function createAppServer(options = {}) {
             return send(ws, { type: "error", code: "SESSION_IDENTITY_CHANGED" });
           }
           ws.playerId = session.playerId;
-          ws.session = { sessionId: session.sessionId, accountId: session.accountId };
+          ws.session = { sessionId: session.sessionId, accountId: session.accountId, displayName: session.displayName };
           ws.sessionToken = msg.sessionToken;
         }
         const roomId = cleanText(msg.zoneId || msg.room || "town", 40);
@@ -415,9 +415,42 @@ function createAppServer(options = {}) {
 }
 
 if (require.main === module) {
-  const app = createAppServer();
-  app.server.listen(app.port, "0.0.0.0", () => {
-    console.log(`HMBTN realtime prototype listening on :${app.port}`);
+  (async () => {
+    let options = {};
+    let pool = null;
+    if (process.env.DATABASE_URL) {
+      const { Pool } = require("pg");
+      const { runMigrations } = require("./migrate");
+      const { createPostgresStore } = require("./postgres-store");
+      const { createAuthService } = require("./auth-service");
+      pool = new Pool({
+        connectionString: process.env.DATABASE_URL,
+        ...(process.env.DATABASE_SSL === "1"
+          ? { ssl: { rejectUnauthorized: true } }
+          : {})
+      });
+      await runMigrations(pool);
+      options = {
+        authService: createAuthService(createPostgresStore(pool)),
+        requireSession: true
+      };
+    } else {
+      console.warn("DATABASE_URL is not configured: running unauthenticated browser prototype only.");
+    }
+    const app = createAppServer(options);
+    app.server.listen(app.port, "0.0.0.0", () => {
+      console.log(`HMBTN realtime server listening on :${app.port}`);
+    });
+    const shutdown = async () => {
+      await app.close();
+      if (pool) await pool.end();
+      process.exit(0);
+    };
+    process.once("SIGINT", shutdown);
+    process.once("SIGTERM", shutdown);
+  })().catch((error) => {
+    console.error("HMBTN server startup failed:", error.message);
+    process.exitCode = 1;
   });
 }
 
