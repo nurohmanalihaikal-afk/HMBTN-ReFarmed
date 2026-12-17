@@ -37,7 +37,7 @@ The world should feel globally shared while the realtime simulation is distribut
 ## Agreed development sequence
 The offline phase has been accepted by the user; do not block MMO work on repeating it.
 1. Complete Android account registration/login and secure WSS client integration.
-2. Map the real BTN farm data model to the private-farm persistence contract; add strict domain validation and schema versioning.
+2. Decode the BTN eight-byte field records and remaining farm data, implement a safe native snapshot exporter, and verify lossless save/load round trips.
 3. Implement authoritative farm simulation, save/reconnect recovery, and permission-aware visitor/editor actions.
 4. Implement shared global calendar/time and authoritative public town-zone instances.
 5. Integrate remote player avatars, movement, presence, chat and interactions into actual BTN scenes.
