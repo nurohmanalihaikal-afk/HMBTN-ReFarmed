@@ -19,7 +19,7 @@ Set `PORT` to change the listening port. The browser test client is served at `/
 
 ## PostgreSQL persistence foundation
 
-The server now includes a PostgreSQL driver, a migration runner, and a persistence boundary for account creation, stable player profiles, private farms, wallets, durable sessions and shared world-clock reads.
+The server includes a PostgreSQL driver, a migration runner, transactional account creation, scrypt password authentication, hashed durable sessions, private-farm saves with optimistic revisions and checksummed save history, and owner-managed farm visitor/editor permissions.
 
 Configure a PostgreSQL database explicitly, then run:
 
@@ -31,7 +31,23 @@ DATABASE_URL='postgresql://USER:PASSWORD@HOST:5432/DBNAME' npm run migrate
 
 For a TLS-required database, also set `DATABASE_SSL=1`; certificate verification remains enabled. The migration runner takes a PostgreSQL advisory lock, applies numbered SQL migrations in order, records each migration in `schema_migrations`, and rolls back a failed migration. It refuses to run without `DATABASE_URL`.
 
-The store is a persistence layer, not a complete account API. Public registration/login routes, password hashing policy, email verification, abuse controls, production secret management, deployment configuration and a real-database integration test still need to be implemented before opening account creation to players. Do not put production credentials in the repository or commit a populated `.env` file.
+With `DATABASE_URL` set, server startup runs migrations and enables persistent authentication. Without it, the unauthenticated browser prototype remains available; account/farm API routes return service-not-configured rather than pretending data is durable. Never put production credentials in the repository or commit a populated `.env` file.
+
+### Account and private-farm API
+
+All account and farm endpoints require HTTPS in deployment. Send JSON with `Content-Type: application/json` for registration/login/save requests.
+
+- `POST /auth/register`: `{ "username":"farmer01", "email":"farmer@example.test", "password":"at-least-12-characters", "displayName":"Farmer" }`. Username is 3–32 lowercase alphanumeric/underscore characters; password length is 12–128 characters. Email is optional. Returns an opaque bearer token once.
+- `POST /auth/login`: `{ "login":"farmer01", "password":"..." }`. Login accepts username or email.
+- `POST /auth/logout`: `Authorization: Bearer <token>`; revokes the persistent session.
+- `GET /api/farm`: returns the authenticated player's private farm and current revision.
+- `PUT /api/farm`: `Authorization: Bearer <token>`, body `{ "expectedRevision":0, "farmState":{...} }`. Save uses compare-and-swap; stale revisions return HTTP 409. Farm state is capped at 256 KiB. Every successful save writes an immutable checksummed row to `player_save_revisions`.
+- `GET /api/farm/<farm-uuid>`: loads a farm only for its owner or a player with active, unexpired access.
+- `GET /api/farm/access`: lists active access grants owned by the authenticated farmer.
+- `POST /api/farm/access`: `{ "playerId":"<uuid>", "role":"visitor" }` or `"editor"`; only the owner can grant access.
+- `DELETE /api/farm/access`: `{ "playerId":"<uuid>" }`; owner revokes access.
+
+The current API treats the owner as the only writer through the private-farm save endpoint; the editor role is recorded for the next in-game interaction layer and does not yet authorize mutation endpoints. Session TTL defaults to 24 hours. Registration/login have a per-process IP rate limit; production deployment still needs a shared rate limiter, email verification/recovery, observability, TLS/WSS termination, backup/restore drills, and real-PostgreSQL integration tests.
 
 ## Current WebSocket protocol
 
@@ -70,10 +86,11 @@ These are baseline protections, not production anti-cheat or a claim of MMO scal
 
 Open the server root URL on two devices, enter the same room name, and press **Masuk**. It demonstrates room presence, movement synchronization and chat. It does not control the Android game or display remote avatars inside the BTN scene.
 
-## Known limitations — do not misrepresent
+## Current implementation status — do not misrepresent
 
-- In-memory rooms only; restarting the process loses all sessions.
-- No account authentication, database, durable player/farm saves, moderation, TLS termination or production anti-cheat.
+- PostgreSQL migrations, account registration/login, scrypt password verification, durable hashed sessions, logout/revocation, private-farm save/load, optimistic revisions, checksummed save history, and owner-managed access grants are implemented in the server code.
+- Realtime rooms and player presence remain in-memory; restarting a process loses live room state.
+- No live production database, deployment, backup/restore drill, moderation system, TLS termination or production anti-cheat has been configured or verified.
 - Coordinates are generic test coordinates, not Harvest Moon scene coordinates. Registered zone IDs are an initial routing contract, not proof that native BTN scene transitions are implemented.
 - No Android WebSocket client is integrated yet.
 - No remote farmer avatars are rendered in the native game. The current proximity radius uses generic test coordinates and is not yet calibrated to BTN maps.
@@ -84,11 +101,11 @@ Open the server root URL on two devices, enter the same room name, and press **M
 The product target remains hundreds and ultimately thousands of concurrent real players across a shared global world. Players must be able to gather in busy shared Mineral Town areas, see and interact with other real players, and retain separate persistent private farms with permission-based visits. A shared calendar and festivals are part of the target.
 
 Next engineering milestones:
-1. Define authoritative accounts, sessions, player profiles, private-farm ownership and world-state schemas.
-2. Add authentication and durable storage with migrations, backups and recovery tests.
-3. Expand the registered-zone model into authoritative zone instances with entry/exit snapshots, persistence and safe handoff. Partition Mineral Town into spatial zones/instances and use proximity-based interest management; never broadcast every movement to every connected player.
-4. Separate gateway, zone simulation and persistence responsibilities so realtime traffic can scale horizontally.
-5. Integrate a secure Android WebSocket client and map actual BTN scenes, coordinates and remote-avatar rendering.
-6. Deploy behind HTTPS/WSS and load-test progressively: 25, 50, 100, 500, 1,000 and beyond. Publish capacity only after measuring latency, memory, CPU, reconnect behavior and persistence under load.
+1. Connect the Android client to account registration/login and secure WSS sessions.
+2. Map the private-farm JSON contract to actual BTN tiles, crops, livestock, buildings, inventory and time state; validate and version every domain object rather than accepting arbitrary client state.
+3. Implement authoritative farm simulation and permission-aware visitor/editor interactions; currently editor grants are stored but no editor mutation API exists.
+4. Add shared world clock/event scheduling and authoritative public-zone instances with safe entry/exit handoff.
+5. Separate gateway, zone simulation and persistence responsibilities; add distributed session/rate-limit infrastructure and horizontal partitioning.
+6. Run disposable PostgreSQL integration tests, backup/restore drills and staged load tests. Publish capacity only after measuring latency, memory, CPU, reconnect behavior and persistence under load.
 
 The two-player upstream TCP co-op is not the MMO architecture. The browser prototype is not the finished online game.
