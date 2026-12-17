@@ -625,6 +625,14 @@ int main(int argc, char **argv) {
     find_exe_dir(argv[0]);
     g_cfg.scale = 3;
     g_cfg.aspect_4_3 = 1;
+#ifdef __ANDROID__
+    /* Android: use the device's landscape aspect and a 2x internal render so
+     * widescreen projection can keep sprites and characters proportional. */
+    g_cfg.fullscreen = 1;
+    g_cfg.upscale = 2;
+    g_cfg.ws_w = 16;
+    g_cfg.ws_h = 9;
+#endif
     g_cfg.vsync = 1;
     g_cfg.allow_fast_forward = 1;
     g_cfg.autoslot = 1;
