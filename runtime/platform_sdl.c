@@ -32,26 +32,52 @@ static TouchPadFinger touch_fingers[10];
 static uint16_t touch_pad_buttons;
 
 static uint16_t touch_map(float x, float y) {
-    /* Start/Select are drawn along the bottom center. Test them before the
-       right-side face-button zone so their outer edges cannot become Square. */
-    if (y > 0.82f && x >= 0.36f && x <= 0.64f)
-        return x < 0.50f ? PAD_SELECT : PAD_START;
-    if (x < 0.39f && y > 0.48f) {
-        float dx = x - (1.0f / 6.0f), dy = y - 0.75f;
+    int w = 0, h = 0;
+    SDL_GetWindowSize(win, &w, &h);
+    if (w <= 0 || h <= 0) return 0;
+
+    /* SDL finger coordinates are normalized; hit-test in actual screen pixels
+       so the active areas match the visible virtual buttons. */
+    float px = x * (float)w, py = y * (float)h;
+    int s = (w < h ? w : h) / 10;
+    if (s < 38) s = 38;
+
+    /* Start and Select: use the actual rectangles drawn at the bottom. */
+    int bw = s * 3 / 2, bh = s / 3, by = h * 9 / 10;
+    SDL_Rect sel = {w/2-bw-8, by-bh/2, bw, bh};
+    SDL_Rect sta = {w/2+8, by-bh/2, bw, bh};
+    if (px >= sel.x && px <= sel.x + sel.w && py >= sel.y && py <= sel.y + sel.h)
+        return PAD_SELECT;
+    if (px >= sta.x && px <= sta.x + sta.w && py >= sta.y && py <= sta.y + sta.h)
+        return PAD_START;
+
+    /* D-pad: retain a small dead zone and map only its visible cross. */
+    int dcx = w / 6, dcy = h * 3 / 4, arm = s, thick = s * 2 / 3;
+    SDL_Rect dh = {dcx-arm, dcy-thick/2, arm*2, thick};
+    SDL_Rect dv = {dcx-thick/2, dcy-arm, thick, arm*2};
+    if ((px >= dh.x && px <= dh.x+dh.w && py >= dh.y && py <= dh.y+dh.h) ||
+        (px >= dv.x && px <= dv.x+dv.w && py >= dv.y && py <= dv.y+dv.h)) {
+        float dx = px - dcx, dy = py - dcy;
         uint16_t b = 0;
-        if (dx < -0.025f) b |= PAD_LEFT;
-        if (dx >  0.025f) b |= PAD_RIGHT;
-        if (dy < -0.035f) b |= PAD_UP;
-        if (dy >  0.035f) b |= PAD_DOWN;
+        if (dx < -thick/2) b |= PAD_LEFT;
+        if (dx >  thick/2) b |= PAD_RIGHT;
+        if (dy < -thick/2) b |= PAD_UP;
+        if (dy >  thick/2) b |= PAD_DOWN;
         return b;
     }
-    if (x > 0.60f && y > 0.48f) {
-        float dx = x - (5.0f / 6.0f), dy = y - 0.75f;
-        if (fabsf(dx) > fabsf(dy)) return dx > 0 ? PAD_CIRCLE : PAD_SQUARE;
-        return dy > 0 ? PAD_CROSS : PAD_TRIANGLE;
+
+    /* Face buttons: hit circles only, with a modest 12% touch tolerance. */
+    int fcx = w * 5 / 6, fcy = h * 3 / 4;
+    int r = s * 9 / 20, off = s * 19 / 20;
+    const int bx[4] = {fcx, fcx+off, fcx, fcx-off};
+    const int bys[4] = {fcy-off, fcy, fcy+off, fcy};
+    const uint16_t buttons[4] = {PAD_TRIANGLE, PAD_CIRCLE, PAD_CROSS, PAD_SQUARE};
+    float hit = (float)r * 1.12f;
+    for (int i = 0; i < 4; i++) {
+        float dx = px - bx[i], dy = py - bys[i];
+        if (dx*dx + dy*dy <= hit*hit) return buttons[i];
     }
     return 0;
-}
 
 static void touch_update(const SDL_TouchFingerEvent *ev, int released) {
     int slot = -1, free_slot = -1;
