@@ -87,6 +87,21 @@ def memcard_durable_write():
     return ''
 
 
+
+def shipbin_menu_indices():
+    """Reject malformed menu slots/pages before resolving a cabinet entry."""
+    src = open(os.path.join(RT, 'shipbin.c'), encoding='utf-8').read()
+    start = src.find('int ship_bin_refuses(')
+    end = src.find('\nint ship_bin_move(', start)
+    body = src[start:end]
+    guards = ('slot[k] < 0', 'slot[k] > 16', 'page[k] < 0')
+    if start < 0 or end < 0 or any(token not in body for token in guards):
+        return 'shipping-bin menu must reject negative pages and slots outside 0-16'
+    if not (body.find('page[k] < 0') < body.find('call(c, MENU_PLACE')):
+        return 'shipping-bin page validation must precede MENU_PLACE lookup'
+    return ''
+
+
 def android_installer_recovery_safe():
     """Ensure an installed PAK is verified before its recovery backup can be discarded."""
     src = open(os.path.join(ROOT, 'android', 'app', 'src', 'main', 'java',
@@ -182,6 +197,11 @@ def main():
                             durable_problem or 'card image is synced before replacement'))
     if durable_problem:
         failed.append('memcard_durable')
+    shipbin_problem = shipbin_menu_indices()
+    print('%-16s %s  %s' % ('shipbin_indices', 'FAIL' if shipbin_problem else 'ok  ',
+                            shipbin_problem or 'menu slot/page bounds checked before lookup'))
+    if shipbin_problem:
+        failed.append('shipbin_indices')
     installer_problem = android_installer_recovery_safe()
     print('%-16s %s  %s' % ('android_installer', 'FAIL' if installer_problem else 'ok  ',
                             installer_problem or 'verified PAK keeps its recovery backup'))
