@@ -19,7 +19,7 @@ Last verified against branch `android-port-from-main` on 2026-12-17.
 - Remote players do not have authoritative collision, interaction, trade, inventory or economy behavior yet.
 - Renderer draw order, occlusion, scene-specific map coordinate calibration and visual behavior have not been confirmed in a live two-device gameplay test.
 - Movement transmission is intentionally gated by a verified BTN map-ID-to-zone mapping. Do not guess map IDs or send farm/interior coordinates into a public town zone.
-- The native roster holds up to 64 entries; the current renderer draws at most 16 each frame to bound rendering work.
+- The native roster holds up to 64 entries; Java orders those entries nearest-first and the current renderer draws at most the first 16 each frame to bound rendering work.
 
 ## Verification
 
