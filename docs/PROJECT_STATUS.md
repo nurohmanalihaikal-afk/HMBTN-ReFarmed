@@ -65,6 +65,9 @@ Required work, in order:
 - Continue from the latest commit. Do not restart setup or redo completed work.
 - Never commit or publicly distribute disc images, generated copyrighted game source, game data packs or APKs containing proprietary game data.
 
+## Engineering/CI additions
+- Added `.github/workflows/runtime-tests.yml` (commit `df21986`) to run `python3 tools/run_tests.py` and compile `runtime/platform_sdl.c` against SDL2 on pushes and pull requests to `android-port-from-main`. This gives automated coverage for runtime unit tests and catches frontend C compile regressions. The workflow has not yet reported a run; do not claim CI passed until a run appears.
+
 ## Immediate next task
 Implemented the Android HUD-overlap correction in `runtime/platform_sdl.c` (commit `58fe84d`): moved only R1/R2 below the upper-right HUD. Follow-up commit `df3cf73` extracted a shared `touch_shoulder_rects()` geometry helper, so rendered button rectangles and touch hitboxes now use exactly the same coordinates; left L1/L2, analog stick, face buttons, and Start/Select remain unchanged. Source-level checks passed; still not built or device-verified. Next build and test on the user's POCO X7 Pro; confirm HUD visibility and R1/R2 touch response before claiming completion. Then continue offline solo acceptance testing: full farming/day progression, seasonal calendar/festivals and NPC relationship/schedule progression. In parallel, check Indonesian localization coverage and save persistence after force-close/relaunch. Do not restart basic tool/shop/audio/NPC/controller checks, and do not activate networking.
 
