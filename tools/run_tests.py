@@ -126,6 +126,33 @@ def friends_machine_state():
         return 'machine snapshots must include pending birthday text state'
     return ''
 
+
+def p2_machine_state():
+    """Keep farmer-two persistent state registered in the machine/save-state snapshots."""
+    p2 = open(os.path.join(RT, 'p2.c'), encoding='utf-8').read()
+    machine = open(os.path.join(RT, 'machine.c'), encoding='utf-8').read()
+    macro = re.search(r'#define STATE\\(X\\)(.*?)(?=\\n#define SIZE)', p2, re.S)
+    if not macro:
+        return 'farmer-two state inventory is missing'
+    fields = re.findall(r'X\\((\\w+)\\)', macro.group(1))
+    start = p2.find('void p2_machine(MachineAdd add)')
+    end = p2.find('\\n}', start)
+    body = p2[start:end]
+    if start < 0 or end < 0 or 'STATE(ADD)' not in body:
+        return 'farmer-two state inventory must be registered by p2_machine'
+    extras = ('saved', 'saved_globals', 'saved_pad', 'saved_log', 'saved_view',
+              'saved_anims', 'p1_led', 'trade_vram', 'trade_vram_kept',
+              'trade_vram_frame', 'su_area', 'su_x', 'su_z', 'su_pending',
+              'away', 'doors_before', 'on_farm')
+    for name in extras:
+        if not re.search(r'\\bADD\\(' + re.escape(name) + r'\\)', body):
+            return 'farmer-two machine snapshot is missing ' + name
+    if len(fields) != len(set(fields)):
+        return 'farmer-two state inventory contains duplicate fields'
+    if 'p2_machine(add);' not in machine[machine.find('void machine_parts'):]:
+        return 'machine snapshots must include farmer-two state'
+    return ''
+
 def marks_machine_state():
     """Keep the daily horse-care reminder in machine/save-state snapshots."""
     marks = open(os.path.join(RT, 'marks.c'), encoding='utf-8').read()
@@ -367,6 +394,11 @@ def main():
                             friends_state_problem or 'pending birthday text state included in snapshots'))
     if friends_state_problem:
         failed.append('friends_state')
+    p2_state_problem = p2_machine_state()
+    print('%-16s %s  %s' % ('p2_state', 'FAIL' if p2_state_problem else 'ok  ',
+                            p2_state_problem or 'farmer-two state inventory included in machine snapshots'))
+    if p2_state_problem:
+        failed.append('p2_state')
     marks_state_problem = marks_machine_state()
     print('%-16s %s  %s' % ('marks_state', 'FAIL' if marks_state_problem else 'ok  ',
                             marks_state_problem or 'daily horse-care state included in snapshots'))
