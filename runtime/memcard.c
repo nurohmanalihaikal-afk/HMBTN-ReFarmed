@@ -62,7 +62,9 @@ bool memcard_load(int slot, const char *path) {
         LOGE("memory card path is too long");
         return false;
     }
+    /* A reused slot must not carry a dirty flag from its previous backing file. */
     card_present[slot] = false;
+    card_dirty[slot] = false;
     FILE *f = fopen(path, "rb");
     int open_error = f ? 0 : errno;
     if (!f && open_error != ENOENT) {
