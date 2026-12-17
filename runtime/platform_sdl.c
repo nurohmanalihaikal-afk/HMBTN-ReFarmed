@@ -88,11 +88,14 @@ static uint16_t touch_map(float x, float y, uint16_t previous, int stick_active)
     }
 
     /* Shoulder buttons: two compact, clearly separated hit areas per side. */
-    int sw = s * 13 / 10, sh = s * 3 / 4, gap = s / 5, top = h / 12;
-    SDL_Rect l1 = {w/20, top, sw, sh};
-    SDL_Rect l2 = {w/20 + sw + gap, top, sw, sh};
-    SDL_Rect r2 = {w - w/20 - sw, top, sw, sh};
-    SDL_Rect r1 = {w - w/20 - 2*sw - gap, top, sw, sh};
+    int sw = s * 13 / 10, sh = s * 3 / 4, gap = s / 5;
+    /* Keep the left shoulders near the top; lower the right pair below the
+     * game's clock/date/weather HUD (which occupies the upper-right corner). */
+    int left_top = h / 12, right_top = h / 5;
+    SDL_Rect l1 = {w/20, left_top, sw, sh};
+    SDL_Rect l2 = {w/20 + sw + gap, left_top, sw, sh};
+    SDL_Rect r2 = {w - w/20 - sw, right_top, sw, sh};
+    SDL_Rect r1 = {w - w/20 - 2*sw - gap, right_top, sw, sh};
     if (px >= l1.x && px <= l1.x+l1.w && py >= l1.y && py <= l1.y+l1.h) return PAD_L1;
     if (px >= l2.x && px <= l2.x+l2.w && py >= l2.y && py <= l2.y+l2.h) return PAD_L2;
     if (px >= r1.x && px <= r1.x+r1.w && py >= r1.y && py <= r1.y+r1.h) return PAD_R1;
@@ -1489,10 +1492,12 @@ static void touch_draw_controls(int w, int h) {
     SDL_Rect sq={cx-off-r/3,cy-r/3,r*2/3,r*2/3}; SDL_RenderDrawRect(ren,&sq);
 
     /* Shoulder buttons at the top edge; their visual and touch rectangles match. */
-    int sw=s*13/10,sh=s*3/4,gap=s/5,top=h/12;
+    int sw=s*13/10,sh=s*3/4,gap=s/5;
+    /* Match hit-test geometry: move only R1/R2 below the upper-right HUD. */
+    int left_top=h/12,right_top=h/5;
     SDL_Rect shoulder[4]={
-        {w/20,top,sw,sh},{w/20+sw+gap,top,sw,sh},
-        {w-w/20-2*sw-gap,top,sw,sh},{w-w/20-sw,top,sw,sh}
+        {w/20,left_top,sw,sh},{w/20+sw+gap,left_top,sw,sh},
+        {w-w/20-2*sw-gap,right_top,sw,sh},{w-w/20-sw,right_top,sw,sh}
     };
     const uint16_t sbits[4]={PAD_L1,PAD_L2,PAD_R1,PAD_R2};
     const char *labels[4]={"L1","L2","R1","R2"};
