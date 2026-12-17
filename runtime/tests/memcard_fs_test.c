@@ -181,7 +181,9 @@ int main(void) {
     FILE *sentinel = fopen("test_card_target/keep.txt", "wb");
     CHECK(sentinel != NULL);
     if (sentinel) { fputs("last-known-good", sentinel); fclose(sentinel); }
-    memcard_load(0, "test_card_target");
+    CHECK(!memcard_load(0, "test_card_target"));
+    uint8_t *active_after_failed_load = memcard_data(0);
+    CHECK(active_after_failed_load && active_after_failed_load[0] == 'M' && active_after_failed_load[1] == 'C');
     sentinel = fopen("test_card_target/keep.txt", "rb");
     char keep[32] = {0};
     CHECK(sentinel != NULL);
@@ -195,17 +197,10 @@ int main(void) {
     _rmdir("test_card_target");
 #else
     rmdir("test_card_target");
-    /* A failed flush must leave the card dirty so the next flush can recover. */
+    /* A failed load must not redirect the active card to the rejected path. */
     memcard_flush();
-    FILE *recovered = fopen("test_card_target", "rb");
-    CHECK(recovered != NULL);
-    if (recovered) {
-        uint8_t recovered_header[2] = {0};
-        CHECK(fread(recovered_header, 1, sizeof recovered_header, recovered) == sizeof recovered_header);
-        CHECK(recovered_header[0] == 'M' && recovered_header[1] == 'C');
-        fclose(recovered);
-    }
-    remove("test_card_target");
+    CHECK(memcard_data(0) == active_after_failed_load);
+    CHECK(fopen("test_card_target", "rb") == NULL);
 #endif
 
     printf(fails ? "%d FAILURES\n" : "memcard fs: all checks passed\n", fails);
