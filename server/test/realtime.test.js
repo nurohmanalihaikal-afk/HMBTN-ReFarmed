@@ -163,6 +163,9 @@ test("process connection ceiling rejects excess sockets without affecting admitt
   const admitted = await connect(url);
   t.after(() => admitted.terminate());
 
+  const rejectedServerClosed = new Promise((resolve) => {
+    app.wss.once("connection", (serverSocket) => serverSocket.once("close", resolve));
+  });
   const rejectedPromise = new Promise((resolve, reject) => {
     const ws = new WebSocket(url);
     const timer = setTimeout(() => reject(new Error("Timed out waiting for SERVER_BUSY")), 3000);
@@ -179,6 +182,7 @@ test("process connection ceiling rejects excess sockets without affecting admitt
   t.after(() => ws.terminate());
   assert.equal(message.code, "SERVER_BUSY");
   await new Promise((resolve) => ws.once("close", resolve));
+  await rejectedServerClosed;
   assert.equal(app.wss.clients.size, 1);
   assert.equal(admitted.readyState, WebSocket.OPEN);
 });
