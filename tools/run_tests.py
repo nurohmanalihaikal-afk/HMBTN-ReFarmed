@@ -57,6 +57,22 @@ def touch_layout_consistent():
     return ''
 
 
+def memcard_durable_write():
+    """Require memory-card bytes to reach stable storage before replacing the previous save."""
+    src = open(os.path.join(RT, 'memcard.c'), encoding='utf-8').read()
+    start = src.find('void memcard_flush(void)')
+    end = src.find('/* The save/load screens', start)
+    body = src[start:end]
+    required = ('fflush(f)', '_commit(_fileno(f))', 'fsync(fileno(f))',
+                'sync_error != 0', 'fclose(f)', 'rename(tmp, card_path[s])')
+    if start < 0 or end < 0 or any(token not in body for token in required):
+        return 'memory-card flush must flush, sync, close, then replace the old image'
+    if not (body.find('fflush(f)') < body.find('sync_error != 0') <
+            body.find('fclose(f)') < body.find('rename(tmp, card_path[s])')):
+        return 'memory-card replacement must happen only after a successful durable write'
+    return ''
+
+
 def android_installer_recovery_safe():
     """Ensure an installed PAK is verified before its recovery backup can be discarded."""
     src = open(os.path.join(ROOT, 'android', 'app', 'src', 'main', 'java',
@@ -147,6 +163,11 @@ def main():
                             layout_problem or 'rendering and hitboxes share shoulder geometry'))
     if layout_problem:
         failed.append('touch_layout')
+    durable_problem = memcard_durable_write()
+    print('%-16s %s  %s' % ('memcard_durable', 'FAIL' if durable_problem else 'ok  ',
+                            durable_problem or 'card image is synced before replacement'))
+    if durable_problem:
+        failed.append('memcard_durable')
     installer_problem = android_installer_recovery_safe()
     print('%-16s %s  %s' % ('android_installer', 'FAIL' if installer_problem else 'ok  ',
                             installer_problem or 'verified PAK keeps its recovery backup'))
