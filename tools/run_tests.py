@@ -67,8 +67,8 @@ def memcard_durable_write():
                 'sync_error != 0', 'fclose(f)', 'rename(tmp, card_path[s])')
     if start < 0 or end < 0 or any(token not in body for token in required):
         return 'memory-card flush must flush, sync, close, then replace the old image'
-    if not (body.find('fflush(f)') < body.find('sync_error != 0') <
-            body.find('fclose(f)') < body.find('rename(tmp, card_path[s])')):
+    if not (body.find('fflush(f)') < body.find('fclose(f)') <
+            body.find('sync_error != 0') < body.find('rename(tmp, card_path[s])')):
         return 'memory-card replacement must happen only after a successful durable write'
     return ''
 
