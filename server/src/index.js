@@ -8,6 +8,7 @@ const { WebSocketServer, WebSocket } = require("ws");
 
 const DEFAULT_PORT = 8080;
 const DEFAULT_ROOM_CAP = 32; // Prototype safety cap, not the final MMO world capacity.
+const DEFAULT_MAX_ROOMS = 256; // Bounds memory use from arbitrary room names.
 const MAX_NAME_LENGTH = 20;
 const MAX_CHAT_LENGTH = 300;
 const MAX_COORDINATE = 100000;
@@ -37,6 +38,9 @@ function createAppServer(options = {}) {
   const maxPlayersPerRoom = Math.max(2, Math.min(
     128, Number(options.maxPlayersPerRoom ?? process.env.MAX_PLAYERS_PER_ROOM ?? DEFAULT_ROOM_CAP)
   ));
+  const maxRooms = Math.max(1, Math.min(
+    1024, Number(options.maxRooms ?? process.env.MAX_ROOMS ?? DEFAULT_MAX_ROOMS)
+  ));
   const rooms = new Map();
   const webRoot = path.join(__dirname, "..", "public");
 
@@ -50,6 +54,7 @@ function createAppServer(options = {}) {
         rooms: rooms.size,
         players: [...rooms.values()].reduce((n, room) => n + room.size, 0),
         prototypeRoomCapacity: maxPlayersPerRoom,
+        prototypeRoomLimit: maxRooms,
         productionMmo: false
       }));
     }
@@ -111,7 +116,12 @@ function createAppServer(options = {}) {
         }
 
         leave(ws);
-        if (!rooms.has(roomId)) rooms.set(roomId, new Map());
+        if (!rooms.has(roomId)) {
+          if (rooms.size >= maxRooms) {
+            return send(ws, { type: "error", code: "ROOM_LIMIT" });
+          }
+          rooms.set(roomId, new Map());
+        }
         const room = rooms.get(roomId);
         if (room.size >= maxPlayersPerRoom) {
           if (room.size === 0) rooms.delete(roomId);
@@ -199,6 +209,7 @@ function createAppServer(options = {}) {
     rooms,
     port,
     maxPlayersPerRoom,
+    maxRooms,
     async close() {
       clearInterval(heartbeat);
       for (const ws of wss.clients) ws.terminate();
