@@ -1,6 +1,7 @@
 "use strict";
 
 const crypto = require("node:crypto");
+const { validateFarmState, emptyFarmState } = require("./farm-domain");
 
 /**
  * PostgreSQL persistence boundary for the MMO domain.
@@ -52,8 +53,8 @@ function createPostgresStore(pool) {
           [playerId, accountId, displayName]
         );
         await client.query(
-          "INSERT INTO private_farms (farm_id, owner_player_id) VALUES ($1, $2)",
-          [farmId, playerId]
+          "INSERT INTO private_farms (farm_id, owner_player_id, farm_state) VALUES ($1, $2, $3::jsonb)",
+          [farmId, playerId, JSON.stringify(emptyFarmState())]
         );
         await client.query(
           "INSERT INTO player_wallets (player_id, balance) VALUES ($1, 0)",
@@ -153,13 +154,8 @@ function createPostgresStore(pool) {
       if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 0) {
         throw new TypeError("expectedRevision must be a non-negative safe integer");
       }
-      if (!farmState || typeof farmState !== "object" || Array.isArray(farmState)) {
-        throw new TypeError("farmState must be a JSON object");
-      }
+      validateFarmState(farmState);
       const serialized = JSON.stringify(farmState);
-      if (Buffer.byteLength(serialized, "utf8") > 256 * 1024) {
-        throw new RangeError("Farm save exceeds 256 KiB");
-      }
       const checksum = crypto.createHash("sha256").update(serialized).digest("hex");
       return transaction(async (client) => {
         const result = await client.query(
