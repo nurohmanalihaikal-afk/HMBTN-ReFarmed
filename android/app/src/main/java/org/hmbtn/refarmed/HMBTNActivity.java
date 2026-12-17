@@ -36,8 +36,12 @@ public class HMBTNActivity extends SDLActivity {
     private final Runnable multiplayerRosterPoll = new Runnable() {
         @Override public void run() {
             if (!remoteRosterSyncRunning) return;
-            if (multiplayer != null)
-                nativeSetRemotePlayers(multiplayer.getVisiblePlayersBinary());
+            if (multiplayer != null) {
+                int[] position = nativeReadPlayerPosition();
+                int localX = position != null && position.length == 3 ? position[1] : 0;
+                int localZ = position != null && position.length == 3 ? position[2] : 0;
+                nativeSetRemotePlayers(multiplayer.getVisiblePlayersBinary(localX, localZ));
+            }
             if (remoteRosterSyncRunning) multiplayerHandler.postDelayed(this, REMOTE_ROSTER_SYNC_INTERVAL_MS);
         }
     };
