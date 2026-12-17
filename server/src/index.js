@@ -67,7 +67,7 @@ function spatialAdd(index, player, cellSize) {
   player.spatialCell = key;
 }
 function spatialRemove(index, player) {
-  if (!player || !player.spatialCell) return;
+  if (!index || !player || !player.spatialCell) return;
   const cell = index.get(player.spatialCell);
   if (cell) {
     cell.delete(player.id);
@@ -76,8 +76,9 @@ function spatialRemove(index, player) {
   player.spatialCell = null;
 }
 function spatialNearby(index, point, cellSize) {
-  const cx = Math.floor(point.x / cellSize), cy = Math.floor(point.y / cellSize);
   const found = new Set();
+  if (!index || !point || !Number.isFinite(point.x) || !Number.isFinite(point.y)) return found;
+  const cx = Math.floor(point.x / cellSize), cy = Math.floor(point.y / cellSize);
   for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
     const cell = index.get((cx + dx) + ":" + (cy + dy));
     if (cell) for (const id of cell) found.add(id);
