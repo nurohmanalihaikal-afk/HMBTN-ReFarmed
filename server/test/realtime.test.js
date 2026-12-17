@@ -112,7 +112,7 @@ test("global room limit rejects new rooms without evicting active rooms", async 
 
   await join(a, "mineral-town", "A");
   const rejected = nextMessage(b, "error");
-  b.send(JSON.stringify({ protocol: 1, type: "join", room: "mountain", name: "B" }));
+  b.send(JSON.stringify({ protocol: 1, type: "join", room: "town/beach", name: "B" }));
   assert.equal((await rejected).code, "ROOM_LIMIT");
   assert.equal(app.rooms.size, 1);
   assert.equal(app.rooms.get("mineral-town").size, 1);
@@ -149,7 +149,7 @@ test("failed room switch at global room limit preserves current membership", asy
   const joinedB = await join(b, "town", "B");
 
   const rejected = nextMessage(a, "error");
-  a.send(JSON.stringify({ protocol: 1, type: "join", room: "mountain", name: "A" }));
+  a.send(JSON.stringify({ protocol: 1, type: "join", room: "town/beach", name: "A" }));
   assert.equal((await rejected).code, "ROOM_LIMIT");
   assert.equal(app.rooms.size, 1);
   assert.equal(app.rooms.get("town").has(joinedA.playerId), true);
@@ -265,4 +265,29 @@ test("movement rejects missing, duplicate and stale input sequence numbers", asy
   ws.send(JSON.stringify({ protocol: 1, type: "move", inputSequence: 5, x: 99, y: 0, direction: "right" }));
   assert.equal((await duplicate).code, "STALE_INPUT");
   assert.equal(app.rooms.get("town").values().next().value.x, 10);
+});
+
+
+test("public zone directory exposes only registered world areas", async (t) => {
+  const { app, http } = await startServer();
+  t.after(() => app.close());
+  const response = await fetch(`${http}/world/zones`);
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  const ids = body.zones.map((zone) => zone.id);
+  assert.ok(ids.includes("town/plaza"));
+  assert.ok(ids.includes("town/beach"));
+  assert.ok(ids.includes("town/festival"));
+  assert.equal(ids.includes("private-farm"), false);
+});
+
+test("server rejects arbitrary client-created zone identifiers", async (t) => {
+  const { app, url } = await startServer();
+  t.after(() => app.close());
+  const ws = await connect(url);
+  t.after(() => ws.terminate());
+  const rejected = nextMessage(ws, "error");
+  ws.send(JSON.stringify({ protocol: 1, type: "join", zoneId: "admin-room-999", name: "Farmer" }));
+  assert.equal((await rejected).code, "INVALID_ZONE");
+  assert.equal(app.rooms.size, 0);
 });
