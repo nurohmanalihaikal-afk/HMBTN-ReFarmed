@@ -178,6 +178,7 @@ test("process connection ceiling rejects excess sockets without affecting admitt
   const { ws, message } = await rejectedPromise;
   t.after(() => ws.terminate());
   assert.equal(message.code, "SERVER_BUSY");
+  await new Promise((resolve) => ws.once("close", resolve));
   assert.equal(app.wss.clients.size, 1);
   assert.equal(admitted.readyState, WebSocket.OPEN);
 });
