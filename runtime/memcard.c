@@ -121,6 +121,7 @@ bool memcard_load(int slot, const char *path) {
 static uint64_t last_access = UINT64_MAX;   /* frame of the last card access (BIOS or SIO) */
 
 uint8_t *memcard_data(int slot) {
+    if (slot < 0 || slot >= 2) return NULL;
     return card_present[slot] ? card[slot] : NULL;
 }
 
@@ -129,7 +130,10 @@ uint8_t *memcard_data(int slot) {
 void memcard_touch(void) {
     last_access = frame_count();
 }
-void memcard_mark_dirty(int slot) { card_dirty[slot] = true; }
+void memcard_mark_dirty(int slot) {
+    if (slot < 0 || slot >= 2) return;
+    card_dirty[slot] = true;
+}
 
 void memcard_flush(void) {
     if (g_machine) return;      /* the second machine's cards are its own (machine.c) */
