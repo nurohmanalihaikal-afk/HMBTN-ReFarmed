@@ -5,6 +5,7 @@
 #include <string.h>
 #include <sys/stat.h>
 #ifdef _WIN32
+#include <windows.h>
 #include <io.h>
 #else
 #include <fcntl.h>
@@ -153,13 +154,15 @@ void memcard_flush(void) {
             continue;
         }
 #ifdef _WIN32
-        /* Windows rename() does not replace an existing destination. */
-        if (remove(card_path[s]) != 0 && errno != ENOENT) {
-            LOGE("cannot remove old memory card %s", card_path[s]);
+        /* ReplaceFile/MoveFileEx keeps the old save in place if replacement fails,
+         * and WRITE_THROUGH asks Windows to flush the move before returning. */
+        if (!MoveFileExA(tmp, card_path[s], MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
+            LOGE("cannot replace memory card %s (Windows error %lu)", card_path[s],
+                 (unsigned long)GetLastError());
             remove(tmp);
             continue;
         }
-#endif
+#else
         /* POSIX rename replaces the destination atomically. Do not remove the old
          * save first: if replacement fails, the last known-good card must survive. */
         if (rename(tmp, card_path[s]) != 0) {
@@ -167,6 +170,7 @@ void memcard_flush(void) {
             remove(tmp);
             continue;
         }
+#endif
 #ifndef _WIN32
         /* Sync the containing directory as well: syncing the file alone does not
          * make the rename durable across a sudden power loss on POSIX filesystems. */
