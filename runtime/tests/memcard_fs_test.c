@@ -2,6 +2,13 @@
  * write, close, firstfile/nextfile, reopen, read) and validates the raw card image format. */
 #include "../psx.h"
 #include <stdio.h>
+#include <sys/stat.h>
+#ifdef _WIN32
+#include <direct.h>
+#define TEST_MKDIR(p) _mkdir(p)
+#else
+#define TEST_MKDIR(p) mkdir((p), 0700)
+#endif
 
 /* stubs for runtime pieces not needed here */
 const ModuleDesc g_modules[1];
@@ -106,6 +113,28 @@ int main(void) {
     if (f) fclose(f);
     CHECK(!strcmp((char *)img + 128 + 10, "BASLUS-01115-FARM1"));
     remove("test_card.mcd");
+
+    /* A failed replacement must not remove or overwrite an existing destination. */
+    TEST_MKDIR("test_card_target");
+    FILE *sentinel = fopen("test_card_target/keep.txt", "wb");
+    CHECK(sentinel != NULL);
+    if (sentinel) { fputs("last-known-good", sentinel); fclose(sentinel); }
+    memcard_load(0, "test_card_target");
+    sentinel = fopen("test_card_target/keep.txt", "rb");
+    char keep[32] = {0};
+    CHECK(sentinel != NULL);
+    if (sentinel) { fread(keep, 1, sizeof keep - 1, sentinel); fclose(sentinel); }
+    CHECK(!strcmp(keep, "last-known-good"));
+    FILE *tmp_check = fopen("test_card_target.tmp", "rb");
+    CHECK(tmp_check == NULL);
+    if (tmp_check) fclose(tmp_check);
+    remove("test_card_target/keep.txt");
+#ifdef _WIN32
+    _rmdir("test_card_target");
+#else
+    rmdir("test_card_target");
+#endif
+
     printf(fails ? "%d FAILURES\n" : "memcard fs: all checks passed\n", fails);
     return fails != 0;
 }
