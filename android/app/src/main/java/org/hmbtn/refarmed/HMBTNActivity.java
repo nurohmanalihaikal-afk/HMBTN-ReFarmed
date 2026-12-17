@@ -17,6 +17,9 @@ import java.security.MessageDigest;
 public class HMBTNActivity extends SDLActivity {
     private static final String TAG = "HMBTN";
     private boolean gameDataReady;
+
+    /* Returns a stable binary snapshot: count (u32 LE), generation (u64 LE), then 11-byte field records. */
+    private static native byte[] nativeReadFarmSnapshot();
     private String gameDataError = "";
 
     @Override
