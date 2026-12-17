@@ -218,25 +218,26 @@ void gh_tool_target(CPU *c) {
 
 /* 800D812C (column, row, -> x at a2 and z at a2 + 8, a3 0 the farm): a new column's field */
 int gh_bed_pos(CPU *c) {
-    int y = (int16_t)c->r[5];
-    if ((c->r[7] & 0xFFFFu) == 0 || y < GH_ROWS || !wide()) return 0;
-    int32_t x, z;
-    gh_bed_xz(y * GH_COLS + (int16_t)c->r[4], &x, &z);
-    MEM_W32(c->r[6], (uint32_t)x);
-    MEM_W32(c->r[6] + 8, (uint32_t)z);
-    c->r[2] = (uint32_t)z;
+    int y = (int16_t)c->r[5], x = (int16_t)c->r[4];
+    if ((c->r[7] & 0xFFFFu) == 0 || !wide() ||
+        x < 0 || x >= GH_COLS || y < GH_ROWS || y >= rows_now()) return 0;
+    int32_t wx, wz;
+    gh_bed_xz(y * GH_COLS + x, &wx, &wz);
+    MEM_W32(c->r[6], (uint32_t)wx);
+    MEM_W32(c->r[6] + 8, (uint32_t)wz);
+    c->r[2] = (uint32_t)wz;
     return 1;
 }
 
 /* the things drawn on the fields (800D9F1C: row s1, column s2; the place at sp+24 just stored,
  * its z in v0 for the delay slot of 800D9F94): a new column's place */
 void gh_draw_pos(CPU *c) {
-    int y = (int)c->r[17];
-    if (y < GH_ROWS || !wide()) return;
-    int32_t x, z;
-    gh_bed_xz(y * GH_COLS + (int)c->r[18], &x, &z);
-    MEM_W16(c->r[29] + 24, (uint16_t)(x + 170));    /* (the game's: x - 1250, z 850) */
-    c->r[2] = (uint32_t)(z - 170);
+    int y = (int16_t)c->r[17], x = (int16_t)c->r[18];
+    if (!wide() || x < 0 || x >= GH_COLS || y < GH_ROWS || y >= rows_now()) return;
+    int32_t wx, wz;
+    gh_bed_xz(y * GH_COLS + x, &wx, &wz);
+    MEM_W16(c->r[29] + 24, (uint16_t)(wx + 170));    /* (the game's: x - 1250, z 850) */
+    c->r[2] = (uint32_t)(wz - 170);
 }
 
 /* 8011E1E8 (column, row, look) paints a field's floor polygon: its slot in the fields' table
