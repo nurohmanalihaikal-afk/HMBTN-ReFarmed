@@ -4,6 +4,9 @@ import android.os.Handler;
 import android.os.Looper;
 
 import org.json.JSONObject;
+import org.json.JSONArray;
+
+import java.util.concurrent.ConcurrentHashMap;
 
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
@@ -32,6 +35,7 @@ public final class HMBTNNetwork {
     private final AtomicLong inputSequence = new AtomicLong();
     private WebSocket socket;
     private Listener listener;
+    private final ConcurrentHashMap<String, JSONObject> visiblePlayers = new ConcurrentHashMap<>();
 
     public synchronized void connect(String url, String sessionToken,
                                      String zoneId, String displayName,
@@ -44,6 +48,7 @@ public final class HMBTNNetwork {
         }
         listener = callback;
         inputSequence.set(0);
+        visiblePlayers.clear();
         Request request = new Request.Builder().url(url).build();
         socket = client.newWebSocket(request, new WebSocketListener() {
             @Override public void onOpen(WebSocket webSocket, Response response) {
@@ -61,6 +66,7 @@ public final class HMBTNNetwork {
             @Override public void onMessage(WebSocket webSocket, String text) {
                 try {
                     JSONObject event = new JSONObject(text);
+                    updateVisiblePlayers(event);
                     if ("joined".equals(event.optString("type"))) postConnected();
                 } catch (Exception ignored) { }
                 postMessage(text);
@@ -74,6 +80,44 @@ public final class HMBTNNetwork {
                 postClosed();
             }
         });
+    }
+
+    private void updateVisiblePlayers(JSONObject event) {
+        String type = event.optString("type");
+        if ("joined".equals(type)) {
+            visiblePlayers.clear();
+            JSONArray players = event.optJSONArray("players");
+            if (players != null) for (int i = 0; i < players.length(); i++) {
+                JSONObject player = players.optJSONObject(i);
+                if (player != null) putVisiblePlayer(player);
+            }
+        } else if ("player_joined".equals(type) || "player_entered".equals(type)) {
+            JSONArray players = event.optJSONArray("players");
+            if (players != null) for (int i = 0; i < players.length(); i++) {
+                JSONObject player = players.optJSONObject(i);
+                if (player != null) putVisiblePlayer(player);
+            }
+            JSONObject player = event.optJSONObject("player");
+            if (player != null) putVisiblePlayer(player);
+        } else if ("player_moved".equals(type)) {
+            JSONObject player = event.optJSONObject("player");
+            if (player != null) putVisiblePlayer(player);
+        } else if ("player_left".equals(type)) {
+            String playerId = event.optString("playerId", "");
+            if (!playerId.isEmpty()) visiblePlayers.remove(playerId);
+        }
+    }
+
+    private void putVisiblePlayer(JSONObject player) {
+        String id = player.optString("id", "");
+        if (!id.isEmpty()) visiblePlayers.put(id, new JSONObject(player.toString()));
+    }
+
+    /** Snapshot of currently visible remote farmers; safe to read from the UI thread. */
+    public JSONArray getVisiblePlayers() {
+        JSONArray snapshot = new JSONArray();
+        for (JSONObject player : visiblePlayers.values()) snapshot.put(new JSONObject(player.toString()));
+        return snapshot;
     }
 
     public synchronized boolean sendMove(int x, int y, String direction) {
