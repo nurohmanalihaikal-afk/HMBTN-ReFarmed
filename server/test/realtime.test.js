@@ -345,7 +345,9 @@ test("authenticated joins derive farmer identity from the session and block dupl
   assert.equal((await duplicate).code, "PLAYER_ALREADY_CONNECTED");
   assert.equal(app.rooms.get("town/plaza").size, 1);
 
-  await new Promise((resolve) => first.once("close", resolve));
+  const firstClosed = new Promise((resolve) => first.once("close", resolve));
+  first.close();
+  await firstClosed;
   const rejoined = nextMessage(second, "joined");
   second.send(JSON.stringify({
     protocol: 1, type: "join", zoneId: "town/plaza", name: "Reconnect",
