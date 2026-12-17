@@ -27,6 +27,7 @@ public class HMBTNActivity extends SDLActivity {
     private final Handler multiplayerHandler = new Handler(Looper.getMainLooper());
     private boolean positionSyncRunning;
     private int trackedMapId = Integer.MIN_VALUE;
+    private int expectedMultiplayerMapId = Integer.MIN_VALUE;
     private int lastPlayerX;
     private int lastPlayerZ;
     private final Runnable multiplayerPositionPoll = new Runnable() {
@@ -35,7 +36,10 @@ public class HMBTNActivity extends SDLActivity {
             int[] position = nativeReadPlayerPosition();
             if (position != null && position.length == 3) {
                 int mapId = position[0], x = position[1], z = position[2];
-                if (trackedMapId == Integer.MIN_VALUE) {
+                if (mapId != expectedMultiplayerMapId) {
+                    stopMultiplayerPositionSync();
+                    Log.i(TAG, "Movement sync waiting for verified map/zone mapping; map=" + mapId);
+                } else if (trackedMapId == Integer.MIN_VALUE) {
                     trackedMapId = mapId;
                     lastPlayerX = x;
                     lastPlayerZ = z;
@@ -59,6 +63,16 @@ public class HMBTNActivity extends SDLActivity {
     public synchronized void connectMultiplayer(String wssUrl, String sessionToken,
                                                  String zoneId, String displayName,
                                                  HMBTNNetwork.Listener listener) {
+        connectMultiplayer(wssUrl, sessionToken, zoneId, displayName,
+            Integer.MIN_VALUE, listener);
+    }
+
+    /** Movement is enabled only when the caller supplies a verified BTN map ID for this zone. */
+    public synchronized void connectMultiplayer(String wssUrl, String sessionToken,
+                                                 String zoneId, String displayName,
+                                                 int expectedMapId,
+                                                 HMBTNNetwork.Listener listener) {
+        expectedMultiplayerMapId = expectedMapId;
         if (multiplayer == null) multiplayer = new HMBTNNetwork();
         stopMultiplayerPositionSync();
         multiplayer.connect(wssUrl, sessionToken, zoneId, displayName, new HMBTNNetwork.Listener() {
@@ -96,6 +110,10 @@ public class HMBTNActivity extends SDLActivity {
     private void startMultiplayerPositionSync() {
         stopMultiplayerPositionSync();
         trackedMapId = Integer.MIN_VALUE;
+        if (expectedMultiplayerMapId == Integer.MIN_VALUE) {
+            Log.i(TAG, "Movement sync disabled until a verified map/zone mapping is supplied");
+            return;
+        }
         positionSyncRunning = true;
         multiplayerHandler.post(multiplayerPositionPoll);
     }
