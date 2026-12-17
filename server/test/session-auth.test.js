@@ -156,3 +156,24 @@ test("same authenticated connection can move between registered zones", async (t
   assert.equal(app.rooms.has("town/plaza"), false);
   assert.equal(app.rooms.get("town/beach").size, 1);
 });
+
+test("revoking a session removes its already-connected farmer on the next command", async (t) => {
+  const { app, sessions, url } = await startAuthenticatedServer();
+  t.after(() => app.close());
+  const issued = sessions.issue({ accountId: "account-A", playerId: "farmer-A" });
+  const ws = await connect(url);
+  t.after(() => ws.terminate());
+
+  const joined = nextMessage(ws, "joined");
+  ws.send(JSON.stringify({
+    protocol: 1, type: "join", zoneId: "town/plaza", sessionToken: issued.token
+  }));
+  await joined;
+  assert.equal(app.rooms.get("town/plaza").size, 1);
+
+  assert.equal(sessions.revoke(issued.token), true);
+  const rejected = nextMessage(ws, "error");
+  ws.send(JSON.stringify({ protocol: 1, type: "chat", text: "still here?" }));
+  assert.equal((await rejected).code, "INVALID_SESSION");
+  assert.equal(app.rooms.has("town/plaza"), false);
+});
