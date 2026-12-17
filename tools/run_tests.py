@@ -111,6 +111,18 @@ def fridge_cook_tab_bounds():
     body = src[start:end]
     if start < 0 or end < 0 or '(uint8_t)MEM_R8(COOK_TAB) < 1u + 2u * 8u' not in body:
         return 'expanded-fridge cooking tabs must accept only indices 0-16'
+    if 'g_view2_run || !big()' not in body:
+        return 'expanded-fridge cooking tabs must stay disabled in view2 mode'
+    page_start = src.find('uint32_t fridge_menu_page(')
+    page_end = src.find('\n/* a place', page_start)
+    page = src[page_start:page_end]
+    if page_start < 0 or page_end < 0 or 'g_view2_run || !big()' not in page:
+        return 'expanded-fridge menu page remapping must stay disabled in view2 mode'
+    cook_start = src.find('uint32_t fridge_cook_addr(')
+    cook_end = src.find('\n/* -- TV Shopping -- */', cook_start)
+    cook = src[cook_start:cook_end]
+    if cook_start < 0 or cook_end < 0 or '!g_view2_run && big()' not in cook:
+        return 'expanded-fridge cooking address remapping must stay disabled in view2 mode'
     return ''
 
 
