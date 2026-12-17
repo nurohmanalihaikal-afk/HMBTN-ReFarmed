@@ -158,6 +158,14 @@ static const char *const NAME_EN[OUTFITS] = { "Overalls", "Red", "Green", "Purpl
 static int shop, pick, field_at;    /* shop: 1 wanted (the next text), 2 shown */
 static uint32_t pad_was;
 
+/* Keep an in-progress outfit-shop interaction coherent across machine/save-state snapshots. */
+void outfit_machine(MachineAdd add) {
+    add("outfit_shop", &shop, sizeof shop);
+    add("outfit_pick", &pick, sizeof pick);
+    add("outfit_field_at", &field_at, sizeof field_at);
+    add("outfit_pad_was", &pad_was, sizeof pad_was);
+}
+
 static int owned(int o) { return o == 0 || (MEM_R16(OWNED) >> o & 1); }
 
 void outfit_talk_start(uint32_t villager, uint32_t player) {
