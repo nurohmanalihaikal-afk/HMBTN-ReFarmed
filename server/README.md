@@ -102,7 +102,7 @@ Events include `joined`, `player_joined`, `player_left`, `player_moved`, `chat`,
 - The process has a configurable connection safety ceiling (default 2,000, hard maximum 10,000); excess sockets receive `SERVER_BUSY` and are closed.
 - `/health` reports live connection count and configured process ceiling; these are diagnostics, not capacity guarantees.
 - A rejected room switch leaves the player in their existing room; capacity checks happen before membership changes. A successful public-zone transition removes old-zone presence and returns an authoritative snapshot for the destination zone.
-- `npm test` runs automated tests for health, two-client presence/movement/chat, protocol validation, room limits, failed room-switch preservation process connection admission slow-consumer backpressure and proximity interest filtering.
+- `npm test` runs automated tests for health, multi-client presence/movement/chat (including a 24-client zone fanout test), protocol validation, room limits, failed room-switch preservation, process connection admission, slow-consumer backpressure and proximity interest filtering.
 
 These are baseline protections, not production anti-cheat or a claim of MMO scalability.
 
@@ -116,7 +116,7 @@ Open the server root URL on two devices, enter the same room name, and press **M
 - Realtime rooms and player presence remain in-memory; restarting a process loses live room state.
 - No live production database, deployment, backup/restore drill, moderation system, TLS termination or production anti-cheat has been configured or verified.
 - Coordinates are generic test coordinates, not Harvest Moon scene coordinates. Registered zone IDs are an initial routing contract, not proof that native BTN scene transitions are implemented.
-- No Android WebSocket client is integrated yet.
+- Android has an authenticated WebSocket client, sends primary-player movement snapshots after join, and maintains an ID-keyed roster of nearby remote farmers. The roster is exposed to the native layer as JSON, but remote avatars are not yet rendered in the BTN scene.
 - No remote farmer avatars are rendered in the native game. The current proximity radius uses generic test coordinates and is not yet calibrated to BTN maps.
 - The prototype is single-process and capped. It is not suitable for hundreds/thousands of concurrent users.
 
