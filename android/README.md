@@ -2,7 +2,7 @@
 
 This branch contains an **experimental Android port** for HMBTN ReFarmed. It includes SDL2 native linking, a first-pass multi-touch virtual gamepad, app-private save storage, and an Android document picker for user-selected game data.
 
-A debug APK has been built in GitHub Codespaces, installed, and launched on a POCO X7 Pro (Android 16). The user has confirmed landscape/fullscreen presentation, the virtual analog, face buttons, D-pad, L1/L2/R1/R2, Start and Select, plus working tools, shops, audio and basic NPC interactions. In-game save/load is also confirmed. Screenshots confirm Indonesian dialogue and shop/NPC scenes. This remains an experimental, **not stable** build: full progression, seasons/festivals, deeper NPC relationships, force-close/relaunch persistence, lifecycle, long-session stability and performance are not yet accepted. The latest source also moves R1/R2 below the upper-right HUD; that correction still needs a rebuilt APK and device confirmation.
+A debug APK has been built in GitHub Codespaces, installed, and launched on a POCO X7 Pro (Android 16). The user has confirmed landscape/fullscreen presentation, the virtual analog, face buttons, D-pad, L1/L2/R1/R2, Start and Select, plus working tools, shops, audio and basic NPC interactions. In-game save/load is also confirmed. Screenshots confirm Indonesian dialogue and shop/NPC scenes. This remains an experimental, **not stable** build: full progression, seasons/festivals, deeper NPC relationships, force-close/relaunch persistence, lifecycle, long-session stability and performance are not yet accepted. The latest source moves R1/R2 below the upper-right HUD, and the user has successfully rebuilt the APK; the HUD visibility and R1/R2 touch response still need device confirmation.
 
 ## Requirements
 - Android SDK Platform 35 and Android NDK (side by side).
@@ -35,13 +35,13 @@ gradle assembleDebug
 There is no Gradle wrapper checked into this branch yet. A successful build should place the APK under `app/build/outputs/apk/debug/`.
 
 ## Known work before a stable Android release
-- Rebuild and install the current source; verify the R1/R2 HUD-overlap correction and touch hitboxes on the POCO X7 Pro.
+- Install the successfully rebuilt APK; verify the R1/R2 HUD-overlap correction and touch hitboxes on the POCO X7 Pro.
 - Verify the custom app icon on a freshly rebuilt and reinstalled APK. The manifest references `@drawable/ic_harvest_moon_icon`; launcher caching or adaptive-icon behavior may explain an older generic icon.
 - Confirm Indonesian translation coverage across the full game. Existing screenshots prove only the displayed dialogue, NPC and shop screens, not every string or menu.
 - Complete a structured solo progression test: farming, shipping/payout, day advance, calendar/seasons, festivals and NPC relationship milestones.
 - Verify force-close/relaunch save recovery, background/resume, screen lock, interruptions, audio resume and long-session stability.
 - Measure frame pacing, thermal behavior and performance on Android.
-- Verify the latest SHA-256 PAK installer/recovery changes in a rebuilt APK. The source change is not yet APK- or device-tested.
+- The latest SHA-256 PAK installer/recovery source is included in the successfully rebuilt APK; verify startup installation/recovery behavior on the device.
 - The new Android Java CI workflow compiles the app's Java sources and SDL2 Java submodule; this is not a substitute for a full NDK APK build or device test.
 
 ## Multiplayer
