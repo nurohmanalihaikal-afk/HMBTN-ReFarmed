@@ -1,4 +1,4 @@
-name: Android Java compile
+name: Android build (NDK + APK)
 
 on:
   push:
@@ -13,11 +13,11 @@ permissions:
   contents: read
 
 concurrency:
-  group: android-java-${{ github.ref }}
+  group: android-build-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  java:
+  android:
     runs-on: ubuntu-22.04
     steps:
       - name: Check out source and SDL2
@@ -36,7 +36,7 @@ jobs:
         with:
           packages: platform-tools
 
-      - name: Install Android SDK platform
+      - name: Install Android SDK platform and NDK
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018"
 
       - name: Set up Gradle
@@ -45,6 +45,14 @@ jobs:
           gradle-version: '8.9'
           validate-wrappers: false
 
-      - name: Compile Android Java sources
+      - name: Build debug APK (includes NDK native build and Java compile)
         working-directory: android
-        run: gradle --no-daemon :app:externalNativeBuildDebug :app:compileDebugJavaWithJavac
+        run: gradle --no-daemon :app:assembleDebug
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: hmbtn-refarmed-android-debug
+          path: android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
