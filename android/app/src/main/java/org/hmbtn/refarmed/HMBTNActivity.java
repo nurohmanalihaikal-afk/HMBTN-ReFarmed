@@ -2,6 +2,7 @@ package org.hmbtn.refarmed;
 
 import android.os.Bundle;
 import android.content.pm.ActivityInfo;
+import android.util.Log;
 import android.view.View;
 import android.widget.Toast;
 
@@ -13,30 +14,28 @@ import java.io.InputStream;
 import java.io.OutputStream;
 
 public class HMBTNActivity extends SDLActivity {
+    private static final String TAG = "HMBTN";
     private boolean gameDataReady;
+    private String gameDataError = "";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-        // Install the user's game data before the native game thread starts.
+        // Install the game data before SDL starts its native game thread.
         try {
             installBundledGameData();
             gameDataReady = true;
         } catch (Exception e) {
             gameDataReady = false;
+            gameDataError = e.getClass().getSimpleName() + ": " + e.getMessage();
+            Log.e(TAG, "Failed to install bundled game data", e);
+            Toast.makeText(this, "Gagal memasang data game: " + gameDataError,
+                Toast.LENGTH_LONG).show();
         }
 
         super.onCreate(savedInstanceState);
 
-        // SDLActivity may apply its own display configuration during super.onCreate().
-        // Apply the game's required landscape orientation afterwards.
         setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
         hideSystemUi();
-
-        if (!gameDataReady) {
-            Toast.makeText(this,
-                "Data game tidak ditemukan di dalam APK. Buat ulang APK dengan HarvestMoonBTN.pak di app/src/main/assets.",
-                Toast.LENGTH_LONG).show();
-        }
     }
 
     @Override
@@ -47,7 +46,6 @@ public class HMBTNActivity extends SDLActivity {
 
     @SuppressWarnings("deprecation")
     private void hideSystemUi() {
-        // Keep the game viewport immersive on Android versions old and new.
         getWindow().getDecorView().setSystemUiVisibility(
             View.SYSTEM_UI_FLAG_FULLSCREEN
                 | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
@@ -59,37 +57,54 @@ public class HMBTNActivity extends SDLActivity {
     }
 
     private void installBundledGameData() throws Exception {
-        // SDL_GetPrefPath("HMBTN", "ReFarmed") appends these two components
-        // to Android's internal files directory. Install the pack at that exact location.
         File targetDir = new File(getFilesDir(), "HMBTN/ReFarmed");
         if (!targetDir.exists() && !targetDir.mkdirs()) {
-            throw new Exception("Tidak dapat membuat folder data game");
+            throw new Exception("Tidak dapat membuat folder: " + targetDir.getAbsolutePath());
         }
 
         File target = new File(targetDir, "HarvestMoonBTN.pak");
-        // Keep the first installed copy; do not copy ~55 MB on every launch.
-        if (target.isFile() && target.length() > 0) return;
-
         File temporary = new File(targetDir, "HarvestMoonBTN.pak.tmp");
-        try (InputStream in = getAssets().open("HarvestMoonBTN.pak");
-             OutputStream out = new FileOutputStream(temporary)) {
-            byte[] buffer = new byte[1024 * 1024];
-            int count;
-            while ((count = in.read(buffer)) != -1) out.write(buffer, 0, count);
-            out.flush();
-        }
 
-        if (!temporary.isFile() || temporary.length() == 0) {
+        try (InputStream asset = getAssets().open("HarvestMoonBTN.pak")) {
+            int expectedLength = asset.available();
+            if (expectedLength <= 0) {
+                throw new Exception("Asset HarvestMoonBTN.pak kosong atau tidak ikut masuk APK");
+            }
+
+            // Do not trust a previously copied file unless its size matches the bundled asset.
+            if (target.isFile() && target.length() == expectedLength) {
+                Log.i(TAG, "Game data already installed: " + target.getAbsolutePath()
+                    + " (" + target.length() + " bytes)");
+                return;
+            }
+
+            try (OutputStream out = new FileOutputStream(temporary)) {
+                byte[] buffer = new byte[1024 * 1024];
+                int count;
+                while ((count = asset.read(buffer)) != -1) out.write(buffer, 0, count);
+                out.flush();
+            }
+
+            if (!temporary.isFile() || temporary.length() != expectedLength) {
+                long actual = temporary.isFile() ? temporary.length() : -1;
+                temporary.delete();
+                throw new Exception("Ukuran PAK tidak cocok. Seharusnya " + expectedLength
+                    + " byte, hasil " + actual + " byte");
+            }
+
+            if (target.exists() && !target.delete()) {
+                temporary.delete();
+                throw new Exception("Tidak dapat menghapus data lama: " + target.getAbsolutePath());
+            }
+            if (!temporary.renameTo(target)) {
+                temporary.delete();
+                throw new Exception("Tidak dapat memindahkan PAK ke: " + target.getAbsolutePath());
+            }
+            Log.i(TAG, "Game data installed: " + target.getAbsolutePath()
+                + " (" + target.length() + " bytes)");
+        } catch (Exception e) {
             temporary.delete();
-            throw new Exception("Data game kosong");
-        }
-        if (target.exists() && !target.delete()) {
-            temporary.delete();
-            throw new Exception("Tidak dapat mengganti data game lama");
-        }
-        if (!temporary.renameTo(target)) {
-            temporary.delete();
-            throw new Exception("Tidak dapat memasang data game");
+            throw e;
         }
     }
 }
