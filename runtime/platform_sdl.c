@@ -32,6 +32,10 @@ static TouchPadFinger touch_fingers[10];
 static uint16_t touch_pad_buttons;
 
 static uint16_t touch_map(float x, float y) {
+    /* Start/Select are drawn along the bottom center. Test them before the
+       right-side face-button zone so their outer edges cannot become Square. */
+    if (y > 0.82f && x >= 0.36f && x <= 0.64f)
+        return x < 0.50f ? PAD_SELECT : PAD_START;
     if (x < 0.39f && y > 0.48f) {
         float dx = x - (1.0f / 6.0f), dy = y - 0.75f;
         uint16_t b = 0;
@@ -46,8 +50,6 @@ static uint16_t touch_map(float x, float y) {
         if (fabsf(dx) > fabsf(dy)) return dx > 0 ? PAD_CIRCLE : PAD_SQUARE;
         return dy > 0 ? PAD_CROSS : PAD_TRIANGLE;
     }
-    if (y > 0.78f && x >= 0.39f && x <= 0.60f)
-        return x < 0.495f ? PAD_SELECT : PAD_START;
     return 0;
 }
 
