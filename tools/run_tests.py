@@ -94,10 +94,10 @@ def shipbin_menu_indices():
     start = src.find('int ship_bin_refuses(')
     end = src.find('\nint ship_bin_move(', start)
     body = src[start:end]
-    guards = ('slot[k] < 0', 'slot[k] > 16', 'page[k] < 0')
+    guards = ('slot[k] < 0', 'slot[k] > 16', 'page[k] < 0', 'page[k] >= (BIN_PLACES / 8)')
     if start < 0 or end < 0 or any(token not in body for token in guards):
         return 'shipping-bin menu must reject negative pages and slots outside 0-16'
-    if not (body.find('page[k] < 0') < body.find('call(c, MENU_PLACE')):
+    if not (body.find('page[k] < 0') < body.find('page[k] * 8') < body.find('call(c, MENU_PLACE')):
         return 'shipping-bin page validation must precede MENU_PLACE lookup'
     return ''
 
