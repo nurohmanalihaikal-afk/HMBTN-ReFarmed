@@ -66,7 +66,7 @@ Required work, in order:
 - Never commit or publicly distribute disc images, generated copyrighted game source, game data packs or APKs containing proprietary game data.
 
 ## Immediate next task
-First inspect and correct the Android touch-button layout so R1/R2 no longer obscure the upper-right in-game HUD; preserve all confirmed working controls and verify on the user's POCO X7 Pro before claiming the fix. Then continue offline solo acceptance testing: full farming/day progression, seasonal calendar/festivals and NPC relationship/schedule progression. In parallel, check Indonesian localization coverage and save persistence after force-close/relaunch. Do not restart basic tool/shop/audio/NPC/controller checks, and do not activate networking.
+Implemented the first Android HUD-overlap correction in `runtime/platform_sdl.c` (commit `58fe84d`): moved only the R1/R2 visual controls and their matching touch hitboxes down to 1/5 screen height; left L1/L2, analog stick, face buttons, and Start/Select unchanged. This is source-committed but not yet built or device-verified. Next build and test on the user's POCO X7 Pro; confirm HUD visibility and R1/R2 touch response before claiming completion. Then continue offline solo acceptance testing: full farming/day progression, seasonal calendar/festivals and NPC relationship/schedule progression. In parallel, check Indonesian localization coverage and save persistence after force-close/relaunch. Do not restart basic tool/shop/audio/NPC/controller checks, and do not activate networking.
 
 ## Working discipline
 - One phase at a time; offline single-player first, MMO second.
