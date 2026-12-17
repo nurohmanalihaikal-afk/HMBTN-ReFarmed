@@ -55,6 +55,36 @@ function roomSnapshot(room, center, radius) {
     .map(publicPlayer);
 }
 
+/* Spatial hash: movement fanout inspects adjacent cells, not every player in a zone. */
+function spatialCellKey(x, y, cellSize) {
+  return Math.floor(x / cellSize) + ":" + Math.floor(y / cellSize);
+}
+function spatialAdd(index, player, cellSize) {
+  const key = spatialCellKey(player.x, player.y, cellSize);
+  let cell = index.get(key);
+  if (!cell) index.set(key, cell = new Set());
+  cell.add(player.id);
+  player.spatialCell = key;
+}
+function spatialRemove(index, player) {
+  if (!player || !player.spatialCell) return;
+  const cell = index.get(player.spatialCell);
+  if (cell) {
+    cell.delete(player.id);
+    if (cell.size === 0) index.delete(player.spatialCell);
+  }
+  player.spatialCell = null;
+}
+function spatialNearby(index, point, cellSize) {
+  const cx = Math.floor(point.x / cellSize), cy = Math.floor(point.y / cellSize);
+  const found = new Set();
+  for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+    const cell = index.get((cx + dx) + ":" + (cy + dy));
+    if (cell) for (const id of cell) found.add(id);
+  }
+  return found;
+}
+
 function cleanText(value, maxLength) {
   return String(value == null ? "" : value)
     .replace(/[\u0000-\u001f\u007f]/g, "")
@@ -100,6 +130,7 @@ function createAppServer(options = {}) {
     Number(options.maxConnections ?? process.env.MAX_CONNECTIONS ?? DEFAULT_MAX_CONNECTIONS)
   ));
   const rooms = new Map();
+  const roomSpatial = new Map();
   // One authenticated farmer may own only one live world connection at a time.
   const activePlayers = new Map();
   const sessionRegistry = options.sessionRegistry || null;
@@ -244,11 +275,16 @@ function createAppServer(options = {}) {
     if (!roomId) return;
     const room = rooms.get(roomId);
     if (room) {
+      const leavingPlayer = room.get(ws.playerId);
+      spatialRemove(roomSpatial.get(roomId), leavingPlayer);
       room.delete(ws.playerId);
       for (const peer of room.values()) {
         send(peer.ws, { type: "player_left", playerId: ws.playerId, players: roomSnapshot(room) });
       }
-      if (room.size === 0) rooms.delete(roomId);
+      if (room.size === 0) {
+        rooms.delete(roomId);
+        roomSpatial.delete(roomId);
+      }
     }
     ws.roomId = null;
     if (activePlayers.get(ws.playerId) === ws) activePlayers.delete(ws.playerId);
@@ -349,13 +385,18 @@ function createAppServer(options = {}) {
         }
 
         leave(ws);
-        if (!rooms.has(roomId)) rooms.set(roomId, new Map());
+        if (!rooms.has(roomId)) {
+          rooms.set(roomId, new Map());
+          roomSpatial.set(roomId, new Map());
+        }
         const room = rooms.get(roomId);
+        const spatial = roomSpatial.get(roomId);
 
         ws.roomId = roomId;
         ws.name = name;
         const player = { id: ws.playerId, name, x: 0, y: 0, direction: "down", ws };
         room.set(ws.playerId, player);
+        spatialAdd(spatial, player, interestRadius);
         activePlayers.set(ws.playerId, ws);
         send(ws, { type: "joined", room: roomId, zoneId: roomId, zone: PUBLIC_ZONES[roomId], playerId: ws.playerId,
           players: roomSnapshot(room, player, interestRadius) });
@@ -389,13 +430,21 @@ function createAppServer(options = {}) {
           return send(ws, { type: "error", code: "INVALID_POSITION" });
         }
         const previousPosition = { x: player.x, y: player.y };
+        const spatial = roomSpatial.get(ws.roomId);
+        const candidates = spatialNearby(spatial, previousPosition, interestRadius);
+        for (const id of spatialNearby(spatial, { x, y }, interestRadius)) candidates.add(id);
         ws.lastMoveAt = now;
         ws.lastInputSequence = inputSequence;
+        spatialRemove(spatial, player);
         player.x = x;
         player.y = y;
         player.direction = ["up", "down", "left", "right"].includes(msg.direction)
           ? msg.direction : player.direction;
-        for (const peer of room.values()) if (peer.id !== ws.playerId) {
+        spatialAdd(spatial, player, interestRadius);
+        for (const id of candidates) {
+          if (id === ws.playerId) continue;
+          const peer = room.get(id);
+          if (!peer) continue;
           const wasVisible = isWithinInterest(peer, previousPosition, interestRadius);
           const isVisible = isWithinInterest(peer, player, interestRadius);
           if (isVisible && !wasVisible) {
