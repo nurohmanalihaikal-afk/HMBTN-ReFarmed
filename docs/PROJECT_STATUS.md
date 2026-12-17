@@ -113,7 +113,15 @@ Recent source changes on `android-port-from-main`:
 - Avoid choosing an already-used recovery filename; regression coverage checks that a prior recovery image is retained.
 
 Important limitations:
-- Windows replacement still has a remove-then-rename window and is not fully atomic; this needs a platform-specific replacement implementation and tests.
-- POSIX parent-directory syncing after rename has not yet been implemented.
-- The source-level durability guard is not a substitute for injected filesystem failure tests.
-- Latest changes are awaiting GitHub Actions; do not call this verified or stable until runtime tests and Android compile pass.
+- Windows replacement uses `MoveFileExA` with `MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH`, avoiding the former remove-then-rename gap.
+- POSIX replacement syncs the containing directory after rename; a directory-sync failure leaves the card dirty so a later flush can retry.
+- Filesystem regression coverage now includes failed replacement, preservation of the previous destination, retry after a failed flush, invalid slot access, failed-load backing-path retention, and non-overwriting recovery filenames. These tests exercise concrete failure paths, though they are not exhaustive power-loss fault injection.
+- GitHub Actions run `50035988929` for commit `d71e378` passed the runtime test suite. Android Java compile run `50035988925` also passed. This is not a full native NDK APK build or a physical-device test.
+
+
+## Memory-card integrity validation update (2026-12-17)
+
+- Runtime tests passed on commit `d71e378` in GitHub Actions run `50035988929`.
+- Android Java compilation passed on the same commit in run `50035988925`.
+- The memory-card durability changes are now source-tested and CI-validated for the covered cases. They are not a claim of complete power-loss immunity or final offline-game acceptance.
+- Remaining device-side validation is a fresh APK build followed by save/load testing on the POCO X7 Pro, including a normal save, force-close/relaunch, and a subsequent save after reload.
