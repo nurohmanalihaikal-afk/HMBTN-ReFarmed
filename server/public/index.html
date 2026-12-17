@@ -29,7 +29,7 @@ small{color:#aebba7}
 <script>
 const $=id=>document.getElementById(id);let ws=null,myId=null,players=new Map(),pos={x:0,y:0},dir="down";
 function status(t){$("status").textContent=t}
-function send(o){if(ws&&ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify(o))}
+function send(o){if(ws&&ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify({protocol:1,...o}))}
 function addMessage(t){const d=document.createElement("div");d.textContent=t;$("messages").append(d);$("messages").scrollTop=$("messages").scrollHeight}
 function render(){const world=$("world");world.replaceChildren();for(const p of players.values()){const el=document.createElement("div");el.className="player"+(p.id===myId?" me":"");el.style.left=(50+p.x/5)+"%";el.style.top=(50+p.y/3)+"%";const a=document.createElement("span");a.className="avatar";a.textContent="🧑‍🌾";const n=document.createElement("span");n.textContent=p.name+(p.id===myId?" (kamu)":"");el.append(a,n);world.append(el)}$("players").textContent=players.size+" pemain di ruang ini."}
 function join(){if(ws)ws.close();players.clear();myId=null;pos={x:0,y:0};const proto=location.protocol==="https:"?"wss:":"ws:";ws=new WebSocket(proto+"//"+location.host);status("Menghubungkan...");
