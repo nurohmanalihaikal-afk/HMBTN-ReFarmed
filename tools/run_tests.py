@@ -275,6 +275,8 @@ def savestate_durable_write():
         return 'save-state loading must reject trailing data and read errors'
     if 'fclose(f) != 0' not in read_body:
         return 'save-state loading must check the file close result'
+    if r"slash[1] = '\0';" not in body or r"else *slash = '\0';" not in body:
+        return 'save-state directory path must use single-byte NUL terminators'
     if not (read_body.find('fread(buf, 1, total, f)') < read_body.find('fgetc(f)') <
             read_body.find('fclose(f)') < read_body.find('memcmp(buf')):
         return 'save-state file validation must finish before comparing legacy code'
