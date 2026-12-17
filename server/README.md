@@ -13,6 +13,8 @@ npm test
 npm start
 ```
 
+Prototype limits can be tuned with `MAX_PLAYERS_PER_ROOM`, `MAX_ROOMS`, and `MAX_CONNECTIONS`. Raising them does not make this single-process prototype production-ready.
+
 Set `PORT` to change the listening port. The browser test client is served at `/`, health is available at `/health`, and WebSocket uses the same port.
 
 ## Current WebSocket protocol
@@ -36,8 +38,10 @@ Events include `joined`, `player_joined`, `player_left`, `player_moved`, `chat`,
 - Chat is rate-limited to 5 messages per 5-second window per client.
 - Each prototype room is capped at 32 players by default (configurable, hard maximum 128).
 - The process is capped at 256 active rooms by default (configurable, hard maximum 1,024).
+- The process has a configurable connection safety ceiling (default 2,000, hard maximum 10,000); excess sockets receive `SERVER_BUSY` and are closed.
+- `/health` reports live connection count and configured process ceiling; these are diagnostics, not capacity guarantees.
 - A rejected room switch leaves the player in their existing room; capacity checks happen before membership changes.
-- `npm test` runs automated tests for health, two-client presence/movement/chat and room-cap behavior.
+- `npm test` runs automated tests for health, two-client presence/movement/chat, protocol validation, room limits, failed room-switch preservation and process connection admission.
 
 These are baseline protections, not production anti-cheat or a claim of MMO scalability.
 
