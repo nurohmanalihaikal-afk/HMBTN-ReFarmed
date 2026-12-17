@@ -55,7 +55,7 @@ jobs:
           const ModuleDesc g_modules[1];
           const int g_num_modules;
           const int g_game_lang;
-          const char g_game_lang_tag[] = "HMBTN-CI";
+          const char g_game_lang_tag[] = "HMBTN-LANG en";
           EOF
 
       - name: Compile Android native libraries and Java sources
