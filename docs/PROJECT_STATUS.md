@@ -2,7 +2,7 @@
 
 Last updated: 2026-12-17
 
-Latest verified build update (CI, 2026-12-17): commit `24a52b77df1012622de7a5f6a9e2579b10e954d5` passed Runtime Tests (run `50068637205`) and Android NDK compile smoke test (run `50068637171`). The NDK job successfully built both `arm64-v8a` and `armeabi-v7a` native targets and completed Java compilation (`BUILD SUCCESSFUL`). This workflow uses non-game link stubs and is a compile/link smoke test only; it does not produce a playable APK. Separately, the user previously built and ran a local debug APK in Codespaces and on the POCO X7 Pro. The R1/R2 HUD placement and touch response still need confirmation on the device after rebuilding with the HUD correction.
+Latest verified build update (CI, 2026-12-17): commit `1b5aeabb164876b49edbc85d6bb5390365d983e4` passed Runtime Tests (run `50069682370`) and Android NDK compile smoke test (run `50069682349`). The NDK job successfully built both `arm64-v8a` and `armeabi-v7a` native targets and completed Java compilation (`BUILD SUCCESSFUL`). This workflow uses non-game link stubs and is a compile/link smoke test only; it does not produce a playable APK. Separately, the user previously built and ran a local debug APK in Codespaces and on the POCO X7 Pro. The R1/R2 HUD placement and touch response still need confirmation on the device after rebuilding with the HUD correction.
 
 ## Final product vision — unchanged
 Android-first Harvest Moon BTN ReFarmed that eventually becomes an MMO-scale shared world for hundreds and ultimately thousands of concurrent real players. Players gather in a lively shared Mineral Town, meet and interact, chat and attend events. Each player owns a persistent private farm; visits require permission. The world has a shared global calendar/time and hybrid NPC + real-player population.
@@ -134,3 +134,16 @@ Important limitations:
 - Android NDK compile smoke test run `50068637171`: success. Gradle configured and built native targets for both `arm64-v8a` and `armeabi-v7a`, then completed `:app:externalNativeBuildDebug` and `:app:compileDebugJavaWithJavac`; log ended with `BUILD SUCCESSFUL`.
 - CI injects non-game symbol stubs because proprietary generated game code and user game data must not be committed. Therefore this result verifies Android native compilation/linking and Java compilation for both configured ABIs, not a playable APK, full game-data link, store package, or physical-device behavior.
 - No online networking was activated. Phase 1 offline solo remains active. Next acceptance work is actual in-game progression and lifecycle validation; specifically, test shipping payout/day advance and seasonal/festival/NPC progression, and obtain user confirmation of the R1/R2 HUD fix on the POCO X7 Pro.
+
+
+## CI verification update — commit 1b5aeabb (2026-12-17)
+
+- Runtime Tests run `50069682370`: success. The runtime test suite and SDL frontend translation-unit compile completed successfully. Existing unused-variable compiler warnings are non-fatal.
+- Android NDK compile smoke test run `50069682349`: success. Gradle built native libraries for both `arm64-v8a` and `armeabi-v7a`, completed Android Java compilation, and reported `BUILD SUCCESSFUL` (20 actionable tasks).
+- As with the prior NDK smoke test, CI creates `generated/ci_stub.c` with non-game symbols. This is native compile/link and Java compile evidence, not a playable APK or physical-device test.
+
+## Progression audit update — 2026-12-17
+
+- Re-read `runtime/shipbin.c` through its menu-close reconciliation path. It compares the displayed bin contents with the saved in-memory list, reverses removed items' gold/category counts, routes newly added items through the original game's shipping routine, then restores the cabinet and clears the open-menu state. This is a source audit only; the real harvest-to-payout-to-day-advance sequence remains unverified in a playthrough.
+- Reviewed the day-change-related hook notes in `runtime/fixes.c`, birthday/calendar hooks in `runtime/friends.c`, and daily-care / Saturday TV-shopping state in `runtime/marks.c`. These extensions read the game's season/day/weekday state and preserve their own mod state in machine snapshots. No reproducible progression defect was established, so no speculative gameplay code was changed.
+- Next acceptance evidence must come from the user's own game-data playthrough: ship a harvested item, observe the 17:00 payout, sleep, verify date/weekday/season transition, and check that the resulting money and shipped-item state persist after reload. Then inspect a known festival/birthday date and NPC relationship changes.
