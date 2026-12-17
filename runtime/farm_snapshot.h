@@ -25,3 +25,10 @@ typedef struct {
  */
 size_t btn_farm_export_fields(const uint8_t *ram, size_t ram_size,
                               BtnFarmFieldRecord *out, size_t out_capacity);
+
+/* Publish a snapshot from the active primary-farmer RAM at a game-thread hook.
+ * A platform/JNI consumer may safely copy the latest published snapshot later.
+ * Returns the number of fields copied, or 0 if no valid snapshot is available. */
+size_t btn_farm_snapshot_publish(const uint8_t *ram, size_t ram_size);
+size_t btn_farm_snapshot_read(BtnFarmFieldRecord *out, size_t out_capacity,
+                              uint64_t *generation);
