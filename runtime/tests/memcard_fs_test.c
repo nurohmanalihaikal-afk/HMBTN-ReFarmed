@@ -7,6 +7,7 @@
 #include <direct.h>
 #define TEST_MKDIR(p) _mkdir(p)
 #else
+#include <unistd.h>
 #define TEST_MKDIR(p) mkdir((p), 0700)
 #endif
 
