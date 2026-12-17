@@ -13,7 +13,7 @@ async function start(t, overrides = {}) {
   const store = {
     async loadPrivateFarm(playerId) {
       calls.push(["loadPrivateFarm", playerId]);
-      return { farm_id: FARM, owner_player_id: playerId, farm_state: { day: 1 }, revision: 0 };
+      return { farm_id: FARM, owner_player_id: playerId, farm_state: { schemaVersion: 1, calendar: { year: 1, season: 0, day: 2 }, farmName: "Test", money: 0, buildings: { coop: false, kitchen: false, barn: false, big_house: false, greenhouse: false }, plots: [], animals: [], inventory: [] }, revision: 0 };
     },
     async savePrivateFarm(playerId, revision, state) {
       calls.push(["savePrivateFarm", playerId, revision, state]);
@@ -25,7 +25,7 @@ async function start(t, overrides = {}) {
     async loadFarmForPlayer(farmId, playerId) {
       calls.push(["loadFarmForPlayer", farmId, playerId]);
       return farmId === FARM && playerId === PLAYER
-        ? { farm_id: FARM, access_role: "visitor", farm_state: { day: 1 } } : null;
+        ? { farm_id: FARM, access_role: "visitor", farm_state: { schemaVersion: 1, calendar: { year: 1, season: 0, day: 2 }, farmName: "Test", money: 0, buildings: { coop: false, kitchen: false, barn: false, big_house: false, greenhouse: false }, plots: [], animals: [], inventory: [] } } : null;
     },
     async listFarmAccess() { return [{ grantee_player_id: "visitor-id", role: "visitor" }]; },
     async grantFarmAccess(...args) { calls.push(["grantFarmAccess", ...args]); return { role: args[2] }; },
@@ -62,7 +62,7 @@ test("owner loads and saves farm with optimistic revision", async (t) => {
   const saved = await fetch(base + "/api/farm", {
     method: "PUT",
     headers: { ...headers, "content-type": "application/json" },
-    body: JSON.stringify({ expectedRevision: 0, farmState: { day: 2, crops: [] } })
+    body: JSON.stringify({ expectedRevision: 0, farmState: { schemaVersion: 1, calendar: { year: 1, season: 0, day: 2 }, farmName: "Test", money: 0, buildings: { coop: false, kitchen: false, barn: false, big_house: false, greenhouse: false }, plots: [], animals: [], inventory: [] } })
   });
   assert.equal(saved.status, 200);
   assert.equal((await saved.json()).revision, 1);
@@ -74,7 +74,7 @@ test("stale farm revision returns conflict without overwriting", async (t) => {
   const response = await fetch(base + "/api/farm", {
     method: "PUT",
     headers: { ...headers, "content-type": "application/json" },
-    body: JSON.stringify({ expectedRevision: 7, farmState: { gold: 999999 } })
+    body: JSON.stringify({ expectedRevision: 7, farmState: { schemaVersion: 1, calendar: { year: 1, season: 0, day: 2 }, farmName: "Test", money: 0, buildings: { coop: false, kitchen: false, barn: false, big_house: false, greenhouse: false }, plots: [], animals: [], inventory: [] } })
   });
   assert.equal(response.status, 409);
   assert.equal((await response.json()).error, "FARM_REVISION_CONFLICT");
