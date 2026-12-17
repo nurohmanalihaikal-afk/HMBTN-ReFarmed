@@ -57,7 +57,8 @@ test("account creation rolls back all records when a dependent insert fails", as
 
 test("private farm save uses optimistic revision compare-and-swap", async () => {
   const fake = fakePool((sql, params) => {
-    assert.match(sql, /WHERE owner_player_id = \$1 AND revision = \$2/);
+    if (!sql.includes("UPDATE private_farms")) return { rows: [], rowCount: 1 };
+    assert.match(sql, /WHERE owner_player_id = \\$1 AND revision = \\$2/);
     assert.equal(params[0], "p-1");
     assert.equal(params[1], 4);
     assert.equal(JSON.parse(params[2]).money, 120);
@@ -67,7 +68,6 @@ test("private farm save uses optimistic revision compare-and-swap", async () => 
   const saved = await store.savePrivateFarm("p-1", 4, { ...emptyFarmState(), money: 120 });
   assert.equal(saved.revision, 5);
 });
-
 test("private farm save rejects stale revisions rather than overwriting newer state", async () => {
   const fake = fakePool(() => ({ rows: [], rowCount: 0 }));
   const store = createPostgresStore(fake.pool);
