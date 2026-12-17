@@ -1522,17 +1522,10 @@ static void present(int w, int h, int wide, bool same) {
     SDL_GetRendererOutputSize(ren, &ww, &wh);
     if (w > 0 && h > 0) {
         if (!same) SDL_UpdateTexture(tex, &src, frame_px, w * 4);   /* same: tex holds it already */
-#ifdef __ANDROID__
-        /* Mobile fullscreen mode: fill the complete drawable in both orientations.
-         * The original 4:3 game image is stretched slightly rather than letterboxed. */
-        int dw = ww, dh = wh;
-        dst = (SDL_Rect){ 0, 0, dw, dh };
-#else
         double aspect = display_aspect(w, h, wide);
         int dw = ww, dh = (int)(ww / aspect);
         if (dh > wh) { dh = wh; dw = (int)(wh * aspect); }
         dst = (SDL_Rect){ (ww - dw) / 2, (wh - dh) / 2, dw, dh };
-#endif
         SDL_SetTextureScaleMode(tex, g_cfg.scaling == SCALING_SHARP ? SDL_ScaleModeNearest : SDL_ScaleModeLinear);
         if (g_cfg.scaling == SCALING_SHARP_BILINEAR && pre_ok) {
             /* enlarge by whole numbers with sharp pixels to at least the output size, then let the
@@ -1555,6 +1548,24 @@ static void present(int w, int h, int wide, bool same) {
     SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
     SDL_RenderClear(ren);
     if (w > 0 && h > 0) {
+#ifdef __ANDROID__
+        /* Fill unused phone-screen space with a subdued copy of the scene.
+         * The actual game picture stays aspect-correct and is never stretched. */
+        SDL_Rect bg_src = { 0, 0, w, h }, bg_dst = { 0, 0, ww, wh };
+        SDL_BlendMode old_mode;
+        Uint8 old_r, old_g, old_b, old_a;
+        SDL_GetTextureBlendMode(tex, &old_mode);
+        SDL_GetTextureColorMod(tex, &old_r, &old_g, &old_b);
+        SDL_GetTextureAlphaMod(tex, &old_a);
+        SDL_SetTextureBlendMode(tex, SDL_BLENDMODE_BLEND);
+        SDL_SetTextureColorMod(tex, 42, 42, 42);
+        SDL_SetTextureAlphaMod(tex, 210);
+        SDL_SetTextureScaleMode(tex, SDL_ScaleModeLinear);
+        SDL_RenderCopy(ren, tex, &bg_src, &bg_dst);
+        SDL_SetTextureColorMod(tex, old_r, old_g, old_b);
+        SDL_SetTextureAlphaMod(tex, old_a);
+        SDL_SetTextureBlendMode(tex, old_mode);
+#endif
         SDL_RenderCopy(ren, show, &src, &dst);
         hd_draw(ren, hd_get(hd_main_view2), w, h, dst);
     }
