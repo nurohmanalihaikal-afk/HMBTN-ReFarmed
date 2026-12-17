@@ -77,6 +77,14 @@ static int advert_text, offer_text;               /* our text is the next one lo
 static int zack_on = -1;                          /* the delivery borrowed, while it runs */
 static int advert_seen_day = -1;                  /* the day the big fridge's advert was seen */
 
+/* Pending advert, phone offer and delivery state belong to the running machine/save state. */
+void fridge_machine(MachineAdd add) {
+    add("fridge_advert_text", &advert_text, sizeof advert_text);
+    add("fridge_offer_text", &offer_text, sizeof offer_text);
+    add("fridge_zack_on", &zack_on, sizeof zack_on);
+    add("fridge_advert_seen_day", &advert_seen_day, sizeof advert_seen_day);
+}
+
 static int today(void) {
     return (int)MEM_R16(DATE) * 120 + (int)MEM_R16(DATE + 2) * 30 + (int)MEM_R16(DATE + 4);
 }
