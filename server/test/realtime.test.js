@@ -379,3 +379,36 @@ test("revoking a session disconnects its already joined farmer on the next messa
   assert.equal(app.rooms.has("town/beach"), false);
 });
 
+
+
+test("many clients share one zone and receive nearby movement fanout", async (t) => {
+  const clientCount = 24;
+  const { app, url } = await startServer({ maxPlayersPerRoom: 32, interestRadius: 500 });
+  t.after(() => app.close());
+  const clients = [];
+  try {
+    for (let i = 0; i < clientCount; i++) clients.push(await connect(url));
+    t.after(() => clients.forEach((ws) => ws.terminate()));
+
+    for (let i = 0; i < clientCount; i++) {
+      const joined = await join(clients[i], "town/plaza", "Farmer " + i);
+      assert.equal(joined.players.length, i + 1);
+    }
+    assert.equal(app.rooms.get("town/plaza").size, clientCount);
+
+    const updates = clients.slice(1).map((ws) => nextMessage(ws, "player_moved"));
+    clients[0].send(JSON.stringify({
+      protocol: 1, type: "move", inputSequence: 1,
+      x: 42, y: 17, direction: "right"
+    }));
+    const received = await Promise.all(updates);
+    assert.equal(received.length, clientCount - 1);
+    for (const event of received) {
+      assert.equal(event.player.x, 42);
+      assert.equal(event.player.y, 17);
+      assert.equal(event.player.direction, "right");
+    }
+  } finally {
+    clients.forEach((ws) => ws.terminate());
+  }
+});
