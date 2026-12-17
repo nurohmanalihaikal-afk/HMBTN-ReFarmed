@@ -1507,7 +1507,7 @@ static void touch_draw_controls(int w, int h) {
         touch_color(sbits[i]); SDL_RenderFillRect(ren,&shoulder[i]);
         SDL_SetRenderDrawColor(ren,245,245,235,220); SDL_RenderDrawRect(ren,&shoulder[i]);
         SDL_SetRenderDrawColor(ren,255,255,255,245);
-        int scale=sh/9; if(scale<2)scale=2;
+        int scale=s/9; if(scale<2)scale=2;
         int tw=7*scale,th=5*scale;
         touch_draw_label(shoulder[i].x+(shoulder[i].w-tw)/2,
                          shoulder[i].y+(shoulder[i].h-th)/2,labels[i],scale);
