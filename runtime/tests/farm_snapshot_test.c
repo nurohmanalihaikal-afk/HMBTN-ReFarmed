@@ -31,6 +31,15 @@ int main(void) {
     CHECK(btn_farm_export_fields(ram, 0x200000, fields, BTN_FARM_MAX_FIELDS - 1) == 0);
     CHECK(btn_farm_export_fields(NULL, 0x200000, fields, BTN_FARM_MAX_FIELDS) == 0);
 
+    uint64_t generation = 0;
+    CHECK(btn_farm_snapshot_read(fields, BTN_FARM_MAX_FIELDS, &generation) == 0);
+    CHECK(btn_farm_snapshot_publish(ram, 0x200000) == BTN_FARM_MAX_FIELDS);
+    memset(fields, 0, BTN_FARM_MAX_FIELDS * sizeof *fields);
+    CHECK(btn_farm_snapshot_read(fields, BTN_FARM_MAX_FIELDS, &generation) == BTN_FARM_MAX_FIELDS);
+    CHECK(generation == 1);
+    CHECK(memcmp(fields[0].record, "MAIN0001", 8) == 0);
+    CHECK(memcmp(fields[1174].record, "EXT00001", 8) == 0);
+
     free(fields);
     free(ram);
     puts("farm_snapshot_test: all checks passed");
