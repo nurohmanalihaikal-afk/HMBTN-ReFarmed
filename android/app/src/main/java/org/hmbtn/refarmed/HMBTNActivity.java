@@ -19,7 +19,33 @@ public class HMBTNActivity extends SDLActivity {
     private boolean gameDataReady;
 
     /* Returns a stable binary snapshot: count (u32 LE), generation (u64 LE), then 11-byte field records. */
-    private static native byte[] nativeReadFarmSnapshot();
+    public static native byte[] nativeReadFarmSnapshot();
+    private HMBTNNetwork multiplayer;
+
+    public synchronized void connectMultiplayer(String wssUrl, String sessionToken,
+                                                 String zoneId, String displayName,
+                                                 HMBTNNetwork.Listener listener) {
+        if (multiplayer == null) multiplayer = new HMBTNNetwork();
+        multiplayer.connect(wssUrl, sessionToken, zoneId, displayName, listener);
+    }
+
+    public synchronized boolean sendMultiplayerMove(int x, int y, String direction) {
+        return multiplayer != null && multiplayer.sendMove(x, y, direction);
+    }
+
+    public synchronized boolean sendMultiplayerChat(String message) {
+        return multiplayer != null && multiplayer.sendChat(message);
+    }
+
+    public synchronized void disconnectMultiplayer() {
+        if (multiplayer != null) multiplayer.disconnect();
+    }
+
+    @Override
+    protected void onDestroy() {
+        disconnectMultiplayer();
+        super.onDestroy();
+    }
     private String gameDataError = "";
 
     @Override
