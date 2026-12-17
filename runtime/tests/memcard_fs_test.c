@@ -42,6 +42,15 @@ static uint32_t B(uint32_t fn, uint32_t a0, uint32_t a1, uint32_t a2) {
 }
 
 int main(void) {
+    CHECK(!memcard_load(-1, "invalid.mcd"));
+    CHECK(!memcard_load(2, "invalid.mcd"));
+    CHECK(!memcard_load(0, NULL));
+    CHECK(!memcard_load(0, ""));
+    char oversized_path[1200];
+    memset(oversized_path, 'x', sizeof oversized_path - 1);
+    oversized_path[sizeof oversized_path - 1] = '\\0';
+    CHECK(!memcard_load(0, oversized_path));
+
     /* A damaged/truncated existing card must be preserved before a replacement is formatted. */
     FILE *damaged = fopen("damaged_card.mcd", "wb");
     CHECK(damaged != NULL);
