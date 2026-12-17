@@ -429,6 +429,29 @@ def fetch_fallback():
 
 
 
+
+def android_indonesian_pack_pipeline():
+    """Ensure the documented Indonesian Android build stages the translated PAK before Gradle."""
+    script = open(os.path.join(ROOT, 'android', 'build-android-id.sh'), encoding='utf-8').read()
+    readme = open(os.path.join(ROOT, 'android', 'README.md'), encoding='utf-8').read()
+    required = (
+        'python3 build.py --clean --lang id --pak',
+        'PAK="build/HarvestMoonBTN.pak"',
+        'if [[ ! -s "$PAK" ]]',
+        'ASSET="android/app/src/main/assets/HarvestMoonBTN.pak"',
+        'cp "$PAK" "$ASSET"',
+        'cmp -s "$PAK" "$ASSET"',
+        'gradle --no-daemon assembleDebug',
+        'if [[ ! -s "$APK" ]]',
+    )
+    positions = [script.find(token) for token in required]
+    if any(p < 0 for p in positions) or positions != sorted(positions):
+        return 'Indonesian PAK must be generated, checked, staged, compared and packaged before APK acceptance'
+    if 'bash android/build-android-id.sh' not in readme or 'Gradle alone' not in readme:
+        return 'Android README must direct users to the complete Indonesian asset-staging build script'
+    return ''
+
+
 def posix_machine_scheduler():
     """Keep the cooperative POSIX worker wired into the native game and Android build."""
     machine = open(os.path.join(RT, 'machine.c'), encoding='utf-8').read()
@@ -541,6 +564,11 @@ def main():
                             problem or 'a dead or wrong mirror is skipped'))
     if problem:
         failed.append('fetch_fallback')
+    android_id_problem = android_indonesian_pack_pipeline()
+    print('%-16s %s  %s' % ('android_id_pack', 'FAIL' if android_id_problem else 'ok  ',
+                            android_id_problem or 'Indonesian PAK is verified and staged before Gradle'))
+    if android_id_problem:
+        failed.append('android_id_pack')
     scheduler_problem = posix_machine_scheduler()
     print('%-16s %s  %s' % ('posix_scheduler', 'FAIL' if scheduler_problem else 'ok  ',
                             scheduler_problem or 'POSIX worker is wired into native Android and desktop builds'))
