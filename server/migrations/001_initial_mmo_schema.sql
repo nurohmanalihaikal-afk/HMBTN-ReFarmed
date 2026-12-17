@@ -26,19 +26,22 @@ CREATE TABLE player_profiles (
   display_name TEXT NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  CHECK (length(display_name) BETWEEN 1 AND 24)
+  CHECK (length(display_name) BETWEEN 1 AND 24),
+  UNIQUE (player_id, account_id)
 );
 CREATE INDEX player_profiles_account_idx ON player_profiles(account_id);
 
 CREATE TABLE player_sessions (
   session_id UUID PRIMARY KEY,
   account_id UUID NOT NULL REFERENCES accounts(account_id) ON DELETE CASCADE,
-  player_id UUID NOT NULL REFERENCES player_profiles(player_id) ON DELETE CASCADE,
+  player_id UUID NOT NULL,
   token_hash BYTEA NOT NULL UNIQUE,
   expires_at TIMESTAMPTZ NOT NULL,
   revoked_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   last_seen_at TIMESTAMPTZ,
+  FOREIGN KEY (player_id, account_id)
+    REFERENCES player_profiles(player_id, account_id) ON DELETE CASCADE,
   CHECK (octet_length(token_hash) = 32),
   CHECK (expires_at > created_at)
 );
