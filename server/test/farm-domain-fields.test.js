@@ -17,7 +17,7 @@ test("field snapshots reject malformed bytes and coordinates outside BTN grids",
   assert.throws(() => validateFarmState(malformed), /exactly 8 bytes/);
   const outside = emptyFarmState();
   outside.fields.push({ region: "greenhouse", x: 7, row: 0, recordHex: "6701670100000000" });
-  assert.throws(() => validateFarmState(outside), /fields\\[0\\]\\.x/);
+  assert.throws(() => validateFarmState(outside), { message: "fields[0].x is out of range" });
 });
 
 test("field snapshots reject duplicate grid coordinates", () => {
