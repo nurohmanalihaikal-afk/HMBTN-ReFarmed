@@ -136,3 +136,24 @@ test("server rejects unversioned and unsupported protocol messages", async (t) =
   assert.deepEqual(error.supported, [1]);
   assert.equal(app.rooms.size, 0);
 });
+
+
+test("failed room switch preserves the player's current room", async (t) => {
+  const { app, url } = await startServer({ maxPlayersPerRoom: 2 });
+  t.after(() => app.close());
+  const a = await connect(url);
+  const b = await connect(url);
+  const c = await connect(url);
+  t.after(() => { a.terminate(); b.terminate(); c.terminate(); });
+
+  await join(a, "town", "A");
+  await join(b, "full-town", "B");
+  await join(c, "full-town", "C");
+
+  const rejected = nextMessage(a, "error");
+  a.send(JSON.stringify({ protocol: 1, type: "join", room: "full-town", name: "A" }));
+  assert.equal((await rejected).code, "ROOM_FULL");
+  assert.equal(a.roomId, undefined);
+  assert.equal(app.rooms.get("town").has(a.playerId), true);
+  assert.equal(app.rooms.get("full-town").size, 2);
+});
