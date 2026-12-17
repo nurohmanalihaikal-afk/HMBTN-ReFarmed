@@ -17,22 +17,30 @@ git submodule update --init --recursive
 ```
 SDL2 is pinned as a submodule under `android/SDL`.
 
-## Generate the game code and data pack
-The generated C code and data pack are derived from the user's own game disc and must remain local. Place your own BIN/CUE image in the repository's `disc/` folder, then run from the repository root:
+## Generate and stage the Indonesian game data
+
+The generated C code and data pack are derived from the user's own game disc and must remain local. Place your own supported USA BIN/CUE image in the repository's `disc/` folder.
+
+For the Indonesian Android build, run this single command from the repository root:
+
 ```sh
-python3 build.py --clean --pak
+bash android/build-android-id.sh
 ```
-Do not commit or upload `disc/`, `generated/`, `build/`, `dist/`, `HarvestMoonBTN.pak`, or an APK containing copyrighted game data to a public repository.
+
+The script performs the complete required order:
+1. Runs `python3 build.py --clean --lang id --pak`, so both the recompiled game code and PAK come from the Indonesian translated image.
+2. Copies `build/HarvestMoonBTN.pak` to `android/app/src/main/assets/HarvestMoonBTN.pak` and verifies the staged asset byte-for-byte.
+3. Runs Gradle and checks that the debug APK was actually produced.
+
+Do not run Gradle alone after a clean checkout and expect a playable game: Android startup requires the PAK asset. The asset is generated locally and intentionally ignored by Git.
+
+For an English build, use `python3 build.py --clean --pak`, then copy `build/HarvestMoonBTN.pak` to `android/app/src/main/assets/HarvestMoonBTN.pak` before running Gradle.
+
+Do not commit or upload `disc/`, `generated/`, `build/`, `dist/`, `android/app/src/main/assets/HarvestMoonBTN.pak`, or an APK containing copyrighted game data to a public repository.
 
 ## Build the Android app
-Open the `android/` directory in Android Studio, allow Gradle sync, then select **Build > Build Bundle(s) / APK(s) > Build APK(s)**.
 
-If Gradle is installed separately:
-```sh
-cd android
-gradle assembleDebug
-```
-There is no Gradle wrapper checked into this branch yet. A successful build should place the APK under `app/build/outputs/apk/debug/`.
+The recommended Indonesian build command above also builds the APK. It requires Android SDK/NDK, JDK 17, Python 3.8+, and a `gradle` executable on PATH. There is no Gradle wrapper checked into this branch. The expected output is `android/app/build/outputs/apk/debug/app-debug.apk`.
 
 ## Known work before a stable Android release
 - Install the successfully rebuilt APK; verify the R1/R2 HUD-overlap correction and touch hitboxes on the POCO X7 Pro.
