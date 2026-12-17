@@ -61,6 +61,29 @@ function cleanText(value, maxLength) {
     .slice(0, maxLength);
 }
 
+async function readJsonBody(req, maxBytes = 8 * 1024) {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > maxBytes) {
+      const error = new Error("BODY_TOO_LARGE");
+      error.statusCode = 413;
+      throw error;
+    }
+    chunks.push(chunk);
+  }
+  try {
+    const parsed = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error();
+    return parsed;
+  } catch {
+    const error = new Error("BAD_JSON");
+    error.statusCode = 400;
+    throw error;
+  }
+}
+
 function createAppServer(options = {}) {
   const port = Number(options.port ?? process.env.PORT ?? DEFAULT_PORT);
   const maxPlayersPerRoom = Math.max(2, Math.min(
@@ -79,14 +102,64 @@ function createAppServer(options = {}) {
   // One authenticated farmer may own only one live world connection at a time.
   const activePlayers = new Map();
   const sessionRegistry = options.sessionRegistry || null;
+  const authService = options.authService || null;
   const requireSession = options.requireSession === true;
-  if (requireSession && (!sessionRegistry || typeof sessionRegistry.resolve !== "function")) {
-    throw new TypeError("requireSession needs a sessionRegistry with resolve(token)");
+  if (requireSession &&
+      !(authService && typeof authService.authenticate === "function") &&
+      !(sessionRegistry && typeof sessionRegistry.resolve === "function")) {
+    throw new TypeError("requireSession needs authService.authenticate(token) or sessionRegistry.resolve(token)");
   }
+  const authAttempts = new Map();
   const webRoot = path.join(__dirname, "..", "public");
 
-  const server = http.createServer((req, res) => {
+  const server = http.createServer(async (req, res) => {
     const pathname = new URL(req.url, "http://localhost").pathname;
+    const json = (status, payload) => {
+      res.writeHead(status, {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      });
+      res.end(JSON.stringify(payload));
+    };
+
+    if (req.method === "POST" && ["/auth/register", "/auth/login", "/auth/logout"].includes(pathname)) {
+      if (!authService) return json(503, { error: "AUTH_NOT_CONFIGURED" });
+      const now = Date.now();
+      const address = req.socket.remoteAddress || "unknown";
+      const attempts = (authAttempts.get(address) || []).filter((time) => now - time < 5 * 60 * 1000);
+      if (attempts.length >= 20) return json(429, { error: "RATE_LIMITED" });
+      attempts.push(now);
+      authAttempts.set(address, attempts);
+      try {
+        if (pathname === "/auth/logout") {
+          const match = /^Bearer ([A-Za-z0-9_-]{40,128})$/.exec(req.headers.authorization || "");
+          if (!match) return json(401, { error: "INVALID_SESSION" });
+          const revoked = await authService.logout(match[1]);
+          return json(revoked ? 200 : 401, { ok: revoked });
+        }
+        if (req.headers["content-type"]?.split(";")[0].trim() !== "application/json") {
+          return json(415, { error: "JSON_REQUIRED" });
+        }
+        const input = await readJsonBody(req);
+        if (pathname === "/auth/register") {
+          const result = await authService.register(input);
+          return json(201, result);
+        }
+        const result = await authService.login(input);
+        return json(200, result);
+      } catch (error) {
+        const status = error.statusCode || ({
+          INVALID_USERNAME: 400, INVALID_EMAIL: 400,
+          INVALID_DISPLAY_NAME: 400, PASSWORD_POLICY: 400,
+          INVALID_CREDENTIALS: 401
+        }[error.message] || (error.code === "23505" ? 409 : 500));
+        const publicCode = status >= 500 ? "AUTH_SERVICE_ERROR" :
+          (error.code === "23505" ? "ACCOUNT_ALREADY_EXISTS" : error.message);
+        if (status >= 500) console.error("Authentication request failed:", error.message);
+        return json(status, { error: publicCode });
+      }
+    }
     if (req.method === "GET" && pathname === "/world/zones") {
       res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" });
       return res.end(JSON.stringify({ zones: Object.entries(PUBLIC_ZONES).map(([id, zone]) => ({ id, ...zone })) }));
@@ -155,7 +228,7 @@ function createAppServer(options = {}) {
       ? { type: "connected", connectionId: ws.connectionId, protocol: 1, authenticationRequired: true }
       : { type: "connected", playerId: ws.playerId, connectionId: ws.connectionId, protocol: 1 });
 
-    ws.on("message", (raw) => {
+    ws.on("message", async (raw) => {
       let msg;
       try { msg = JSON.parse(raw.toString()); } catch {
         return send(ws, { type: "error", code: "BAD_JSON" });
@@ -170,18 +243,25 @@ function createAppServer(options = {}) {
 
       // Revocation must take effect for already-connected sockets, not only
       // when a client attempts its next join.
-      if (requireSession && ws.session && !sessionRegistry.resolve(ws.sessionToken)) {
-        leave(ws);
-        ws.session = null;
-        ws.sessionToken = null;
-        send(ws, { type: "error", code: "INVALID_SESSION" });
-        ws.close(1008, "Session expired or revoked");
-        return;
+      if (requireSession && ws.session) {
+        const stillValid = authService
+          ? await authService.authenticate(ws.sessionToken)
+          : sessionRegistry.resolve(ws.sessionToken);
+        if (!stillValid) {
+          leave(ws);
+          ws.session = null;
+          ws.sessionToken = null;
+          send(ws, { type: "error", code: "INVALID_SESSION" });
+          ws.close(1008, "Session expired or revoked");
+          return;
+        }
       }
 
       if (msg.type === "join") {
         if (requireSession) {
-          const session = sessionRegistry.resolve(msg.sessionToken);
+          const session = authService
+            ? await authService.authenticate(msg.sessionToken)
+            : sessionRegistry.resolve(msg.sessionToken);
           if (!session) return send(ws, { type: "error", code: "INVALID_SESSION" });
           if (ws.playerId && ws.playerId !== session.playerId) {
             return send(ws, { type: "error", code: "SESSION_IDENTITY_CHANGED" });
@@ -191,7 +271,7 @@ function createAppServer(options = {}) {
           ws.sessionToken = msg.sessionToken;
         }
         const roomId = cleanText(msg.zoneId || msg.room || "town", 40);
-        const name = cleanText(msg.name || "Farmer", MAX_NAME_LENGTH) || "Farmer";
+        const name = cleanText(msg.name || ws.session?.displayName || "Farmer", MAX_NAME_LENGTH) || "Farmer";
         if (!roomId || !PUBLIC_ZONES[roomId]) {
           return send(ws, { type: "error", code: "INVALID_ZONE", available: Object.keys(PUBLIC_ZONES) });
         }
