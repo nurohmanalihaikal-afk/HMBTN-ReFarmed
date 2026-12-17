@@ -1,4 +1,4 @@
-name: Android build (NDK + APK)
+name: Android NDK compile smoke test
 
 on:
   push:
@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: android-build-${{ github.ref }}
+  group: android-ndk-smoke-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -45,14 +45,19 @@ jobs:
           gradle-version: '8.9'
           validate-wrappers: false
 
-      - name: Build debug APK (includes NDK native build and Java compile)
-        working-directory: android
-        run: gradle --no-daemon :app:assembleDebug
+      # Public CI has no user-supplied disc image. These definitions allow the runtime and
+      # SDL shared library to link for a compile smoke test; they are NOT a playable game build.
+      - name: Add non-game link stubs for CI
+        run: |
+          mkdir -p generated
+          cat > generated/ci_stub.c <<'EOF'
+          #include "psx_recomp.h"
+          const ModuleDesc g_modules[1];
+          const int g_num_modules;
+          const int g_game_lang;
+          const char g_game_lang_tag[] = "HMBTN-CI";
+          EOF
 
-      - name: Upload debug APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: hmbtn-refarmed-android-debug
-          path: android/app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
-          retention-days: 14
+      - name: Compile Android native libraries and Java sources
+        working-directory: android
+        run: gradle --no-daemon :app:externalNativeBuildDebug :app:compileDebugJavaWithJavac
