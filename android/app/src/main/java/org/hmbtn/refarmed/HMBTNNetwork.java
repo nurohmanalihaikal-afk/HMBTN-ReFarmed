@@ -110,13 +110,13 @@ public final class HMBTNNetwork {
 
     private void putVisiblePlayer(JSONObject player) {
         String id = player.optString("id", "");
-        if (!id.isEmpty()) visiblePlayers.put(id, new JSONObject(player.toString()));
+        if (!id.isEmpty()) visiblePlayers.put(id, player);
     }
 
     /** Snapshot of currently visible remote farmers; safe to read from the UI thread. */
     public JSONArray getVisiblePlayers() {
         JSONArray snapshot = new JSONArray();
-        for (JSONObject player : visiblePlayers.values()) snapshot.put(new JSONObject(player.toString()));
+        for (JSONObject player : visiblePlayers.values()) snapshot.put(player);
         return snapshot;
     }
 
