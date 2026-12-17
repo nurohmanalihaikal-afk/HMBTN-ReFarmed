@@ -200,3 +200,39 @@ test("slow websocket consumers are closed before outbound queues grow unbounded"
   assert.deepEqual(closeArgs, [1013, "Slow consumer"]);
   assert.equal(sent, false);
 });
+
+
+test("movement updates are limited to nearby players and visibility changes are signaled", async (t) => {
+  const { app, url } = await startServer({ interestRadius: 100 });
+  t.after(() => app.close());
+  const a = await connect(url);
+  const b = await connect(url);
+  const c = await connect(url);
+  t.after(() => { a.terminate(); b.terminate(); c.terminate(); });
+
+  await join(a, "town", "A");
+  await join(b, "town", "B");
+  await join(c, "town", "C");
+
+  const leftA = nextMessage(a, "player_left");
+  const leftB = nextMessage(b, "player_left");
+  c.send(JSON.stringify({ protocol: 1, type: "move", x: 1000, y: 0, direction: "right" }));
+  assert.equal((await leftA).reason, "out_of_range");
+  assert.equal((await leftB).reason, "out_of_range");
+
+  const movedB = nextMessage(b, "player_moved");
+  a.send(JSON.stringify({ protocol: 1, type: "move", x: 20, y: 0, direction: "right" }));
+  assert.equal((await movedB).player.x, 20);
+
+  const distantReceivedMovement = await new Promise((resolve) => {
+    const onMessage = (raw) => {
+      const message = JSON.parse(raw.toString());
+      if (message.type === "player_moved" && message.player.id === app.rooms.get("town").get(
+        [...app.rooms.get("town").keys()][0]
+      )?.id) resolve(true);
+    };
+    c.on("message", onMessage);
+    setTimeout(() => { c.off("message", onMessage); resolve(false); }, 120);
+  });
+  assert.equal(distantReceivedMovement, false);
+});
