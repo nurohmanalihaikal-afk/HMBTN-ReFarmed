@@ -197,7 +197,8 @@ void fridge_menu_tidied(void) {
 /* the tab kept in 0..8 (80101F6C..80101F98): v0 = tab < 9 at 80101F78 and 80101F8C, 8 at 80101F7C */
 uint32_t fridge_cook_tab_ok(uint32_t v) {
     if (!big()) return v;
-    return (int8_t)MEM_R8(COOK_TAB) < 1 + 2 * 8;
+    /* The extended fridge has tabs 1-16; reject corrupt negative/signed tab values too. */
+    return (uint8_t)MEM_R8(COOK_TAB) < 1u + 2u * 8u;
 }
 
 uint32_t fridge_cook_last_tab(uint32_t v) { return big() ? 16u : v; }
