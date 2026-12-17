@@ -29,6 +29,7 @@ TESTS = {
     'memcard_fs_test': None,
     'machine_thread_test': ['machine_thread.c'],
     'farm_snapshot_test': ['farm_snapshot.c'],
+    'player_snapshot_test': ['player_snapshot.c'],
 }
 
 
