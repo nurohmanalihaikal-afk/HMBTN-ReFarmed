@@ -89,6 +89,22 @@ def memcard_durable_write():
 
 
 
+def buildorder_machine_state():
+    """Keep build-order C globals paired with RAM in save states and machine snapshots."""
+    build = open(os.path.join(RT, 'buildorder.c'), encoding='utf-8').read()
+    machine = open(os.path.join(RT, 'machine.c'), encoding='utf-8').read()
+    required = ('&phase', '&n_lines', '&work', '&work_text', 'lines, sizeof lines',
+                '&gh_price_orig', '&gh_price_set')
+    start = build.find('void buildorder_machine(MachineAdd add)')
+    end = build.find('\n}', start)
+    body = build[start:end]
+    if start < 0 or end < 0 or any(token not in body for token in required):
+        return 'build-order snapshot must register every persistent menu/offer variable'
+    if 'buildorder_machine(add);' not in machine[machine.find('void machine_parts'):]:
+        return 'machine snapshots must include build-order extension state'
+    return ''
+
+
 def savestate_durable_write():
     """Require save-state replacement to preserve the previous slot until a synced temp is ready."""
     src = open(os.path.join(RT, 'savestate.c'), encoding='utf-8').read()
@@ -285,6 +301,11 @@ def main():
                             durable_problem or 'card image is synced before replacement'))
     if durable_problem:
         failed.append('memcard_durable')
+    buildorder_state_problem = buildorder_machine_state()
+    print('%-16s %s  %s' % ('buildorder_state', 'FAIL' if buildorder_state_problem else 'ok  ',
+                            buildorder_state_problem or 'extension globals included in machine snapshots'))
+    if buildorder_state_problem:
+        failed.append('buildorder_state')
     state_problem = savestate_durable_write()
     print('%-16s %s  %s' % ('savestate_durable', 'FAIL' if state_problem else 'ok  ',
                             state_problem or 'slot replacement is synced and preserves prior state'))
