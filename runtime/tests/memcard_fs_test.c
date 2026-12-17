@@ -42,6 +42,27 @@ static uint32_t B(uint32_t fn, uint32_t a0, uint32_t a1, uint32_t a2) {
 }
 
 int main(void) {
+    /* A damaged/truncated existing card must be preserved before a replacement is formatted. */
+    FILE *damaged = fopen("damaged_card.mcd", "wb");
+    CHECK(damaged != NULL);
+    if (damaged) { fputs("recoverable-fragment", damaged); fclose(damaged); }
+    memcard_load(1, "damaged_card.mcd");
+    FILE *recovery = fopen("damaged_card.mcd.corrupt", "rb");
+    char fragment[32] = {0};
+    CHECK(recovery != NULL);
+    if (recovery) { fread(fragment, 1, sizeof fragment - 1, recovery); fclose(recovery); }
+    CHECK(!strcmp(fragment, "recoverable-fragment"));
+    FILE *replacement = fopen("damaged_card.mcd", "rb");
+    uint8_t replacement_header[2] = {0};
+    CHECK(replacement != NULL);
+    if (replacement) {
+        CHECK(fread(replacement_header, 1, 2, replacement) == 2);
+        fclose(replacement);
+    }
+    CHECK(replacement_header[0] == 'M' && replacement_header[1] == 'C');
+    remove("damaged_card.mcd");
+    remove("damaged_card.mcd.corrupt");
+
     remove("test_card.mcd");
     memcard_load(0, "test_card.mcd");
     bios_init();
