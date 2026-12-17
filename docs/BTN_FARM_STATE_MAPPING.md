@@ -1,0 +1,48 @@
+# Harvest Moon BTN farm-state mapping
+
+Status: reverse-engineering map for the Android MMO bridge. Addresses below are guest PS1 RAM addresses documented by the existing runtime hooks; they are not host pointers. Do not copy a RAM block into a network save or assume undocumented bytes are safe to interpret.
+
+## Canonical server snapshot v1
+
+`server/src/farm-domain.js` defines the versioned transport/persistence shape:
+
+- `calendar`: year, season (0–3), day (1–30).
+- `farmName`, `money`, `buildings`.
+- `plots`: stable plot identity, farm/greenhouse grid coordinate, seed item ID, growth stage, watered flag and planted day.
+- `animals`: stable animal identity, kind, affection and care/product state.
+- `inventory`: separate backpack, tool chest, cabinet and fridge slots.
+
+This is a normalized domain contract, not a claim that the Android runtime already exports these objects. The client must not be allowed to submit authoritative currency, crop growth or animal affection as trusted changes; the server will eventually accept intents and simulate/validate resulting state.
+
+## Confirmed guest-memory sources
+
+| Domain | Guest RAM / layout | Evidence in runtime |
+|---|---|---|
+| Calendar | `0x80070CF0`: halfwords year, season, day | `runtime/fridge.c` |
+| Money | `0x80071A5C` | `runtime/fridge.c` |
+| Farm name | `0x80070D18`, up to 14 game glyph halfwords | `runtime/friends.c` |
+| Coop / kitchen / barn / big house | building/event flags 58–62 at `0x8006C870`; kitchen/big-house state at `0x80070D06`; barn `0x80070D08`; coop `0x80070D0A`; greenhouse `0x80070D0C` | `runtime/buildorder.c`, `runtime/farmmix.c` |
+| Main farm fields | 45 × 25 records, 8 bytes each, base `0x80071DFC` | `runtime/greenhouse.c` |
+| Standard greenhouse fields | 7 × 7 records, 8 bytes each, base `0x80074124` | `runtime/greenhouse.c` |
+| Expanded greenhouse rows | rows 7–18 at `0x8009B9F0`; wide greenhouse rows at `0x8009C400` | `runtime/greenhouse.c` |
+| Cows / sheep | 20 records × 184 bytes at `0x800749F4`; kind at +0, area +48, flags +52, position +56/+60/+64, sickness/pregnancy +174/+178, wool +180 | `runtime/marks.c` |
+| Chickens | 10 records × 180 bytes at `0x800742EC`; kind at +0 | `runtime/marks.c` |
+| Chicken feed boxes | 10 bytes at `0x8007130E` | `runtime/marks.c` |
+| Dog / horse | records at `0x800759E4` / `0x80075AD4` | `runtime/marks.c` |
+| Main fridge | 64 slots × 6 bytes at `0x80070D42`; extra 64 slots at `0x8009C000` | `runtime/fridge.c` |
+
+## Mapping work still required before a native exporter
+
+1. Decode the 8-byte field record semantics for main farm and greenhouse: tilled/seeded state, crop type, growth phase, watered state and any per-day flags. Confirm byte order and valid values against game routines and memory-card saves.
+2. Decode the player's backpack, tool chest and cabinet layouts and item stack rules; the fridge layout is documented but not all other containers.
+3. Decode animal kind IDs, affection/health/pregnancy/product state and stable identity rules. Array position alone is not a durable animal ID if the game compacts/reorders records.
+4. Determine which fields are authoritative after day advancement, save/load and season changes. Do not infer crop growth from visual polygons.
+5. Add a native read-only snapshot function at a safe frame boundary, copy values into a versioned C struct, and marshal through JNI. Never expose guest RAM pointers to Java or the network.
+6. Compare exported snapshots against a real in-game diary save/load cycle, including the expanded greenhouse and additional fridge pages.
+
+## Safety boundary
+
+- Guest RAM offsets are build-specific. Bind the exporter to the exact runtime build ID and fail closed if it differs.
+- Read snapshots only between frames at a known safe hook; do not race the emulated game thread.
+- Never let a remote packet write arbitrary guest RAM. Apply server-authorized domain commands and translate accepted results into bounded runtime updates.
+- Do not export copyrighted game assets or memory-card files as part of a server save. Only export the player's structured gameplay state.
