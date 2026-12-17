@@ -78,6 +78,12 @@ def memcard_durable_write():
     if ('MoveFileExA(tmp, card_path[s], MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)'
             not in body):
         return 'Windows memory-card replacement must preserve the old image on failure'
+    data_fn = re.search(r'uint8_t \*memcard_data\(int slot\)\s*\{(.*?)\n\}', src, re.S)
+    dirty_fn = re.search(r'void memcard_mark_dirty\(int slot\)\s*\{(.*?)\n\}', src, re.S)
+    if not data_fn or 'slot < 0 || slot >= 2' not in data_fn.group(1):
+        return 'memory-card data access must reject invalid slot indices'
+    if not dirty_fn or 'slot < 0 || slot >= 2' not in dirty_fn.group(1):
+        return 'memory-card dirty marking must reject invalid slot indices'
     return ''
 
 
