@@ -25,13 +25,13 @@ Implemented in the server branch:
 Not yet complete or verified:
 - No production PostgreSQL instance or deployment credentials are connected; live database migrations and real-database integration remain unverified.
 - Android game runtime is not yet connected to account/auth or WebSocket services.
-- Farm state is currently a JSON persistence contract, not yet mapped to actual BTN crops, tiles, buildings, livestock, inventory and game clock.
+- Farm persistence now validates a versioned snapshot and preserves exact eight-byte BTN field records by farm/greenhouse grid coordinate. Confirmed memory locations and greenhouse expansions are documented; crop-byte semantics and a native Android exporter are still unresolved.
 - Editor access is recorded but editor write operations are not yet implemented.
 - Shared global calendar/events, authoritative town simulation, moderation, backups/restore, distributed rate limiting, horizontal scaling and measured load capacity remain future work.
 
 Next implementation order:
 1. Connect Android authentication and WSS client to the server.
-2. Map and validate the actual BTN private-farm state model.
+2. Trace field-record read/write routines, implement a safe native snapshot exporter, and verify round-trip preservation against in-game save/load.
 3. Implement authoritative farm simulation and permission-aware co-op actions.
 4. Implement shared world clock, events and authoritative town-zone instances.
 5. Add gateway/zone separation, distributed infrastructure, operations and staged load tests.
