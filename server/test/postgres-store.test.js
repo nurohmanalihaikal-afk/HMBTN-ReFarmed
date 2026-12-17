@@ -90,3 +90,60 @@ test("login lookup is parameterized and returns null for empty identifiers", asy
 test("store requires a pool with query and connect", () => {
   assert.throws(() => createPostgresStore({ query() {} }), /pool is required/);
 });
+
+test("private farm save atomically writes the current state and immutable revision checksum", async () => {
+  const fake = fakePool((sql, params) => {
+    if (sql.includes("UPDATE private_farms")) {
+      assert.equal(params[0], "p-1");
+      assert.equal(params[1], 3);
+      return { rows: [{
+        farm_id: "f-1", owner_player_id: "p-1",
+        farm_state: { day: 8, crops: [{ x: 2, y: 4 }] }, revision: 4
+      }], rowCount: 1 };
+    }
+    if (sql.includes("INSERT INTO player_save_revisions")) {
+      assert.equal(params[0], "p-1");
+      assert.equal(params[1], 4);
+      assert.deepEqual(JSON.parse(params[2]), { day: 8, crops: [{ x: 2, y: 4 }] });
+      assert.match(params[3], /^[a-f0-9]{64}$/);
+      return { rows: [], rowCount: 1 };
+    }
+    return { rows: [], rowCount: 1 };
+  });
+  const store = createPostgresStore(fake.pool);
+  const saved = await store.savePrivateFarm("p-1", 3, { day: 8, crops: [{ x: 2, y: 4 }] });
+  assert.equal(saved.revision, 4);
+  assert.match(fake.calls[0].sql, /^BEGIN$/);
+  assert.match(fake.calls.at(-1).sql, /^COMMIT$/);
+  assert.ok(fake.calls.some((call) => call.sql.includes("INSERT INTO player_save_revisions")));
+});
+
+test("private farm access is constrained to active owner-granted permission", async () => {
+  const fake = fakePool((sql, params) => {
+    if (sql.includes("SELECT f.farm_id")) {
+      assert.match(sql, /fa\.revoked_at IS NULL/);
+      assert.match(sql, /fa\.expires_at > now\(\)/);
+      assert.deepEqual(params, ["farm-1", "visitor-1"]);
+      return { rows: [{ farm_id: "farm-1", access_role: "visitor" }], rowCount: 1 };
+    }
+    if (sql.includes("INSERT INTO farm_access")) {
+      assert.match(sql, /ON CONFLICT/);
+      assert.deepEqual(params, ["owner-1", "visitor-1", "editor", null]);
+      return { rows: [{ role: "editor" }], rowCount: 1 };
+    }
+    return { rows: [], rowCount: 1 };
+  });
+  const store = createPostgresStore(fake.pool);
+  const farm = await store.loadFarmForPlayer("farm-1", "visitor-1");
+  assert.equal(farm.access_role, "visitor");
+  const access = await store.grantFarmAccess("owner-1", "visitor-1", "editor");
+  assert.equal(access.role, "editor");
+});
+
+test("private farm save enforces payload size and valid JSON object", async () => {
+  const fake = fakePool();
+  const store = createPostgresStore(fake.pool);
+  await assert.rejects(store.savePrivateFarm("p-1", 0, []), /JSON object/);
+  await assert.rejects(store.savePrivateFarm("p-1", 0, { data: "x".repeat(270 * 1024) }), /256 KiB/);
+  assert.equal(fake.calls.length, 0);
+});
