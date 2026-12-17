@@ -16,7 +16,8 @@ const MOVE_INTERVAL_MS = 40; // At most 25 accepted movement updates/second/play
 const CHAT_WINDOW_MS = 5000;
 const CHAT_WINDOW_LIMIT = 5;
 const DEFAULT_MAX_CONNECTIONS = 2000; // Safety ceiling, not a measured capacity claim.
-const MAX_BUFFERED_BYTES = 256 * 1024; // Disconnect slow consumers before queues grow without bound.
+const MAX_BUFFERED_BYTES = 256 * 1024;
+const DEFAULT_INTEREST_RADIUS = 1200; // Prototype world units; calibrate against BTN scene coordinates. // Disconnect slow consumers before queues grow without bound.
 
 function send(ws, payload) {
   if (ws.readyState !== WebSocket.OPEN) return false;
@@ -28,10 +29,20 @@ function send(ws, payload) {
   return true;
 }
 
-function roomSnapshot(room) {
-  return [...room.values()].map((p) => ({
-    id: p.id, name: p.name, x: p.x, y: p.y, direction: p.direction
-  }));
+function isWithinInterest(a, b, radius) {
+  const dx = a.x - b.x;
+  const dy = a.y - b.y;
+  return dx * dx + dy * dy <= radius * radius;
+}
+
+function publicPlayer(p) {
+  return { id: p.id, name: p.name, x: p.x, y: p.y, direction: p.direction };
+}
+
+function roomSnapshot(room, center, radius) {
+  return [...room.values()]
+    .filter((p) => !center || p.id === center.id || isWithinInterest(p, center, radius))
+    .map(publicPlayer);
 }
 
 function cleanText(value, maxLength) {
@@ -48,6 +59,9 @@ function createAppServer(options = {}) {
   ));
   const maxRooms = Math.max(1, Math.min(
     1024, Number(options.maxRooms ?? process.env.MAX_ROOMS ?? DEFAULT_MAX_ROOMS)
+  ));
+  const interestRadius = Math.max(1, Math.min(100000,
+    Number(options.interestRadius ?? process.env.INTEREST_RADIUS ?? DEFAULT_INTEREST_RADIUS)
   ));
   const maxConnections = Math.max(1, Math.min(10000,
     Number(options.maxConnections ?? process.env.MAX_CONNECTIONS ?? DEFAULT_MAX_CONNECTIONS)
@@ -156,12 +170,15 @@ function createAppServer(options = {}) {
         ws.name = name;
         const player = { id: ws.playerId, name, x: 0, y: 0, direction: "down", ws };
         room.set(ws.playerId, player);
-        send(ws, { type: "joined", room: roomId, playerId: ws.playerId, players: roomSnapshot(room) });
+        send(ws, { type: "joined", room: roomId, playerId: ws.playerId,
+          players: roomSnapshot(room, player, interestRadius) });
         for (const peer of room.values()) {
-          if (peer.id !== ws.playerId) send(peer.ws, {
-            type: "player_joined", player: { id: player.id, name: player.name },
-            players: roomSnapshot(room)
-          });
+          if (peer.id !== ws.playerId && isWithinInterest(peer, player, interestRadius)) {
+            send(peer.ws, {
+              type: "player_joined", player: publicPlayer(player),
+              players: roomSnapshot(room, peer, interestRadius)
+            });
+          }
         }
         return;
       }
@@ -179,15 +196,22 @@ function createAppServer(options = {}) {
             Math.abs(x) > MAX_COORDINATE || Math.abs(y) > MAX_COORDINATE) {
           return send(ws, { type: "error", code: "INVALID_POSITION" });
         }
+        const previousPosition = { x: player.x, y: player.y };
         ws.lastMoveAt = now;
         player.x = x;
         player.y = y;
         player.direction = ["up", "down", "left", "right"].includes(msg.direction)
           ? msg.direction : player.direction;
         for (const peer of room.values()) if (peer.id !== ws.playerId) {
-          send(peer.ws, { type: "player_moved", player: {
-            id: player.id, x: player.x, y: player.y, direction: player.direction
-          }});
+          const wasVisible = isWithinInterest(peer, previousPosition, interestRadius);
+          const isVisible = isWithinInterest(peer, player, interestRadius);
+          if (isVisible && !wasVisible) {
+            send(peer.ws, { type: "player_entered", player: publicPlayer(player) });
+          } else if (!isVisible && wasVisible) {
+            send(peer.ws, { type: "player_left", playerId: player.id, reason: "out_of_range" });
+          } else if (isVisible) {
+            send(peer.ws, { type: "player_moved", player: publicPlayer(player) });
+          }
         }
         return;
       }
@@ -235,6 +259,7 @@ function createAppServer(options = {}) {
     maxPlayersPerRoom,
     maxRooms,
     maxConnections,
+    interestRadius,
     async close() {
       clearInterval(heartbeat);
       for (const ws of wss.clients) ws.terminate();
