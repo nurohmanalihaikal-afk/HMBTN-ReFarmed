@@ -29,17 +29,47 @@ static SDL_Window *win;
 
 #ifdef __ANDROID__
 /* Multi-touch virtual DualShock controls. Coordinates are normalized to the SDL window. */
-typedef struct { SDL_FingerID id; uint16_t buttons; float x, y; } TouchPadFinger;
+typedef struct { SDL_FingerID id; uint16_t buttons; float x, y; int stick; } TouchPadFinger;
 static TouchPadFinger touch_fingers[10];
 static uint16_t touch_pad_buttons;
 
-static uint16_t touch_map(float x, float y, uint16_t previous) {
+static int touch_is_stick(float x, float y) {
+    int w = 0, h = 0;
+    SDL_GetWindowSize(win, &w, &h);
+    if (w <= 0 || h <= 0) return 0;
+    float dx = x * (float)w - w / 6.0f;
+    float dy = y * (float)h - h * 3.0f / 4.0f;
+    int s = (w < h ? w : h) / 8;
+    if (s < 44) s = 44;
+
+    if (stick_active) {
+        float dx = px - w / 6.0f, dy = py - h * 3.0f / 4.0f;
+        const float engage = (float)s * 0.36f;
+        const float release = (float)s * 0.25f;
+        uint16_t dirs = previous & (PAD_UP | PAD_DOWN | PAD_LEFT | PAD_RIGHT);
+        uint16_t b = 0;
+        if (dx < -engage || ((dirs & PAD_LEFT) && dx < -release)) b |= PAD_LEFT;
+        if (dx >  engage || ((dirs & PAD_RIGHT) && dx >  release)) b |= PAD_RIGHT;
+        if (dy < -engage || ((dirs & PAD_UP) && dy < -release)) b |= PAD_UP;
+        if (dy >  engage || ((dirs & PAD_DOWN) && dy >  release)) b |= PAD_DOWN;
+        return b;
+    }
+    float radius = (float)(s * 15 / 10);
+    return dx * dx + dy * dy <= radius * radius;
+}
+
+static uint16_t touch_map(float x, float y, uint16_t previous, int stick_active) {
     int w = 0, h = 0;
     SDL_GetWindowSize(win, &w, &h);
     if (w <= 0 || h <= 0) return 0;
     float px = x * (float)w, py = y * (float)h;
     int s = (w < h ? w : h) / 8;
     if (s < 44) s = 44;
+
+    /* Once a finger grabs the virtual stick, keep routing that finger to the
+     * stick even when it is dragged beyond the visible circle. It is released
+     * only on SDL_FINGERUP, not when it crosses the circle boundary. */
+    if (previous & 0x0000) { /* reserved; stick ownership is tracked per finger below */ }
 
     /* Shoulder buttons: two compact, clearly separated hit areas per side. */
     int sw = s * 13 / 10, sh = s * 3 / 4, gap = s / 5, top = h / 12;
@@ -100,11 +130,15 @@ static void touch_update(const SDL_TouchFingerEvent *ev, int released) {
     if (released) {
         touch_fingers[slot].id = (SDL_FingerID)-1;
         touch_fingers[slot].buttons = 0;
+        touch_fingers[slot].stick = 0;
     } else {
+        int is_new = touch_fingers[slot].id != ev->fingerId;
+        if (is_new) touch_fingers[slot].stick = touch_is_stick(ev->x, ev->y);
         touch_fingers[slot].id = ev->fingerId;
         touch_fingers[slot].x = ev->x;
         touch_fingers[slot].y = ev->y;
-        touch_fingers[slot].buttons = touch_map(ev->x, ev->y, touch_fingers[slot].buttons);
+        touch_fingers[slot].buttons = touch_map(ev->x, ev->y, touch_fingers[slot].buttons,
+                                                 touch_fingers[slot].stick);
     }
     touch_pad_buttons = 0;
     for (int i = 0; i < 10; i++) touch_pad_buttons |= touch_fingers[i].buttons;
