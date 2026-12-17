@@ -7,33 +7,34 @@ Latest verified build update (CI, 2026-12-17): commit `1b5aeabb164876b49edbc85d6
 ## Final product vision — unchanged
 Android-first Harvest Moon BTN ReFarmed that eventually becomes an MMO-scale shared world for hundreds and ultimately thousands of concurrent real players. Players gather in a lively shared Mineral Town, meet and interact, chat and attend events. Each player owns a persistent private farm; visits require permission. The world has a shared global calendar/time and hybrid NPC + real-player population.
 
-## Critical work-order correction — OFFLINE FIRST
-**The user explicitly wants to finish and enjoy the game alone first, before turning on or integrating online multiplayer into normal gameplay. Do not start Android WebSocket integration, account systems, public server deployment, online town, or MMO scaling until the offline single-player phase is complete and accepted by the user.**
+## Phase status — offline accepted; MMO backend active
 
-The MMO goal is not cancelled or reduced. It is deliberately deferred to Phase 2. Preserve all MMO requirements in `docs/ONLINE_MASS_MULTIPLAYER_PLAN.md`.
+The user has confirmed the offline phase is complete. Do not reopen offline completion or make it a blocker for online development. Preserve the existing Android build/runtime baseline while advancing the MMO backend.
 
-## Phase 1 — offline single-player completion (ACTIVE)
-Goal: user can install the Android APK, play the complete supported Harvest Moon BTN single-player experience comfortably without needing internet, and trust that progress is saved.
+## Phase 2 — MMO backend foundations (ACTIVE)
 
-Required work, in order:
-1. Preserve the verified Android foundation: landscape-first fullscreen with correct aspect ratio (no stretching), virtual analog and all PS controls, touch/menu navigation, app-private game-data storage.
-2. Verify Indonesian game build end-to-end. The source build supports `build.py --lang id --pak`; verify the resulting Android build actually loads Indonesian dialogue/menus. Never claim translated until tested in game.
-3. Complete a structured progression playthrough: character setup, farm naming, first day, daily routine, planting, watering, harvesting, shipping, sleep/day advance, stamina/money progression, seasons and calendar.
-4. Verify town progression and content: NPC schedules/dialogue variation, relationship progression, shop stock/prices, tool use/upgrades, festivals and seasonal events. The user has confirmed that basic tools, shops, audio and NPC interactions already work; do not retest these from zero—test their depth and progression.
-5. Test app lifecycle and persistence boundaries: force-close/relaunch save recovery, background/resume, screen lock/unlock, interruptions, audio pause/resume, orientation lock, and no save corruption. Basic in-game save/load has been confirmed by the user; cross-relaunch persistence remains a separate check.
-6. Test touch usability only for any remaining issues: inventory/item selection, dialogue and shop navigation, hold/tap behavior and simultaneous virtual controls. Do not redo the already confirmed controller setup or invent unsupported drag-and-drop mechanics.
-7. Check rendering quality/performance, frame pacing, thermal behavior, long play sessions and crash recovery; audio is already confirmed working, so focus on interruptions, channel behavior and stability rather than basic playback.
-8. Only after these checks, create a stable offline APK milestone and obtain the user's explicit acceptance that solo play is ready.
+Implemented in the server branch:
+- PostgreSQL schema and ordered, advisory-lock migration runner.
+- Transactional account/profile/private-farm/wallet creation.
+- scrypt password hashing, registration/login, opaque bearer tokens, hashed persistent sessions and logout/revocation.
+- Authenticated WebSocket joins derive stable player identity from the session, not client-supplied IDs.
+- Private farm load/save with optimistic revision checks, 256 KiB payload bound and immutable SHA-256-checksummed save history.
+- Owner-managed visitor/editor access grants, revocation, and access-checked farm reads.
+- Authenticated HTTP endpoints for account and farm operations.
 
-## Phase 2 — online MMO (DEFERRED until Phase 1 accepted)
-- Shared global world and calendar.
-- Busy shared Mineral Town: town square/town hall, restaurant, clinic, library, neighbors, blacksmith, beach and festival spaces.
-- Real-player presence, movement, proximity visibility, chat, interactions, shared activities and festivals.
-- Independent persistent private farms, permission-based visits and co-op farm activities.
-- Authentication, player profiles, server-authoritative game state, durable persistence, moderation and abuse controls.
-- Horizontal scaling through zones/shards/instances and interest management; load test progressively to hundreds and then thousands concurrent.
-- Android game integration via a secure WebSocket bridge and native event queue.
-- Do not claim MMO scale until measured load tests prove it.
+Not yet complete or verified:
+- No production PostgreSQL instance or deployment credentials are connected; live database migrations and real-database integration remain unverified.
+- Android game runtime is not yet connected to account/auth or WebSocket services.
+- Farm state is currently a JSON persistence contract, not yet mapped to actual BTN crops, tiles, buildings, livestock, inventory and game clock.
+- Editor access is recorded but editor write operations are not yet implemented.
+- Shared global calendar/events, authoritative town simulation, moderation, backups/restore, distributed rate limiting, horizontal scaling and measured load capacity remain future work.
+
+Next implementation order:
+1. Connect Android authentication and WSS client to the server.
+2. Map and validate the actual BTN private-farm state model.
+3. Implement authoritative farm simulation and permission-aware co-op actions.
+4. Implement shared world clock, events and authoritative town-zone instances.
+5. Add gateway/zone separation, distributed infrastructure, operations and staged load tests.
 
 ## Verified Android baseline
 - APK has been built, installed and launched on user's POCO X7 Pro (Android 16).
