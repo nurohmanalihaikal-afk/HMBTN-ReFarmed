@@ -51,6 +51,28 @@ int main(void) {
     oversized_path[sizeof oversized_path - 1] = '\0';
     CHECK(!memcard_load(0, oversized_path));
 
+    /* Reusing a slot for another valid card must not carry over the old dirty flag. */
+    FILE *other = fopen("other_card.mcd", "wb");
+    CHECK(other != NULL);
+    if (other) {
+        uint8_t other_image[0x20000] = {0};
+        other_image[0] = 'M'; other_image[1] = 'C';
+        other_image[100] = 0x5A;
+        CHECK(fwrite(other_image, 1, sizeof other_image, other) == sizeof other_image);
+        fclose(other);
+    }
+    memcard_mark_dirty(0);
+    CHECK(memcard_load(0, "other_card.mcd"));
+    memcard_flush();
+    other = fopen("other_card.mcd", "rb");
+    CHECK(other != NULL);
+    if (other) {
+        CHECK(fseek(other, 100, SEEK_SET) == 0);
+        CHECK(fgetc(other) == 0x5A);
+        fclose(other);
+    }
+    remove("other_card.mcd");
+
     /* Damaged cards are preserved, and an earlier recovery image must not be overwritten. */
     FILE *prior_recovery = fopen("damaged_card.mcd.corrupt", "wb");
     CHECK(prior_recovery != NULL);
