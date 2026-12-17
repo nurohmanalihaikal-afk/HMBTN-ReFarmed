@@ -119,18 +119,20 @@ function createAppServer(options = {}) {
           return send(ws, { type: "error", code: "ROOM_FULL" });
         }
 
-        leave(ws);
-        if (!rooms.has(roomId)) {
-          if (rooms.size >= maxRooms) {
-            return send(ws, { type: "error", code: "ROOM_LIMIT" });
-          }
-          rooms.set(roomId, new Map());
+        /* Validate the destination before leaving the current room. A failed
+         * room switch must not silently disconnect an active player. */
+        if (!rooms.has(roomId) && rooms.size >= maxRooms) {
+          return send(ws, { type: "error", code: "ROOM_LIMIT" });
         }
-        const room = rooms.get(roomId);
-        if (room.size >= maxPlayersPerRoom) {
-          if (room.size === 0) rooms.delete(roomId);
+        const destination = rooms.get(roomId);
+        if (destination && destination.size >= maxPlayersPerRoom &&
+            !destination.has(ws.playerId)) {
           return send(ws, { type: "error", code: "ROOM_FULL" });
         }
+
+        leave(ws);
+        if (!rooms.has(roomId)) rooms.set(roomId, new Map());
+        const room = rooms.get(roomId);
 
         ws.roomId = roomId;
         ws.name = name;
