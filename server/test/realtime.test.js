@@ -3,7 +3,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const WebSocket = require("ws");
-const { createAppServer } = require("../src/index");
+const { createAppServer, send, MAX_BUFFERED_BYTES } = require("../src/index");
 
 async function startServer(options = {}) {
   const app = createAppServer({ port: 0, ...options });
@@ -184,4 +184,19 @@ test("process connection ceiling rejects excess sockets without affecting admitt
   await new Promise((resolve) => ws.once("close", resolve));
   await rejectedServerClosed;
   assert.equal(admitted.readyState, WebSocket.OPEN);
+});
+
+
+test("slow websocket consumers are closed before outbound queues grow unbounded", () => {
+  let closeArgs = null;
+  let sent = false;
+  const slowSocket = {
+    readyState: WebSocket.OPEN,
+    bufferedAmount: MAX_BUFFERED_BYTES + 1,
+    close: (...args) => { closeArgs = args; },
+    send: () => { sent = true; }
+  };
+  assert.equal(send(slowSocket, { type: "player_moved" }), false);
+  assert.deepEqual(closeArgs, [1013, "Slow consumer"]);
+  assert.equal(sent, false);
 });
