@@ -43,6 +43,13 @@ static void format_card(uint8_t *c) {
     memcpy(c + 63 * 128, c, 128);
 }
 
+static bool memcard_file_exists(const char *path) {
+    FILE *f = fopen(path, "rb");
+    if (!f) return false;
+    fclose(f);
+    return true;
+}
+
 bool memcard_load(int slot, const char *path) {
     snprintf(card_path[slot], sizeof card_path[slot], "%s", path);
     card_present[slot] = true;
@@ -67,8 +74,8 @@ bool memcard_load(int slot, const char *path) {
             else
                 snprintf(recovery, sizeof recovery, "%s.corrupt.%d", path, suffix);
             suffix++;
-        } while (suffix < 1000 && access(recovery, F_OK) == 0);
-        if (access(recovery, F_OK) == 0 || rename(path, recovery) != 0) {
+        } while (suffix < 1000 && memcard_file_exists(recovery));
+        if (memcard_file_exists(recovery) || rename(path, recovery) != 0) {
             LOGE("cannot preserve invalid memory card %s: %s", path, strerror(errno));
             return false;
         }
