@@ -62,7 +62,7 @@ The `farmState` body is validated by `src/farm-domain.js`. Field records are los
     "big_house": false, "greenhouse": false
   },
   "fields": [
-    { "region": "farm", "x": 12, "row": 8, "recordHex": "6700670000000000" }
+    { "region": "farm", "x": 12, "row": 8, "recordHex": "6701670100000000" }
   ],
   "animals": [],
   "inventory": []
