@@ -153,6 +153,26 @@ def p2_machine_state():
     if machine_start < 0 or 'p2_machine(add);' not in machine[machine_start:]:
         return 'machine snapshots must include farmer-two state'
 
+    # The two independently running farmers share money additively, while the
+    # larger rucksack capacity wins. Keep the baseline and both RAM writes paired.
+    sync_start = machine.find('static void world_sync(uint8_t *b, int first_time) {')
+    sync_end = machine.find('\\n}', sync_start)
+    sync = machine[sync_start:sync_end] if sync_start >= 0 and sync_end >= 0 else ''
+    sync_required = (
+        'if (first_time)',
+        'money_seen = mb;',
+        'int32_t m = money_seen + (ma - money_seen) + (mb - money_seen);',
+        'memcpy(g_ram + MONEY_AT, &m, 4);',
+        'memcpy(b - WORLD_LO + MONEY_AT, &m, 4);',
+        'money_seen = m;',
+        'if (gb > ga) memcpy(g_ram + BAG_AT, &gb, 2);',
+        'else if (ga > gb) memcpy(b - WORLD_LO + BAG_AT, &ga, 2);',
+    )
+    if not sync or any(token not in sync for token in sync_required):
+        return 'split-world sync must preserve additive money and the larger bag capacity'
+    if 'memcpy(s, b, WORLD_N);' not in sync or 'memcpy(gh_seen, b - WORLD_LO + GH_ROWS_AT, GH_ROWS_N);' not in sync:
+        return 'split-world sync must establish world and greenhouse baselines before merging'
+
     # Save states use the same machine-part registry. Guard the complete path so
     # farmer-two state cannot silently disappear from save/load while remaining
     # present in the in-memory machine snapshot.
