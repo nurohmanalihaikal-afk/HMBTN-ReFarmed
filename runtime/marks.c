@@ -238,6 +238,11 @@ static uint32_t today(void) {
     return (uint32_t)MEM_R16(DATE) << 16 | (uint32_t)MEM_R16(DATE + 2) << 8 | MEM_R16(DATE + 4);
 }
 
+/* The horse-care reminder is mod state, not game RAM. Keep it paired with snapshots. */
+void marks_machine(MachineAdd add) {
+    add("marks_horse_day", &horse_day, sizeof horse_day);
+}
+
 void horse_talked(CPU *c) {
     (void)c;
     horse_day = today();
