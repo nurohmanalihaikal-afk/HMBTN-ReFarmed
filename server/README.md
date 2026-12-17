@@ -35,7 +35,7 @@ Events include `joined`, `player_joined`, `player_left`, `player_moved`, `chat`,
 - Every client message is protocol-versioned; unsupported versions are rejected before state changes.
 - Player names and chat text are length-limited and control characters are removed.
 - Movement coordinates are checked for finite values and bounded range.
-- Movement updates are rate-limited to 25 accepted updates/second per client.
+- Movement updates are rate-limited to 25 accepted updates/second per client and require a strictly increasing non-negative `inputSequence`; missing, duplicate or stale inputs are rejected.
 - Chat is rate-limited to 5 messages per 5-second window per client.
 - Each prototype room is capped at 32 players by default (configurable, hard maximum 128).
 - The process is capped at 256 active rooms by default (configurable, hard maximum 1,024).
