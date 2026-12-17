@@ -140,4 +140,5 @@ public class HMBTNActivity extends SDLActivity {
             while ((count = in.read(buffer)) != -1) digest.update(buffer, 0, count);
         }
         return digest.digest();
-    }}
+    }
+}
