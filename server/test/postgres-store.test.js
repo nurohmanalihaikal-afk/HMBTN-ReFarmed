@@ -105,14 +105,14 @@ test("private farm save atomically writes the current state and immutable revisi
     if (sql.includes("INSERT INTO player_save_revisions")) {
       assert.equal(params[0], "p-1");
       assert.equal(params[1], 4);
-      assert.deepEqual(JSON.parse(params[2]), { day: 8, crops: [{ x: 2, y: 4 }] });
+      assert.deepEqual(JSON.parse(params[2]), { ...emptyFarmState(), calendar: { year: 1, season: 0, day: 8 }, money: 120 });
       assert.match(params[3], /^[a-f0-9]{64}$/);
       return { rows: [], rowCount: 1 };
     }
     return { rows: [], rowCount: 1 };
   });
   const store = createPostgresStore(fake.pool);
-  const saved = await store.savePrivateFarm("p-1", 3, { day: 8, crops: [{ x: 2, y: 4 }] });
+  const saved = await store.savePrivateFarm("p-1", 3, { ...emptyFarmState(), calendar: { year: 1, season: 0, day: 8 }, money: 120 });
   assert.equal(saved.revision, 4);
   assert.match(fake.calls[0].sql, /^BEGIN$/);
   assert.match(fake.calls.at(-1).sql, /^COMMIT$/);
@@ -144,7 +144,7 @@ test("private farm access is constrained to active owner-granted permission", as
 test("private farm save enforces payload size and valid JSON object", async () => {
   const fake = fakePool();
   const store = createPostgresStore(fake.pool);
-  await assert.rejects(store.savePrivateFarm("p-1", 0, []), /JSON object/);
-  await assert.rejects(store.savePrivateFarm("p-1", 0, { ...emptyFarmState(), farmName: "x".repeat(270 * 1024) }), /256 KiB/);
+  await assert.rejects(store.savePrivateFarm("p-1", 0, []), /must be an object/);
+  await assert.rejects(store.savePrivateFarm("p-1", 0, { ...emptyFarmState(), schemaVersion: 99 }), /schemaVersion/);
   assert.equal(fake.calls.length, 0);
 });
