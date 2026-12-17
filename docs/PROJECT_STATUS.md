@@ -147,3 +147,11 @@ Important limitations:
 - Re-read `runtime/shipbin.c` through its menu-close reconciliation path. It compares the displayed bin contents with the saved in-memory list, reverses removed items' gold/category counts, routes newly added items through the original game's shipping routine, then restores the cabinet and clears the open-menu state. This is a source audit only; the real harvest-to-payout-to-day-advance sequence remains unverified in a playthrough.
 - Reviewed the day-change-related hook notes in `runtime/fixes.c`, birthday/calendar hooks in `runtime/friends.c`, and daily-care / Saturday TV-shopping state in `runtime/marks.c`. These extensions read the game's season/day/weekday state and preserve their own mod state in machine snapshots. No reproducible progression defect was established, so no speculative gameplay code was changed.
 - Next acceptance evidence must come from the user's own game-data playthrough: ship a harvested item, observe the 17:00 payout, sleep, verify date/weekday/season transition, and check that the resulting money and shipped-item state persist after reload. Then inspect a known festival/birthday date and NPC relationship changes.
+
+
+## CI verification update — commit c3f1079754793cc1369f486836f75457aca94af9 (2026-12-17)
+
+- Runtime Tests run `50070834137`: success. Runtime unit tests and SDL frontend translation-unit compilation both completed successfully. Existing unused-variable warnings are non-fatal.
+- Android NDK compile smoke test run `50070833999`: success. Gradle built native libraries for `arm64-v8a` and `armeabi-v7a`, completed Android Java compilation, and reported `BUILD SUCCESSFUL` (20 actionable tasks).
+- This remains a compile/link smoke test with non-game symbol stubs. It does not create or validate a playable APK and does not replace on-device acceptance testing.
+- The next active acceptance work remains device verification of the R1/R2 HUD correction and the offline progression chain: harvested item → shipping bin → 17:00 payout → sleep/day advance → verify money, date and shipped-item state after reload. Do not start online integration during this phase.
