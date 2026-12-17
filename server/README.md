@@ -22,11 +22,15 @@ Set `PORT` to change the listening port. The browser test client is served at `/
 1. Server sends `{ "type":"connected", "playerId":"...", "protocol":1 }`.
 2. Every client message must include `protocol: 1`; unversioned or unsupported versions are rejected.\n3. Join accepts only registered public zone IDs (`town/plaza`, `town/beach`, `town/clinic`, `town/blacksmith`, `town/festival`); arbitrary client-created room IDs are rejected. Legacy `town` and `mineral-town` aliases remain for tests.
 4. Join: `{ "protocol":1, "type":"join", "zoneId":"town/plaza", "name":"Farmer" }`.
-5. Move: `{ "protocol":1, "type":"move", "x":12, "y":8, "direction":"right" }`.
+5. Move: `{ "protocol":1, "type":"move", "inputSequence":1, "x":12, "y":8, "direction":"right" }`. `inputSequence` must increase for each accepted movement update.
 6. Chat: `{ "protocol":1, "type":"chat", "text":"Hello!" }`.
 7. Keepalive: `{ "protocol":1, "type":"ping", "at":123 }`.
 
 Events include `joined`, `player_joined`, `player_left`, `player_moved`, `chat`, `pong` and `error`.
+
+## Session identity scaffold (not wired into WebSocket yet)
+
+`src/session-registry.js` provides an isolated in-memory primitive for issuing opaque bearer tokens bound to an `accountId` and stable `playerId`, resolving expiry, revoking one session, and revoking all sessions for a farmer. Only a SHA-256 digest of each token is retained in memory. The registry does not authenticate credentials, create accounts, persist sessions across restarts, or make the current WebSocket connection authenticated. Its caller must obtain the account/player identity from a trusted authentication layer; never pass through a client-supplied `playerId` as proof of ownership. Do not deploy this in-memory registry as production session storage.
 
 ## Safety baseline added
 
