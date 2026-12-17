@@ -3,6 +3,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { createPostgresStore } = require("../src/postgres-store");
+const { emptyFarmState } = require("../src/farm-domain");
 
 function fakePool(handler = () => ({ rows: [], rowCount: 0 })) {
   const calls = [];
@@ -59,11 +60,11 @@ test("private farm save uses optimistic revision compare-and-swap", async () => 
     assert.match(sql, /WHERE owner_player_id = \$1 AND revision = \$2/);
     assert.equal(params[0], "p-1");
     assert.equal(params[1], 4);
-    assert.equal(JSON.parse(params[2]).gold, 120);
+    assert.equal(JSON.parse(params[2]).money, 120);
     return { rows: [{ owner_player_id: "p-1", revision: 5 }], rowCount: 1 };
   });
   const store = createPostgresStore(fake.pool);
-  const saved = await store.savePrivateFarm("p-1", 4, { gold: 120 });
+  const saved = await store.savePrivateFarm("p-1", 4, { ...emptyFarmState(), money: 120 });
   assert.equal(saved.revision, 5);
 });
 
@@ -71,7 +72,7 @@ test("private farm save rejects stale revisions rather than overwriting newer st
   const fake = fakePool(() => ({ rows: [], rowCount: 0 }));
   const store = createPostgresStore(fake.pool);
   await assert.rejects(
-    store.savePrivateFarm("p-1", 2, { gold: 999999 }),
+    store.savePrivateFarm("p-1", 2, { ...emptyFarmState(), money: 999999 }),
     (error) => error.code === "FARM_REVISION_CONFLICT"
   );
 });
@@ -144,6 +145,6 @@ test("private farm save enforces payload size and valid JSON object", async () =
   const fake = fakePool();
   const store = createPostgresStore(fake.pool);
   await assert.rejects(store.savePrivateFarm("p-1", 0, []), /JSON object/);
-  await assert.rejects(store.savePrivateFarm("p-1", 0, { data: "x".repeat(270 * 1024) }), /256 KiB/);
+  await assert.rejects(store.savePrivateFarm("p-1", 0, { ...emptyFarmState(), farmName: "x".repeat(270 * 1024) }), /256 KiB/);
   assert.equal(fake.calls.length, 0);
 });
