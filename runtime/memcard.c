@@ -3,6 +3,7 @@
 #include "text_pt.h"
 #include <errno.h>
 #include <string.h>
+#include <sys/stat.h>
 #ifdef _WIN32
 #include <io.h>
 #else
@@ -43,11 +44,11 @@ static void format_card(uint8_t *c) {
     memcpy(c + 63 * 128, c, 128);
 }
 
-static bool memcard_file_exists(const char *path) {
-    FILE *f = fopen(path, "rb");
-    if (!f) return false;
-    fclose(f);
-    return true;
+static bool memcard_recovery_path_available(const char *path) {
+    struct stat st;
+    if (stat(path, &st) == 0) return false;
+    /* Only a definite "not found" means this recovery name is available. */
+    return errno == ENOENT;
 }
 
 bool memcard_load(int slot, const char *path) {
@@ -89,8 +90,8 @@ bool memcard_load(int slot, const char *path) {
             else
                 snprintf(recovery, sizeof recovery, "%s.corrupt.%d", path, suffix);
             suffix++;
-        } while (suffix < 1000 && memcard_file_exists(recovery));
-        if (memcard_file_exists(recovery) || rename(path, recovery) != 0) {
+        } while (suffix < 1000 && !memcard_recovery_path_available(recovery));
+        if (!memcard_recovery_path_available(recovery) || rename(path, recovery) != 0) {
             LOGE("cannot preserve invalid memory card %s: %s", path, strerror(errno));
             return false;
         }
