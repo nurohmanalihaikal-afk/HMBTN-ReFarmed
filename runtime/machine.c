@@ -144,7 +144,13 @@ static inline __attribute__((always_inline)) int chain_same(void) {
     int n = capture(t);
     return chain_n > 0 && n > chain_n && !memcmp(t + 1, chain, (size_t)chain_n * sizeof *t);
 }
-static void second_main(void) { second_entry(); }
+static void *second_stack_anchor;
+static void second_main(void) {
+    /* The unwind chain is compared only up to this worker-thread boundary. */
+    second_stack_anchor = __builtin_return_address(0);
+    boot_fn();
+    fatal("the second machine's game returned");
+}
 static void switch_to_first(void) { machine_thread_switch(1); }
 static void switch_to_second(void) { machine_thread_switch(0); }
 #endif
@@ -307,8 +313,10 @@ void machine_farm_frame(CPU *c) {
         if (chain_n < 0) fatal("machine: the second machine's stack has no start");
         memcpy(chain, t, sizeof t);
 #else
-        chain_n = n - 1;             /* skip this hook frame; compare the game's caller chain */
-        if (chain_n <= 0) fatal("machine: cannot capture second-machine call chain");
+        int boundary = -1;
+        for (int i = 1; i < n; i++) if (t[i] == second_stack_anchor) { boundary = i; break; }
+        chain_n = boundary - 1;       /* skip this hook frame and the worker trampoline */
+        if (chain_n <= 0) fatal("machine: cannot capture second-machine game call chain");
         memcpy(chain, t + 1, (size_t)chain_n * sizeof *chain);
 #endif
         second = PARKED;
