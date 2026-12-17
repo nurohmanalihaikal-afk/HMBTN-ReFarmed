@@ -12,6 +12,7 @@ ROOT_PATH := $(LOCAL_PATH)/../../../../..
 RUNTIME_PATH := $(ROOT_PATH)/runtime
 GENERATED_PATH := $(ROOT_PATH)/generated
 
+# Remote farmer rendering lives in runtime/p2.c and is compiled with the runtime sources.
 RUNTIME_C := $(wildcard $(RUNTIME_PATH)/*.c)
 GENERATED_C := $(wildcard $(GENERATED_PATH)/*.c)
 # The F7 in-game overlay is C++ and uses the bundled Dear ImGui sources.
