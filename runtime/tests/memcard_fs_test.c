@@ -134,6 +134,17 @@ int main(void) {
     _rmdir("test_card_target");
 #else
     rmdir("test_card_target");
+    /* A failed flush must leave the card dirty so the next flush can recover. */
+    memcard_flush();
+    FILE *recovered = fopen("test_card_target", "rb");
+    CHECK(recovered != NULL);
+    if (recovered) {
+        uint8_t recovered_header[2] = {0};
+        CHECK(fread(recovered_header, 1, sizeof recovered_header, recovered) == sizeof recovered_header);
+        CHECK(recovered_header[0] == 'M' && recovered_header[1] == 'C');
+        fclose(recovered);
+    }
+    remove("test_card_target");
 #endif
 
     printf(fails ? "%d FAILURES\n" : "memcard fs: all checks passed\n", fails);
