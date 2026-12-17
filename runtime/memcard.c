@@ -61,6 +61,7 @@ bool memcard_load(int slot, const char *path) {
         LOGE("memory card path is too long");
         return false;
     }
+    card_present[slot] = false;
     FILE *f = fopen(path, "rb");
     int open_error = f ? 0 : errno;
     if (!f && open_error != ENOENT) {
@@ -74,6 +75,7 @@ bool memcard_load(int slot, const char *path) {
         if (n == 0x20000 && !read_error && close_error == 0 &&
             card[slot][0] == 'M' && card[slot][1] == 'C') {
             LOGI("memory card %d: %s", slot + 1, path);
+            card_present[slot] = true;
             return true;
         }
 
