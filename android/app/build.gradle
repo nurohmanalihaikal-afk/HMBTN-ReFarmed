@@ -10,6 +10,7 @@ android {
         applicationId 'org.hmbtn.refarmed'
         minSdk 23
         targetSdk 28
+        ndkVersion '27.2.12479018'
         versionCode 2
         versionName '0.2.0-android-experimental'
 
