@@ -34,7 +34,9 @@ Events include `joined`, `player_joined`, `player_left`, `player_moved`, `chat`,
 - Movement coordinates are checked for finite values and bounded range.
 - Movement updates are rate-limited to 25 accepted updates/second per client.
 - Chat is rate-limited to 5 messages per 5-second window per client.
-- The prototype room cap is configurable (default 32, hard maximum 128) to avoid unbounded in-memory rooms.
+- Each prototype room is capped at 32 players by default (configurable, hard maximum 128).
+- The process is capped at 256 active rooms by default (configurable, hard maximum 1,024).
+- A rejected room switch leaves the player in their existing room; capacity checks happen before membership changes.
 - `npm test` runs automated tests for health, two-client presence/movement/chat and room-cap behavior.
 
 These are baseline protections, not production anti-cheat or a claim of MMO scalability.
@@ -57,10 +59,11 @@ Open the server root URL on two devices, enter the same room name, and press **M
 The product target remains hundreds and ultimately thousands of concurrent real players across a shared global world. Players must be able to gather in busy shared Mineral Town areas, see and interact with other real players, and retain separate persistent private farms with permission-based visits. A shared calendar and festivals are part of the target.
 
 Next engineering milestones:
-1. Define the authoritative account/session and world-state protocol.
-2. Add persistent storage and authentication.
-3. Add spatial zones and proximity-based replication (interest management), rather than broadcasting every update to every player.
-4. Integrate a secure realtime client into the Android native game and map actual BTN scene/player coordinates.
-5. Deploy behind HTTPS/WSS and load-test progressively: 25, 50, 100, hundreds, then thousands. Publish capacity only after measurements.
+1. Define authoritative accounts, sessions, player profiles, private-farm ownership and world-state schemas.
+2. Add authentication and durable storage with migrations, backups and recovery tests.
+3. Partition Mineral Town into spatial zones/instances and use proximity-based interest management; never broadcast every movement to every connected player.
+4. Separate gateway, zone simulation and persistence responsibilities so realtime traffic can scale horizontally.
+5. Integrate a secure Android WebSocket client and map actual BTN scenes, coordinates and remote-avatar rendering.
+6. Deploy behind HTTPS/WSS and load-test progressively: 25, 50, 100, 500, 1,000 and beyond. Publish capacity only after measuring latency, memory, CPU, reconnect behavior and persistence under load.
 
 The two-player upstream TCP co-op is not the MMO architecture. The browser prototype is not the finished online game.
