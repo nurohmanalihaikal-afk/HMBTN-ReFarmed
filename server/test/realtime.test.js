@@ -101,3 +101,19 @@ test("room cap rejects the next player without evicting current players", async 
   assert.equal((await rejected).code, "ROOM_FULL");
   assert.equal(app.rooms.get("town").size, 2);
 });
+
+
+test("global room limit rejects new rooms without evicting active rooms", async (t) => {
+  const { app, url } = await startServer({ maxRooms: 1 });
+  t.after(() => app.close());
+  const a = await connect(url);
+  const b = await connect(url);
+  t.after(() => { a.terminate(); b.terminate(); });
+
+  await join(a, "mineral-town", "A");
+  const rejected = nextMessage(b, "error");
+  b.send(JSON.stringify({ type: "join", room: "mountain", name: "B" }));
+  assert.equal((await rejected).code, "ROOM_LIMIT");
+  assert.equal(app.rooms.size, 1);
+  assert.equal(app.rooms.get("mineral-town").size, 1);
+});
