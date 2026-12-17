@@ -927,6 +927,24 @@ int platform_init(void) {
     if (!ren) { fprintf(stderr, "SDL_CreateRenderer: %s\n", SDL_GetError()); return 1; }
     tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, 1024 * up, 512 * up);
     if (g_cfg.fullscreen) { SDL_SetWindowFullscreen(win, SDL_WINDOW_FULLSCREEN_DESKTOP); fullscreen = 1; }
+#ifdef __ANDROID__
+    /* Use the real landscape drawable ratio (e.g. 19.5:9 or 20:9), not a
+     * guessed 16:9 ratio. The GTE is configured later in main.c from these
+     * values, before the game starts rendering. */
+    {
+        int drawable_w = 0, drawable_h = 0;
+        SDL_GetRendererOutputSize(ren, &drawable_w, &drawable_h);
+        if (drawable_w > 0 && drawable_h > 0 &&
+            (int64_t)drawable_w * 3 > (int64_t)drawable_h * 4) {
+            const int ratio_h = 1000;
+            g_cfg.ws_w = (int)(((int64_t)drawable_w * ratio_h + drawable_h / 2) / drawable_h);
+            g_cfg.ws_h = ratio_h;
+            LOGI("Android fullscreen aspect %d:%d", g_cfg.ws_w, g_cfg.ws_h);
+        } else {
+            LOGW("Android drawable is not landscape; keeping 16:9 widescreen fallback");
+        }
+    }
+#endif
 
     open_audio();
 
