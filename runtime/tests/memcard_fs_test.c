@@ -46,6 +46,10 @@ int main(void) {
     CHECK(!memcard_load(2, "invalid.mcd"));
     CHECK(!memcard_load(0, NULL));
     CHECK(!memcard_load(0, ""));
+    CHECK(memcard_data(-1) == NULL);
+    CHECK(memcard_data(2) == NULL);
+    memcard_mark_dirty(-1);
+    memcard_mark_dirty(2);
     char oversized_path[1200];
     memset(oversized_path, 'x', sizeof oversized_path - 1);
     oversized_path[sizeof oversized_path - 1] = '\0';
