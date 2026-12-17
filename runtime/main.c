@@ -15,8 +15,9 @@
 #endif
 #ifdef HMBTN_VULKAN
 #include "vk/vk_renderer.h"
-#include "crt_params.h"
 #endif
+/* CRT option metadata is also used by the shared config parser on non-Vulkan builds. */
+#include "crt_params.h"
 #include <stdarg.h>
 #include <time.h>
 #include <ctype.h>
