@@ -33,7 +33,7 @@ typedef struct { SDL_FingerID id; uint16_t buttons; float x, y; } TouchPadFinger
 static TouchPadFinger touch_fingers[10];
 static uint16_t touch_pad_buttons;
 
-static uint16_t touch_map(float x, float y) {
+static uint16_t touch_map(float x, float y, uint16_t previous) {
     int w = 0, h = 0;
     SDL_GetWindowSize(win, &w, &h);
     if (w <= 0 || h <= 0) return 0;
@@ -59,17 +59,20 @@ static uint16_t touch_map(float x, float y) {
     if (px >= sel.x && px <= sel.x+sel.w && py >= sel.y && py <= sel.y+sel.h) return PAD_SELECT;
     if (px >= sta.x && px <= sta.x+sta.w && py >= sta.y && py <= sta.y+sta.h) return PAD_START;
 
-    /* Analog stick: circular hit area with an inner dead zone and 8-way directions. */
-    int acx = w/6, acy = h*3/4, ar = s*13/10;
+    /* Virtual stick: digital PS1 pad input with hysteresis. The wider release
+     * threshold prevents rapid direction toggling when a thumb jitters near center. */
+    int acx = w/6, acy = h*3/4, ar = s*15/10;
     float dx = px - acx, dy = py - acy;
     float d2 = dx*dx + dy*dy;
     if (d2 <= (float)ar*ar) {
-        float dead = (float)s * 0.24f;
-        if (d2 < dead*dead) return 0;
-        float ax = fabsf(dx), ay = fabsf(dy);
+        const float engage = (float)s * 0.36f;
+        const float release = (float)s * 0.25f;
+        uint16_t dirs = previous & (PAD_UP | PAD_DOWN | PAD_LEFT | PAD_RIGHT);
         uint16_t b = 0;
-        if (ax > ay * 0.42f) b |= dx < 0 ? PAD_LEFT : PAD_RIGHT;
-        if (ay > ax * 0.42f) b |= dy < 0 ? PAD_UP : PAD_DOWN;
+        if (dx < -engage || ((dirs & PAD_LEFT) && dx < -release)) b |= PAD_LEFT;
+        if (dx >  engage || ((dirs & PAD_RIGHT) && dx >  release)) b |= PAD_RIGHT;
+        if (dy < -engage || ((dirs & PAD_UP) && dy < -release)) b |= PAD_UP;
+        if (dy >  engage || ((dirs & PAD_DOWN) && dy >  release)) b |= PAD_DOWN;
         return b;
     }
 
@@ -101,7 +104,7 @@ static void touch_update(const SDL_TouchFingerEvent *ev, int released) {
         touch_fingers[slot].id = ev->fingerId;
         touch_fingers[slot].x = ev->x;
         touch_fingers[slot].y = ev->y;
-        touch_fingers[slot].buttons = touch_map(ev->x, ev->y);
+        touch_fingers[slot].buttons = touch_map(ev->x, ev->y, touch_fingers[slot].buttons);
     }
     touch_pad_buttons = 0;
     for (int i = 0; i < 10; i++) touch_pad_buttons |= touch_fingers[i].buttons;
