@@ -121,7 +121,10 @@ public class HMBTNActivity extends SDLActivity {
         }
         if (!MessageDigest.isEqual(expectedHash, sha256(target))) {
             target.delete();
-            if (backup.exists()) backup.renameTo(target);
+            if (backup.exists() && !backup.renameTo(target)) {
+                throw new Exception("Verifikasi data baru gagal; data lama masih tersimpan di: "
+                    + backup.getAbsolutePath());
+            }
             throw new Exception("Data game hasil pemasangan tidak lolos verifikasi SHA-256");
         }
         if (backup.exists() && !backup.delete()) {
