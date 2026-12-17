@@ -199,6 +199,12 @@ def main():
         last = (r.stdout.strip().splitlines() or [''])[-1]
         print('%-16s %s  %s' % (name, 'ok  ' if r.returncode == 0 else 'FAIL', last))
         if r.returncode:
+            # Preserve individual CHECK failures in CI logs; the final summary alone
+            # is insufficient to diagnose which filesystem invariant regressed.
+            if r.stdout.strip():
+                print(r.stdout.rstrip())
+            if r.stderr.strip():
+                print(r.stderr.rstrip(), file=sys.stderr)
             failed.append(name)
     if failed:
         sys.exit('failed: ' + ', '.join(failed))
