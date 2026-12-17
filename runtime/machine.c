@@ -315,10 +315,8 @@ void machine_farm_frame(CPU *c) {
     farm_ran[g_machine] = 1;
     /* g_ram is the active machine image here. Only machine 0 owns the primary player farm;
      * machine 1 is farmer two and must never overwrite the network-facing snapshot. */
-    if (g_machine == 0 && !g_machine_probe) {
+    if (g_machine == 0 && !g_machine_probe)
         btn_farm_snapshot_publish(g_ram, sizeof g_ram);
-        btn_player_position_publish(g_ram, sizeof g_ram);
-    }
     if (g_machine == 1) {
         if (second != PARKING && !join_asked) return;
         /* parked here: the game's part of the chain is what lies above second_main */
@@ -409,6 +407,9 @@ void machine_farm_frame(CPU *c) {
 
 int machine_vblank(void) {
     if (!started) return 0;
+    /* VBlank is the scene-independent primary-machine sampling point: farm, town and interiors. */
+    if (g_machine == 0 && !g_machine_probe && !g_view2_run)
+        btn_player_position_publish(g_ram, sizeof g_ram);
     if (g_machine == 0 && second == PARKED) return 0;     /* the first goes on alone */
     if (g_machine == 0 && second == RESUMED) second = RUNS;
     if (g_machine == 0) {
