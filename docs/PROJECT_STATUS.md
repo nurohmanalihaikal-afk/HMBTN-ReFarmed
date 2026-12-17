@@ -41,7 +41,9 @@ Required work, in order:
 - Android SDL2 integration, virtual controls, app-private storage path and Android game-data import exist.
 - User confirms in-game save and load work.
 - User confirms tools, shops, audio playback and basic NPC interaction work in the current solo game.
-- These confirmations establish basic functionality only; progression depth, force-close/relaunch persistence, Indonesian localization, lifecycle and long-session stability remain unverified.
+- Screenshots supplied 2026-12-17 visibly confirm Indonesian dialogue, NPC conversations, blacksmith/shop scenes and shop item/price menus. This verifies those displayed screens, not every text string in the game.
+- Screenshot review found a concrete UI issue: the upper-right R1/R2 touch buttons overlap the in-game clock/date/weather HUD in town/shop scenes. This should be fixed without moving or shrinking the already working left analog and face-button cluster.
+- These confirmations establish basic functionality only; progression depth, force-close/relaunch persistence, full localization coverage, lifecycle and long-session stability remain unverified.
 - Do not repeat completed controller/layout work unless a new reproducible defect is reported.
 
 - Audited Android memory-card storage: the runtime attempts the executable folder first, then falls back to SDL_GetPrefPath app-private storage when that folder is read-only. Memory cards are stored as `card1.mcd`, `card1_2.mcd` ... with selected bank in `card_bank.txt`.
@@ -64,7 +66,7 @@ Required work, in order:
 - Never commit or publicly distribute disc images, generated copyrighted game source, game data packs or APKs containing proprietary game data.
 
 ## Immediate next task
-Continue offline solo acceptance testing from the already working gameplay systems. Prioritize the full farming/day progression loop, then seasonal calendar/festivals and NPC relationship/schedule progression. Record only reproducible defects and fix them in small commits. In parallel, verify Indonesian localization and save persistence after force-close/relaunch. Do not restart basic tool/shop/audio/NPC/controller checks, and do not activate networking.
+First inspect and correct the Android touch-button layout so R1/R2 no longer obscure the upper-right in-game HUD; preserve all confirmed working controls and verify on the user's POCO X7 Pro before claiming the fix. Then continue offline solo acceptance testing: full farming/day progression, seasonal calendar/festivals and NPC relationship/schedule progression. In parallel, check Indonesian localization coverage and save persistence after force-close/relaunch. Do not restart basic tool/shop/audio/NPC/controller checks, and do not activate networking.
 
 ## Working discipline
 - One phase at a time; offline single-player first, MMO second.
