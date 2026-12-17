@@ -13,7 +13,7 @@ npm test
 npm start
 ```
 
-Prototype limits can be tuned with `MAX_PLAYERS_PER_ROOM`, `MAX_ROOMS`, and `MAX_CONNECTIONS`. Raising them does not make this single-process prototype production-ready.
+Prototype limits can be tuned with `MAX_PLAYERS_PER_ROOM`, `MAX_ROOMS`, `MAX_CONNECTIONS`, and `INTEREST_RADIUS` (default 1,200 generic world units). Raising them does not make this single-process prototype production-ready.
 
 Set `PORT` to change the listening port. The browser test client is served at `/`, health is available at `/health`, and WebSocket uses the same port.
 
@@ -31,7 +31,7 @@ Events include `joined`, `player_joined`, `player_left`, `player_moved`, `chat`,
 ## Safety baseline added
 
 - Message payload capped at 8 KiB.
-- Outbound WebSocket queues are bounded: a client buffered above 256 KiB is disconnected with code `1013` instead of allowing unbounded per-client backlog.
+- Player movement uses prototype proximity interest filtering: only nearby peers receive movement updates; entering/leaving the configured radius emits visibility events. The radius is generic until mapped to actual BTN scene coordinates.\n- Outbound WebSocket queues are bounded: a client buffered above 256 KiB is disconnected with code `1013` instead of allowing unbounded per-client backlog.
 - Every client message is protocol-versioned; unsupported versions are rejected before state changes.
 - Player names and chat text are length-limited and control characters are removed.
 - Movement coordinates are checked for finite values and bounded range.
@@ -42,7 +42,7 @@ Events include `joined`, `player_joined`, `player_left`, `player_moved`, `chat`,
 - The process has a configurable connection safety ceiling (default 2,000, hard maximum 10,000); excess sockets receive `SERVER_BUSY` and are closed.
 - `/health` reports live connection count and configured process ceiling; these are diagnostics, not capacity guarantees.
 - A rejected room switch leaves the player in their existing room; capacity checks happen before membership changes.
-- `npm test` runs automated tests for health, two-client presence/movement/chat, protocol validation, room limits, failed room-switch preservation process connection admission and slow-consumer backpressure.
+- `npm test` runs automated tests for health, two-client presence/movement/chat, protocol validation, room limits, failed room-switch preservation process connection admission slow-consumer backpressure and proximity interest filtering.
 
 These are baseline protections, not production anti-cheat or a claim of MMO scalability.
 
@@ -56,7 +56,7 @@ Open the server root URL on two devices, enter the same room name, and press **M
 - No account authentication, database, durable player/farm saves, moderation, TLS termination or production anti-cheat.
 - Coordinates are generic test coordinates, not Harvest Moon scene coordinates.
 - No Android WebSocket client is integrated yet.
-- No remote farmer avatars are rendered in the native game.
+- No remote farmer avatars are rendered in the native game. The current proximity radius uses generic test coordinates and is not yet calibrated to BTN maps.
 - The prototype is single-process and capped. It is not suitable for hundreds/thousands of concurrent users.
 
 ## MMO target and next engineering work
