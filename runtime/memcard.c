@@ -3,6 +3,11 @@
 #include "text_pt.h"
 #include <errno.h>
 #include <string.h>
+#ifdef _WIN32
+#include <io.h>
+#else
+#include <unistd.h>
+#endif
 
 static uint8_t card[2][0x20000];
 static char card_path[2][1024];
@@ -80,10 +85,15 @@ void memcard_flush(void) {
         if (!f) { LOGE("cannot write memory card %s", tmp); continue; }
         size_t written = fwrite(card[s], 1, 0x20000, f);
         int flush_error = fflush(f);
+#ifdef _WIN32
+        int sync_error = _commit(_fileno(f));
+#else
+        int sync_error = fsync(fileno(f));
+#endif
         int close_error = fclose(f);
-        if (written != 0x20000 || flush_error != 0 || close_error != 0) {
-            LOGE("incomplete memory card write %s (%zu/%u bytes)", tmp,
-                 written, (unsigned)0x20000);
+        if (written != 0x20000 || flush_error != 0 || sync_error != 0 || close_error != 0) {
+            LOGE("incomplete or unsynced memory card write %s (%zu/%u bytes)",
+                 tmp, written, (unsigned)0x20000);
             remove(tmp);
             continue;
         }
