@@ -1,0 +1,103 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const WebSocket = require("ws");
+const { createAppServer } = require("../src/index");
+
+async function startServer(options = {}) {
+  const app = createAppServer({ port: 0, ...options });
+  await new Promise((resolve) => app.server.listen(0, "127.0.0.1", resolve));
+  const address = app.server.address();
+  return { app, url: `ws://127.0.0.1:${address.port}`, http: `http://127.0.0.1:${address.port}` };
+}
+
+function connect(url) {
+  const ws = new WebSocket(url);
+  return new Promise((resolve, reject) => {
+    ws.once("open", () => resolve(ws));
+    ws.once("error", reject);
+  });
+}
+
+function nextMessage(ws, expectedType) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      cleanup();
+      reject(new Error(`Timed out waiting for ${expectedType}`));
+    }, 3000);
+    const onMessage = (raw) => {
+      const message = JSON.parse(raw.toString());
+      if (message.type !== expectedType) return;
+      cleanup();
+      resolve(message);
+    };
+    const cleanup = () => {
+      clearTimeout(timer);
+      ws.off("message", onMessage);
+    };
+    ws.on("message", onMessage);
+  });
+}
+
+async function join(ws, room, name) {
+  const response = nextMessage(ws, "joined");
+  ws.send(JSON.stringify({ type: "join", room, name }));
+  return response;
+}
+
+test("health endpoint reports prototype status and live counts", async (t) => {
+  const { app, http } = await startServer();
+  t.after(() => app.close());
+  const response = await fetch(`${http}/health`);
+  assert.equal(response.status, 200);
+  const health = await response.json();
+  assert.equal(health.ok, true);
+  assert.equal(health.productionMmo, false);
+  assert.equal(health.players, 0);
+});
+
+test("two clients share presence, movement and chat in a room", async (t) => {
+  const { app, url } = await startServer();
+  t.after(() => app.close());
+  const a = await connect(url);
+  const b = await connect(url);
+  t.after(() => { a.terminate(); b.terminate(); });
+
+  const joinedA = await join(a, "mineral-town", "Farmer A");
+  assert.equal(joinedA.players.length, 1);
+
+  const peerJoined = nextMessage(a, "player_joined");
+  const joinedB = await join(b, "mineral-town", "Farmer B");
+  assert.equal(joinedB.players.length, 2);
+  assert.equal((await peerJoined).player.name, "Farmer B");
+
+  const moved = nextMessage(b, "player_moved");
+  a.send(JSON.stringify({ type: "move", x: 12, y: 8, direction: "right" }));
+  const movement = await moved;
+  assert.equal(movement.player.x, 12);
+  assert.equal(movement.player.y, 8);
+  assert.equal(movement.player.direction, "right");
+
+  const chat = nextMessage(b, "chat");
+  a.send(JSON.stringify({ type: "chat", text: "Halo Mineral Town!" }));
+  const message = await chat;
+  assert.equal(message.name, "Farmer A");
+  assert.equal(message.text, "Halo Mineral Town!");
+});
+
+test("room cap rejects the next player without evicting current players", async (t) => {
+  const { app, url } = await startServer({ maxPlayersPerRoom: 2 });
+  t.after(() => app.close());
+  const a = await connect(url);
+  const b = await connect(url);
+  const c = await connect(url);
+  t.after(() => { a.terminate(); b.terminate(); c.terminate(); });
+
+  await join(a, "town", "A");
+  await join(b, "town", "B");
+  const rejected = nextMessage(c, "error");
+  c.send(JSON.stringify({ type: "join", room: "town", name: "C" }));
+  assert.equal((await rejected).code, "ROOM_FULL");
+  assert.equal(app.rooms.get("town").size, 2);
+});
