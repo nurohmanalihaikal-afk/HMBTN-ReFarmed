@@ -51,12 +51,15 @@ int main(void) {
     oversized_path[sizeof oversized_path - 1] = '\\0';
     CHECK(!memcard_load(0, oversized_path));
 
-    /* A damaged/truncated existing card must be preserved before a replacement is formatted. */
+    /* Damaged cards are preserved, and an earlier recovery image must not be overwritten. */
+    FILE *prior_recovery = fopen("damaged_card.mcd.corrupt", "wb");
+    CHECK(prior_recovery != NULL);
+    if (prior_recovery) { fputs("older-recovery", prior_recovery); fclose(prior_recovery); }
     FILE *damaged = fopen("damaged_card.mcd", "wb");
     CHECK(damaged != NULL);
     if (damaged) { fputs("recoverable-fragment", damaged); fclose(damaged); }
     memcard_load(1, "damaged_card.mcd");
-    FILE *recovery = fopen("damaged_card.mcd.corrupt", "rb");
+    FILE *recovery = fopen("damaged_card.mcd.corrupt.1", "rb");
     char fragment[32] = {0};
     CHECK(recovery != NULL);
     if (recovery) { fread(fragment, 1, sizeof fragment - 1, recovery); fclose(recovery); }
@@ -69,8 +72,14 @@ int main(void) {
         fclose(replacement);
     }
     CHECK(replacement_header[0] == 'M' && replacement_header[1] == 'C');
+    FILE *prior_check = fopen("damaged_card.mcd.corrupt", "rb");
+    memset(fragment, 0, sizeof fragment);
+    CHECK(prior_check != NULL);
+    if (prior_check) { fread(fragment, 1, sizeof fragment - 1, prior_check); fclose(prior_check); }
+    CHECK(!strcmp(fragment, "older-recovery"));
     remove("damaged_card.mcd");
     remove("damaged_card.mcd.corrupt");
+    remove("damaged_card.mcd.corrupt.1");
 
     remove("test_card.mcd");
     memcard_load(0, "test_card.mcd");
