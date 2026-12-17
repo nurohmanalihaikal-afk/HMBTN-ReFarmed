@@ -12,6 +12,10 @@ import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 
 import java.util.concurrent.TimeUnit;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
 
 import okhttp3.OkHttpClient;
@@ -130,13 +134,27 @@ public final class HMBTNNetwork {
      * Little-endian native snapshot: u16 count, then 68-byte records:
      * id[36], name[20], x[i32], z[i32], direction[u8], reserved[3].
      */
-    public byte[] getVisiblePlayersBinary() {
-        int count = Math.min(64, visiblePlayers.size());
+    public byte[] getVisiblePlayersBinary(int localX, int localZ) {
+        // Render the nearest farmers first so the native 16-avatar draw budget does not
+        // depend on ConcurrentHashMap iteration order when a busy zone has >16 players.
+        List<JSONObject> ordered = new ArrayList<>(visiblePlayers.values());
+        Collections.sort(ordered, new Comparator<JSONObject>() {
+            @Override public int compare(JSONObject a, JSONObject b) {
+                long adx = (long)a.optInt("x", 0) - localX;
+                long adz = (long)a.optInt("y", 0) - localZ;
+                long bdx = (long)b.optInt("x", 0) - localX;
+                long bdz = (long)b.optInt("y", 0) - localZ;
+                long da = adx * adx + adz * adz;
+                long db = bdx * bdx + bdz * bdz;
+                if (da != db) return Long.compare(da, db);
+                return a.optString("id", "").compareTo(b.optString("id", ""));
+            }
+        });
+        int count = Math.min(64, ordered.size());
         ByteBuffer buffer = ByteBuffer.allocate(2 + count * 68).order(ByteOrder.LITTLE_ENDIAN);
         buffer.putShort((short)count);
-        int written = 0;
-        for (JSONObject player : visiblePlayers.values()) {
-            if (written >= count) break;
+        for (int i = 0; i < count; i++) {
+            JSONObject player = ordered.get(i);
             putFixed(buffer, player.optString("id", ""), 36, StandardCharsets.US_ASCII);
             putFixed(buffer, player.optString("name", "Farmer"), 20, StandardCharsets.UTF_8);
             buffer.putInt(player.optInt("x", 0));
@@ -146,13 +164,8 @@ public final class HMBTNNetwork {
                 "down".equals(direction) ? 1 : "left".equals(direction) ? 2 : 3;
             buffer.put((byte)directionCode);
             buffer.put((byte)0).put((byte)0).put((byte)0);
-            written++;
         }
-        if (written == count) return buffer.array();
-        ByteBuffer exact = ByteBuffer.allocate(2 + written * 68).order(ByteOrder.LITTLE_ENDIAN);
-        exact.putShort((short)written);
-        exact.put(buffer.array(), 2, written * 68);
-        return exact.array();
+        return buffer.array();
     }
 
     private static void putFixed(ByteBuffer buffer, String value, int width,
