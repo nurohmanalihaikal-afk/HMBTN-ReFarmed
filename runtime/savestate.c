@@ -248,7 +248,13 @@ static int read_state(int s, Head *h) {
         else if (strncmp(e.name, part[i].name, sizeof e.name) || e.n != part[i].n) st = SS_OTHER;
     }
     if (st == SS_NONE && fread(buf, 1, total, f) != total) st = SS_ERROR;
-    fclose(f);
+    /* A valid slot is exactly one header, its part table, and the complete state payload.
+     * Reject truncated files, trailing garbage, and read/close errors before touching the machine. */
+    if (st == SS_NONE) {
+        int extra = fgetc(f);
+        if (extra != EOF || ferror(f)) st = SS_ERROR;
+    }
+    if (fclose(f) != 0 && st == SS_NONE) st = SS_ERROR;
     for (int i = 0; i < nparts && st == SS_NONE && h->lang < 0; i++)
         if (part[i].p == (void *)g_ram && memcmp(buf + part[i].off + CODE_LO, g_ram + CODE_LO, CODE_HI - CODE_LO))
             st = SS_OTHER;
