@@ -40,7 +40,8 @@ This is an MMO-scale target. It is not merely an offline Android port, a two-pla
 - Added baseline input protections: payload cap, sanitized/limited names and chat, bounded coordinates, movement/chat rate limits, and explicit prototype room cap.
 - Added Node built-in test suite for health, two-client presence/movement/chat, and room-cap behavior (`cd server && npm test`).
 - Added GitHub Actions workflow to run the server tests when server files change.
-- These changes harden the prototype only. The tests still need a successful CI run; no MMO scaling or Android game integration is claimed.
+- GitHub Actions run #2 passed for commit `4abdbd242658f1d4df679a6b29bfe1ab1454edf3` (realtime server tests). The tests cover the prototype protocol only; no MMO scaling or Android game integration is claimed.
+- Audited Android networking: manifest already has INTERNET permission; HMBTNActivity extends SDLActivity; no existing WebSocket/SDL_net/libcurl client was found. Selected an OkHttp Java WebSocket bridge called through JNI, with native-thread event queue. See `docs/ANDROID_NETWORK_INTEGRATION.md`.
 
 ## Actual multiplayer baseline
 - `server/` is only a browser-based WebSocket prototype with in-memory rooms, simple presence/movement/chat.
