@@ -4,6 +4,7 @@
 
 #include "farm_snapshot.h"
 #include "player_snapshot.h"
+#include "remote_players.h"
 
 #define SNAPSHOT_HEADER_BYTES 12u
 #define SNAPSHOT_RECORD_BYTES 11u
@@ -71,4 +72,19 @@ Java_org_hmbtn_refarmed_HMBTNActivity_nativeReadPlayerPosition(JNIEnv *env, jcla
     if (!result) return NULL;
     (*env)->SetIntArrayRegion(env, result, 0, 3, values);
     return result;
+}
+
+JNIEXPORT void JNICALL
+Java_org_hmbtn_refarmed_HMBTNActivity_nativeSetRemotePlayers(JNIEnv *env, jclass clazz, jbyteArray data) {
+    (void)clazz;
+    if (!data) {
+        btn_remote_players_publish(NULL, 0);
+        return;
+    }
+    jsize size = (*env)->GetArrayLength(env, data);
+    if (size < 2 || size > 2 + BTN_REMOTE_PLAYERS_MAX * 68) return;
+    jbyte *bytes = (*env)->GetByteArrayElements(env, data, NULL);
+    if (!bytes) return;
+    btn_remote_players_publish((const uint8_t *)bytes, (size_t)size);
+    (*env)->ReleaseByteArrayElements(env, data, bytes, JNI_ABORT);
 }
