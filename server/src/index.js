@@ -289,7 +289,7 @@ function createAppServer(options = {}) {
 
       // Revocation must take effect for already-connected sockets, not only
       // when a client attempts its next join.
-      if (requireSession && ws.session && Date.now() - ws.lastSessionCheckAt >= 30000) {
+      if (requireSession && ws.session && (sessionRegistry || Date.now() - ws.lastSessionCheckAt >= 30000)) {
         const stillValid = authService
           ? await authService.authenticate(ws.sessionToken)
           : sessionRegistry.resolve(ws.sessionToken);
