@@ -119,6 +119,27 @@ def marks_machine_state():
     return ''
 
 
+def interaction_machine_state():
+    """Keep pending fridge and outfit interactions paired with their machine/save state."""
+    machine = open(os.path.join(RT, 'machine.c'), encoding='utf-8').read()
+    specs = (
+        ('fridge.c', 'fridge_machine', ('advert_text', 'offer_text', 'zack_on', 'advert_seen_day'),
+         'fridge_machine(add);'),
+        ('outfit.c', 'outfit_machine', ('shop', 'pick', 'field_at', 'pad_was'),
+         'outfit_machine(add);'),
+    )
+    for filename, function, variables, call in specs:
+        src = open(os.path.join(RT, filename), encoding='utf-8').read()
+        start = src.find('void ' + function + '(MachineAdd add)')
+        end = src.find('\n}', start)
+        body = src[start:end]
+        if start < 0 or end < 0 or any('&' + name not in body for name in variables):
+            return filename + ' interaction state must be registered for snapshots'
+        if call not in machine[machine.find('void machine_parts'):]:
+            return filename + ' interaction state must be included in machine snapshots'
+    return ''
+
+
 def savestate_durable_write():
     """Require save-state replacement to preserve the previous slot until a synced temp is ready."""
     src = open(os.path.join(RT, 'savestate.c'), encoding='utf-8').read()
@@ -315,6 +336,11 @@ def main():
                             durable_problem or 'card image is synced before replacement'))
     if durable_problem:
         failed.append('memcard_durable')
+    interaction_state_problem = interaction_machine_state()
+    print('%-16s %s  %s' % ('interaction_state', 'FAIL' if interaction_state_problem else 'ok  ',
+                            interaction_state_problem or 'fridge and outfit interaction state included'))
+    if interaction_state_problem:
+        failed.append('interaction_state')
     marks_state_problem = marks_machine_state()
     print('%-16s %s  %s' % ('marks_state', 'FAIL' if marks_state_problem else 'ok  ',
                             marks_state_problem or 'daily horse-care state included in snapshots'))
