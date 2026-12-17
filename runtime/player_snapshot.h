@@ -6,7 +6,6 @@
 typedef struct {
     uint32_t map_id;
     int32_t x;
-    int32_t y;
     int32_t z;
     uint64_t generation;
 } BtnPlayerPosition;
