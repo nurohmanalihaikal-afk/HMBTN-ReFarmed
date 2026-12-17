@@ -88,6 +88,28 @@ def memcard_durable_write():
 
 
 
+
+def savestate_durable_write():
+    """Require save-state replacement to preserve the previous slot until a synced temp is ready."""
+    src = open(os.path.join(RT, 'savestate.c'), encoding='utf-8').read()
+    start = src.find('static int write_state(')
+    end = src.find('\n/* the state in slot s', start)
+    body = src[start:end]
+    required = ('fflush(f)', '_commit(_fileno(f))', 'fsync(fileno(f))',
+                'fclose(f)', 'MoveFileExA(tmp, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)',
+                'rename(tmp, path)', 'fsync(dir_fd)')
+    if start < 0 or end < 0 or any(token not in body for token in required):
+        return 'save-state writes must sync the temporary file before replacing the slot'
+    if not (body.find('fflush(f)') < body.find('fclose(f)') <
+            body.find('rename(tmp, path)')):
+        return 'save-state replacement must follow flush and close'
+    if 'remove(path)' in body:
+        return 'save-state replacement must not delete the previous slot first'
+    if not (body.find('rename(tmp, path)') < body.find('fsync(dir_fd)')):
+        return 'POSIX save-state replacement must sync its containing directory'
+    return ''
+
+
 def shipbin_menu_indices():
     """Reject malformed menu slots/pages before resolving a cabinet entry."""
     src = open(os.path.join(RT, 'shipbin.c'), encoding='utf-8').read()
@@ -253,6 +275,11 @@ def main():
                             durable_problem or 'card image is synced before replacement'))
     if durable_problem:
         failed.append('memcard_durable')
+    state_problem = savestate_durable_write()
+    print('%-16s %s  %s' % ('savestate_durable', 'FAIL' if state_problem else 'ok  ',
+                            state_problem or 'slot replacement is synced and preserves prior state'))
+    if state_problem:
+        failed.append('savestate_durable')
     shipbin_problem = shipbin_menu_indices()
     print('%-16s %s  %s' % ('shipbin_indices', 'FAIL' if shipbin_problem else 'ok  ',
                             shipbin_problem or 'menu slot/page bounds checked before lookup'))
