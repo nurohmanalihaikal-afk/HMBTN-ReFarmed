@@ -23,6 +23,7 @@
  * --mirror-park F / --mirror-resume F (testing): park at the first farm's frame after frame F,
  * take it up again at the first after the other F; the comparison goes on after that. */
 #include "psx.h"
+#include "farm_snapshot.h"
 #include "gpu.h"
 #include "gte.h"
 #include "machine_thread.h"
@@ -311,6 +312,10 @@ void machine_farm_frame(CPU *c) {
     (void)c;
     if (!started || g_view2_run) return;    /* not the second window's run of the frame (p2view.c) */
     farm_ran[g_machine] = 1;
+    /* g_ram is the active machine image here. Only machine 0 owns the primary player farm;
+     * machine 1 is farmer two and must never overwrite the network-facing snapshot. */
+    if (g_machine == 0 && !g_machine_probe)
+        btn_farm_snapshot_publish(g_ram, sizeof g_ram);
     if (g_machine == 1) {
         if (second != PARKING && !join_asked) return;
         /* parked here: the game's part of the chain is what lies above second_main */
