@@ -441,9 +441,11 @@ def posix_machine_scheduler():
         'machine_thread_switch(0)',
         'machine_thread_finished()',
         'chain_matches = n > chain_n',
+        'HMBTN_POSIX_MACHINE_WORKER_EXPERIMENTAL',
+        'POSIX backend disabled until SDL main-thread handoff is implemented',
     )
     if any(token not in machine for token in required_machine):
-        return 'machine.c must use the POSIX worker at startup, both handoffs and stack matching'
+        return 'machine.c must retain the POSIX prototype but gate activation until SDL is main-thread safe'
     required_worker = (
         'pthread_create(&worker, &attr, worker_main, NULL)',
         'pthread_cond_wait(&changed, &lock)',
