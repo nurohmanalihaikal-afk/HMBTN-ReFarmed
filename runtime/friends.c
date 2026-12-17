@@ -625,6 +625,10 @@ static char bday_names[3][8][32];
 
 /* A birthday event may be between its text request and text load when a state is saved. */
 void friends_machine(MachineAdd add) {
+    add("friends_page_top", top, sizeof top);
+    add("friends_page_sel", sel, sizeof sel);
+    add("friends_page_here", here, sizeof here);
+    add("friends_face_loaded", face_loaded, sizeof face_loaded);
     add("friends_bday_n", bday_n, sizeof bday_n);
     add("friends_bday_alone", bday_alone, sizeof bday_alone);
     add("friends_bday_names", bday_names, sizeof bday_names);
