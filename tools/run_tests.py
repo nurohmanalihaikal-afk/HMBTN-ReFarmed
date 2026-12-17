@@ -75,6 +75,9 @@ def memcard_durable_write():
     if not (body.find('rename(tmp, card_path[s])') < body.find('fsync(dir_fd)') <
             body.find('card_dirty[s] = false')):
         return 'memory-card dirty state must clear only after directory sync'
+    if ('MoveFileExA(tmp, card_path[s], MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)'
+            not in body):
+        return 'Windows memory-card replacement must preserve the old image on failure'
     return ''
 
 
