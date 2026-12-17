@@ -25,8 +25,11 @@
 #include "psx.h"
 #include "gpu.h"
 #include "gte.h"
+#include "machine_thread.h"
 #ifdef _WIN32
 #include <windows.h>
+#else
+#include <unwind.h>
 #endif
 
 int g_machine;
@@ -101,6 +104,49 @@ static void *chain[CHAIN];               /* the native return addresses under th
 static int chain_n;                      /* ... the game's part of them (above the fiber's start) */
 #ifdef _WIN32
 static void *fiber[2];
+#endif
+
+static void second_entry(void) {
+    boot_fn();
+    fatal("the second machine's game returned");
+}
+
+#ifdef _WIN32
+static void CALLBACK second_main(void *arg) {
+    (void)arg;
+    second_entry();
+}
+static inline __attribute__((always_inline)) int capture(void **out) {
+    return RtlCaptureStackBackTrace(1, CHAIN, out, NULL);
+}
+static inline __attribute__((always_inline)) int chain_same(void) {
+    void *t[CHAIN];
+    int n = capture(t);
+    return n >= chain_n && !memcmp(t, chain, (size_t)chain_n * sizeof *t);
+}
+static void switch_to_first(void) { switch_to_first(); }
+static void switch_to_second(void) { switch_to_second(); }
+#else
+typedef struct { void **frames; int count; } MachineTrace;
+static _Unwind_Reason_Code machine_trace_frame(struct _Unwind_Context *context, void *arg) {
+    MachineTrace *trace = arg;
+    uintptr_t ip = (uintptr_t)_Unwind_GetIP(context);
+    if (ip && trace->count < CHAIN) trace->frames[trace->count++] = (void *)ip;
+    return trace->count < CHAIN ? _URC_NO_REASON : _URC_END_OF_STACK;
+}
+static inline __attribute__((always_inline)) int capture(void **out) {
+    MachineTrace trace = { out, 0 };
+    _Unwind_Backtrace(machine_trace_frame, &trace);
+    return trace.count;
+}
+static inline __attribute__((always_inline)) int chain_same(void) {
+    void *t[CHAIN];
+    int n = capture(t);
+    return chain_n > 0 && n > chain_n && !memcmp(t + 1, chain, (size_t)chain_n * sizeof *t);
+}
+static void second_main(void) { second_entry(); }
+static void switch_to_first(void) { machine_thread_switch(1); }
+static void switch_to_second(void) { machine_thread_switch(0); }
 #endif
 
 /* the first's GPU state into the second GPU */
@@ -208,11 +254,6 @@ void machine_init(void (*boot)(void)) {
     }
     if (g_mirror && g_split) g_mirror = 0;
     if (!g_mirror && !g_split) return;
-#ifndef _WIN32
-    LOGW("the second machine: only on Windows for now");
-    g_mirror = g_split = 0;
-    return;
-#else
     if (g_mirror && g_view2 > 0) {
         LOGW("--mirror: not with the second window");
         g_mirror = 0;
@@ -225,22 +266,23 @@ void machine_init(void (*boot)(void)) {
     if (!state[0] || !state[1] || !state[2]) fatal("machine: not enough memory");
     if (g_view2 <= 0) second_gpu();     /* else the second view set it up (p2view.c) */
     route_first = g_gpu_route;
-    /* farmers in different places: the second boots as the first and waits at the first farm's
-     * frame till farmer 2 goes through a door */
+    /* Farmers in different places: the second boots as the first and waits at the first farm's
+     * frame till farmer 2 goes through a door. */
     if (g_split) {
         second = PARKING;
-        /* till then only the second feeds the second GPU: it sends what the first does, and both
-         * feeding it mixed their drawing states (shadows came out as squares at the start) */
         g_gpu_route = 0;
     }
     save(state[1]);
     boot_fn = boot;
+#ifdef _WIN32
     fiber[0] = ConvertThreadToFiber(NULL);
     fiber[1] = CreateFiberEx(64 * 1024, 16 * 1024 * 1024, FIBER_FLAG_FLOAT_SWITCH, second_main, NULL);
     if (!fiber[0] || !fiber[1]) fatal("machine: no fiber (%lu)", (unsigned long)GetLastError());
+#else
+    if (!machine_thread_start(second_main)) fatal("machine: cannot create second-machine worker");
+#endif
     started = 1;
     LOGI("%s: a second machine runs as the first (%zu KB of state, %d parts)", g_split ? "split" : "mirror", total / 1024, nreg);
-#endif
 }
 
 static void compare(void) {
@@ -274,17 +316,22 @@ void machine_farm_frame(CPU *c) {
     (void)c;
     if (!started || g_view2_run) return;    /* not the second window's run of the frame (p2view.c) */
     farm_ran[g_machine] = 1;
-#ifdef _WIN32
     if (g_machine == 1) {
         if (second != PARKING && !join_asked) return;
         /* parked here: the game's part of the chain is what lies above second_main */
         void *t[CHAIN];
         int n = capture(t);
         chain_n = -1;
+#ifdef _WIN32
         for (int i = 0; i < n; i++)
             if ((uintptr_t)t[i] - (uintptr_t)second_main < 256) { chain_n = i; break; }
         if (chain_n < 0) fatal("machine: the second machine's stack has no start");
         memcpy(chain, t, sizeof t);
+#else
+        chain_n = n - 1;             /* skip this hook frame; compare the game's caller chain */
+        if (chain_n <= 0) fatal("machine: cannot capture second-machine call chain");
+        memcpy(chain, t + 1, (size_t)chain_n * sizeof *chain);
+#endif
         second = PARKED;
         LOGI("mirror: parked at frame %llu (%d native calls)", (unsigned long long)frame_count(), chain_n);
         save(state[1]);
@@ -348,12 +395,10 @@ void machine_farm_frame(CPU *c) {
         g_gpu_route = 0;                /* the second window shows the second machine's GPU */
         LOGI("split: farmer 2 goes through a door: the second machine is farmer 2's (frame %llu)", (unsigned long long)frame_count());
     }
-#endif
 }
 
 int machine_vblank(void) {
     if (!started) return 0;
-#ifdef _WIN32
     if (g_machine == 0 && second == PARKED) return 0;     /* the first goes on alone */
     if (g_machine == 0 && second == RESUMED) second = RUNS;
     if (g_machine == 0) {
@@ -415,9 +460,6 @@ int machine_vblank(void) {
     g_gpu_route = split || second == PARKING ? 0 : route_first;
     SwitchToFiber(fiber[0]);
     return 1;
-#else
-    return 0;
-#endif
 }
 
 static void world_init(void) {
