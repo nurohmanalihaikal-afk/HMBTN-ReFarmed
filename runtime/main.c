@@ -194,11 +194,17 @@ static bool locate_disc(void) {
             char userdir[1200], pak[1400];
             config_user_dir(userdir, sizeof userdir);
             snprintf(pak, sizeof pak, "%sHarvestMoonBTN.pak", userdir);
-            if (!file_exists(pak))
+            LOGI("Android game-data check: expected %s; exists=%d", pak, file_exists(pak));
+            if (!file_exists(pak)) {
+                fatal("Translated game data was not found.\\nExpected file:\\n%s\\n"
+                      "Check that HarvestMoonBTN.pak was installed in the app-private data folder.",
+                      pak);
+            }
+#else
+            fatal("This game was built with its text in another language and needs that disc image\\n"
+                  "(the disc-%s folder the build made), which is missing.\\n"
+                  "Build again in the launcher to make it again, or to play in English.", GAME_LANG_CODE);
 #endif
-                fatal("This game was built with its text in another language and needs that disc image\\n"
-                      "(the disc-%s folder the build made), which is missing.\\n"
-                      "Build again in the launcher to make it again, or to play in English.", GAME_LANG_CODE);
         }
     }
     if (g_cfg.disc_path[0]) {
