@@ -29,9 +29,10 @@ static SDL_Window *win;
 
 #ifdef __ANDROID__
 /* Multi-touch virtual DualShock controls. Coordinates are normalized to the SDL window. */
-typedef struct { SDL_FingerID id; uint16_t buttons; float x, y; int stick; } TouchPadFinger;
+typedef struct { SDL_FingerID id; uint16_t buttons; float x, y, start_x, start_y; int stick, gesture; } TouchPadFinger;
 static TouchPadFinger touch_fingers[10];
 static uint16_t touch_pad_buttons;
+static uint16_t touch_pulse_buttons;
 
 static int touch_is_stick(float x, float y) {
     int w = 0, h = 0;
@@ -44,6 +45,19 @@ static int touch_is_stick(float x, float y) {
 
     float radius = (float)(s * 15 / 10);
     return dx * dx + dy * dy <= radius * radius;
+}
+
+/* In the central game picture, swipes move the inventory/menu cursor and a tap
+ * confirms the highlighted entry. Physical virtual buttons remain unchanged. */
+static int touch_is_game_gesture(float x, float y) {
+    return x > 0.28f && x < 0.72f && y > 0.16f && y < 0.84f;
+}
+static uint16_t touch_gesture_map(const TouchPadFinger *finger, float x, float y) {
+    float dx = x - finger->start_x, dy = y - finger->start_y;
+    const float threshold = 0.035f;
+    if (fabsf(dx) < threshold && fabsf(dy) < threshold) return 0;
+    if (fabsf(dx) > fabsf(dy)) return dx < 0 ? PAD_LEFT : PAD_RIGHT;
+    return dy < 0 ? PAD_UP : PAD_DOWN;
 }
 
 static uint16_t touch_map(float x, float y, uint16_t previous, int stick_active) {
@@ -125,17 +139,28 @@ static void touch_update(const SDL_TouchFingerEvent *ev, int released) {
     if (slot < 0) slot = free_slot;
     if (slot < 0) return;
     if (released) {
+        if (touch_fingers[slot].gesture) {
+            uint16_t swipe = touch_gesture_map(&touch_fingers[slot], ev->x, ev->y);
+            touch_pulse_buttons |= swipe ? swipe : PAD_CROSS;
+        }
         touch_fingers[slot].id = (SDL_FingerID)-1;
         touch_fingers[slot].buttons = 0;
         touch_fingers[slot].stick = 0;
+        touch_fingers[slot].gesture = 0;
     } else {
         int is_new = touch_fingers[slot].id != ev->fingerId;
-        if (is_new) touch_fingers[slot].stick = touch_is_stick(ev->x, ev->y);
+        if (is_new) {
+            touch_fingers[slot].stick = touch_is_stick(ev->x, ev->y);
+            touch_fingers[slot].gesture = !touch_fingers[slot].stick && touch_is_game_gesture(ev->x, ev->y);
+            touch_fingers[slot].start_x = ev->x;
+            touch_fingers[slot].start_y = ev->y;
+        }
         touch_fingers[slot].id = ev->fingerId;
         touch_fingers[slot].x = ev->x;
         touch_fingers[slot].y = ev->y;
-        touch_fingers[slot].buttons = touch_map(ev->x, ev->y, touch_fingers[slot].buttons,
-                                                 touch_fingers[slot].stick);
+        touch_fingers[slot].buttons = touch_fingers[slot].gesture
+            ? touch_gesture_map(&touch_fingers[slot], ev->x, ev->y)
+            : touch_map(ev->x, ev->y, touch_fingers[slot].buttons, touch_fingers[slot].stick);
     }
     touch_pad_buttons = 0;
     for (int i = 0; i < 10; i++) touch_pad_buttons |= touch_fingers[i].buttons;
@@ -1068,7 +1093,7 @@ static bool fast_forward_held(void) {
 static uint16_t read_controllers(void) {
     uint16_t b = 0, p2 = 0;
 #ifdef __ANDROID__
-    b |= touch_pad_buttons;
+    b |= touch_pad_buttons | touch_pulse_buttons;
 #endif
     const Uint8 *ks = SDL_GetKeyboardState(NULL);
     for (int i = 0; i < 14; i++)
@@ -1893,6 +1918,9 @@ static void overlay_pause(int w, int h, int wide) {
 }
 
 void platform_frame(void) {
+#ifdef __ANDROID__
+    touch_pulse_buttons = 0;
+#endif
     uint64_t frame = frame_count();
     dump_ram(frame);
     frame_black = g_cfg.fastload && display_black();
