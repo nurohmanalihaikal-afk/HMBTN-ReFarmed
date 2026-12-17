@@ -88,6 +88,11 @@ public class HMBTNActivity extends SDLActivity {
         return multiplayer != null && multiplayer.sendChat(message);
     }
 
+    /** JSON array of nearby remote farmers, ready for the native scene renderer. */
+    public synchronized String getVisibleMultiplayerPlayersJson() {
+        return multiplayer == null ? "[]" : multiplayer.getVisiblePlayers().toString();
+    }
+
     private void startMultiplayerPositionSync() {
         stopMultiplayerPositionSync();
         trackedMapId = Integer.MIN_VALUE;
