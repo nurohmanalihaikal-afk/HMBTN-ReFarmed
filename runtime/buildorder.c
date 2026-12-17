@@ -385,4 +385,8 @@ void buildorder_machine(MachineAdd add) {
     add("buildorder_lines", lines, sizeof lines);
     add("buildorder_gh_price_orig", &gh_price_orig, sizeof gh_price_orig);
     add("buildorder_gh_price_set", &gh_price_set, sizeof gh_price_set);
+    /* Keep the original shop labels across process restarts and state loads. */
+    add("buildorder_shop_orig", shop_orig, sizeof shop_orig);
+    add("buildorder_shop_saved", &shop_saved, sizeof shop_saved);
+    add("buildorder_shop_generic", &shop_generic, sizeof shop_generic);
 }
