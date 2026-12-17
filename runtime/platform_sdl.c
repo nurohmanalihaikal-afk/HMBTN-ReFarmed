@@ -33,16 +33,16 @@ static uint16_t touch_pad_buttons;
 
 static uint16_t touch_map(float x, float y) {
     if (x < 0.39f && y > 0.48f) {
-        float dx = x - 0.19f, dy = y - 0.76f;
+        float dx = x - (1.0f / 6.0f), dy = y - 0.75f;
         uint16_t b = 0;
-        if (dx < -0.045f) b |= PAD_LEFT;
-        if (dx >  0.045f) b |= PAD_RIGHT;
-        if (dy < -0.045f) b |= PAD_UP;
-        if (dy >  0.045f) b |= PAD_DOWN;
+        if (dx < -0.025f) b |= PAD_LEFT;
+        if (dx >  0.025f) b |= PAD_RIGHT;
+        if (dy < -0.035f) b |= PAD_UP;
+        if (dy >  0.035f) b |= PAD_DOWN;
         return b;
     }
     if (x > 0.60f && y > 0.48f) {
-        float dx = x - 0.80f, dy = y - 0.72f;
+        float dx = x - (5.0f / 6.0f), dy = y - 0.75f;
         if (fabsf(dx) > fabsf(dy)) return dx > 0 ? PAD_CIRCLE : PAD_SQUARE;
         return dy > 0 ? PAD_CROSS : PAD_TRIANGLE;
     }
@@ -1322,7 +1322,7 @@ static void touch_draw_controls(int w, int h) {
     SDL_SetRenderDrawColor(ren, 245, 245, 235, 210);
     SDL_RenderDrawRect(ren, &dh); SDL_RenderDrawRect(ren, &dv);
     cx = w * 5 / 6; cy = h * 3 / 4;
-    int r = s * 2 / 3, off = s * 3 / 4;
+    int r = s * 9 / 20, off = s * 19 / 20;
     touch_fill_circle(cx, cy-off, r, PAD_TRIANGLE);
     touch_fill_circle(cx+off, cy, r, PAD_CIRCLE);
     touch_fill_circle(cx, cy+off, r, PAD_CROSS);
