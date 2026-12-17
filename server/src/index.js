@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const http = require("node:http");
 const crypto = require("node:crypto");
+const { validateFarmState } = require("./farm-domain");
 const { WebSocketServer, WebSocket } = require("ws");
 
 const DEFAULT_PORT = 8080;
@@ -145,6 +146,7 @@ function createAppServer(options = {}) {
         if (pathname === "/api/farm" && req.method === "PUT") {
           if (req.headers["content-type"]?.split(";")[0].trim() !== "application/json") return json(415, { error: "JSON_REQUIRED" });
           const body = await readJsonBody(req, 256 * 1024);
+          validateFarmState(body.farmState);
           const saved = await store.savePrivateFarm(identity.playerId, body.expectedRevision, body.farmState);
           return json(200, saved);
         }
@@ -161,7 +163,7 @@ function createAppServer(options = {}) {
         }
         return json(404, { error: "NOT_FOUND" });
       } catch (error) {
-        const status = error.code === "FARM_REVISION_CONFLICT" ? 409 : error.code === "FARM_NOT_FOUND" ? 404 : error instanceof TypeError || error instanceof RangeError ? 400 : 500;
+        const status = error.code === "FARM_REVISION_CONFLICT" ? 409 : error.code === "FARM_NOT_FOUND" ? 404 : error.code === "INVALID_FARM_STATE" || error instanceof TypeError || error instanceof RangeError ? 400 : 500;
         if (status === 500) console.error("Farm request failed:", error.message);
         return json(status, { error: status === 500 ? "FARM_SERVICE_ERROR" : error.code || "INVALID_FARM_REQUEST" });
       }
