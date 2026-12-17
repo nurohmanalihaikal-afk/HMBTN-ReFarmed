@@ -26,12 +26,18 @@
 #include "gpu.h"
 #include "overlay.h"
 void marks_state_loaded(void);  /* marks.c */
+#include <errno.h>
+#include <string.h>
 #include <time.h>
 #include <sys/stat.h>
 #ifdef _WIN32
+#include <windows.h>
+#include <io.h>
 #include <direct.h>
 #define mkdir_one(p) _mkdir(p)
 #else
+#include <fcntl.h>
+#include <unistd.h>
 #define mkdir_one(p) mkdir(p, 0755)
 #endif
 #ifdef HMBTN_VULKAN
@@ -171,12 +177,58 @@ static int write_state(int s) {
         ok = fwrite(&e, sizeof e, 1, f) == 1;
     }
     ok = ok && fwrite(buf, 1, total, f) == total;
-    ok = fclose(f) == 0 && ok;
-    if (ok) {
-        remove(path);                   /* (Windows: rename doesn't replace) */
-        ok = rename(tmp, path) == 0;
+    int flush_error = fflush(f);
+#ifdef _WIN32
+    int sync_error = _commit(_fileno(f));
+#else
+    int sync_error = fsync(fileno(f));
+#endif
+    int close_error = fclose(f);
+    ok = ok && flush_error == 0 && sync_error == 0 && close_error == 0;
+    if (!ok) {
+        LOGE("savestate: incomplete or unsynced write %s", tmp);
+        remove(tmp);
+    } else {
+#ifdef _WIN32
+        /* Replace the old slot only after the complete temporary file is durable. */
+        if (!MoveFileExA(tmp, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
+            LOGE("savestate: cannot replace %s (Windows error %lu)", path,
+                 (unsigned long)GetLastError());
+            remove(tmp);
+            ok = 0;
+        }
+#else
+        /* POSIX rename atomically replaces the old slot; never remove it first. */
+        if (rename(tmp, path) != 0) {
+            LOGE("savestate: cannot replace %s: %s", path, strerror(errno));
+            remove(tmp);
+            ok = 0;
+        } else {
+            char directory[1200];
+            snprintf(directory, sizeof directory, "%s", path);
+            char *slash = strrchr(directory, '/');
+            if (slash) {
+                if (slash == directory) slash[1] = '\\0';
+                else *slash = '\\0';
+            } else {
+                strcpy(directory, ".");
+            }
+            int dir_fd = open(directory, O_RDONLY
+#ifdef O_DIRECTORY
+                              | O_DIRECTORY
+#endif
+            );
+            if (dir_fd < 0 || fsync(dir_fd) != 0) {
+                int sync_errno = errno;
+                if (dir_fd >= 0) close(dir_fd);
+                LOGE("savestate: cannot sync directory %s: %s", directory, strerror(sync_errno));
+                ok = 0;
+            } else {
+                close(dir_fd);
+            }
+        }
+#endif
     }
-    if (!ok) remove(tmp);
     if (s >= 0) info_read[s] = 0;
     return ok;
 }
