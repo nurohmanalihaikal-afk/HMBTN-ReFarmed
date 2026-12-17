@@ -63,3 +63,14 @@ The current network representation is deliberately lossless:
 - Read snapshots only between frames at a known safe hook; do not race the emulated game thread.
 - Never let a remote packet write arbitrary guest RAM. Apply server-authorized domain commands and translate accepted results into bounded runtime updates.
 - Do not export copyrighted game assets or memory-card files as part of a server save. Only export the player's structured gameplay state.
+
+## Native raw-field exporter
+
+`runtime/farm_snapshot.c` now provides a bounded, read-only exporter for all 1,391 field records:
+
+- 1,125 main-farm cells (45 × 25).
+- 266 greenhouse cells (7 × 38), assembled from the standard 7 rows, extension rows 7–18, and wide rows 19–37.
+- Each output item carries region, x, row, and the unchanged eight raw bytes.
+- The caller must pass the exact 2 MiB RAM image belonging to the intended machine. The exporter does not read global `g_ram`, choose a machine, access JNI, or perform network I/O.
+
+`runtime/tests/farm_snapshot_test.c` checks the three greenhouse base regions, coordinate boundaries, output capacity, and invalid arguments. The exporter is compiled by the Android wildcard build, but it is not yet connected to the game-frame hook or the Java network bridge. That connection must be made only after explicitly selecting the authoritative machine and copying the snapshot at a safe game-thread handoff; it must not run from an OkHttp callback.
