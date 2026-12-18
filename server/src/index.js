@@ -163,6 +163,25 @@ function createAppServer(options = {}) {
       res.end(JSON.stringify(payload));
     };
 
+    if (pathname === "/api/players/search" && req.method === "GET") {
+      if (!authService || !options.store) return json(503, { error: "PLAYER_DIRECTORY_NOT_CONFIGURED" });
+      const bearer = /^Bearer ([A-Za-z0-9_-]{40,128})$/.exec(req.headers.authorization || "");
+      if (!bearer) return json(401, { error: "INVALID_SESSION" });
+      let identity;
+      try { identity = await authService.authenticate(bearer[1]); }
+      catch { return json(503, { error: "AUTH_SERVICE_ERROR" }); }
+      if (!identity) return json(401, { error: "INVALID_SESSION" });
+      const query = cleanText(new URL(req.url, "http://localhost").searchParams.get("q"), 24);
+      if (query.length < 2) return json(400, { error: "SEARCH_QUERY_TOO_SHORT" });
+      try {
+        const players = await options.store.searchPlayers(query, identity.playerId, 20);
+        return json(200, { players });
+      } catch (error) {
+        console.error("Player search failed:", error.message);
+        return json(503, { error: "PLAYER_DIRECTORY_UNAVAILABLE" });
+      }
+    }
+
     if (pathname.startsWith("/api/farm")) {
       if (!authService || !options.store) return json(503, { error: "FARM_SERVICE_NOT_CONFIGURED" });
       const bearer = /^Bearer ([A-Za-z0-9_-]{40,128})$/.exec(req.headers.authorization || "");
