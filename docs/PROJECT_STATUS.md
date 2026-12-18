@@ -11,6 +11,14 @@ Android-first Harvest Moon BTN ReFarmed that eventually becomes an MMO-scale sha
 
 The user has confirmed the offline phase is complete. Do not reopen offline completion or make it a blocker for online development. Preserve the existing Android build/runtime baseline while advancing the MMO backend.
 
+## MMO implementation update (2026-12-18)
+
+- Public Mineral Town directory now registers the eight agreed areas: plaza/town hall, restaurant/inn, clinic, library, blacksmith/craftspeople, beach, residents' houses and festival grounds. Legacy `town` and `mineral-town` aliases remain for compatibility.
+- Private-farm API isolation is enforced: foreign farm reads return `FARM_NOT_FOUND`; access listing is empty; grant/revoke requests return `PRIVATE_FARMS_DO_NOT_ALLOW_VISITORS`.
+- Realtime server tests now assert the complete public-zone directory and pass on the latest checked run.
+- Android Java already contains an authenticated WSS client, roster serialization and native roster polling hooks. However, no in-game account/login UI or configuration path invokes `connectMultiplayer`; no verified BTN map-ID-to-zone table is available; and remote avatar rendering in actual BTN scenes is not yet confirmed.
+- Do not claim online playability or build another APK based only on backend/documentation changes. The next blocking implementation task is a deliberate Android connection/configuration flow plus verified map-ID calibration and in-scene remote avatar rendering. A public WSS endpoint and production PostgreSQL credentials are also not configured.
+
 ## Phase 2 — MMO backend foundations (ACTIVE)
 
 Implemented in the server branch:
