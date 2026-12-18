@@ -199,6 +199,22 @@ public class HMBTNActivity extends SDLActivity {
 
         setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
         hideSystemUi();
+        String serverBase = getIntent().getStringExtra("serverBase");
+        String sessionToken = getIntent().getStringExtra("sessionToken");
+        String displayName = getIntent().getStringExtra("displayName");
+        if (serverBase != null && sessionToken != null) {
+            String wssUrl = "wss://" + serverBase.substring("https://".length()) + "/";
+            try {
+                connectMultiplayer(wssUrl, sessionToken, "town/plaza",
+                    displayName == null ? "Farmer" : displayName,
+                    new HMBTNNetwork.Listener() {
+                        @Override public void onConnected() { Log.i(TAG, "Joined MMO zone town/plaza; movement awaits verified map calibration."); }
+                        @Override public void onMessage(String message) { if (message.contains("\\"type\\":\\"error\\"")) Log.w(TAG, "MMO server event: " + message); }
+                        @Override public void onFailure(String reason) { Log.e(TAG, "MMO connection failed: " + reason); }
+                        @Override public void onClosed() { Log.i(TAG, "MMO connection closed."); }
+                    });
+            } catch (Exception e) { Log.e(TAG, "MMO setup failed", e); }
+        }
     }
 
     @Override
