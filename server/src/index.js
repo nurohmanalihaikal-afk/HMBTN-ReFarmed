@@ -233,8 +233,8 @@ function createAppServer(options = {}) {
         }
         const sharedFarmMatch = /^\/api\/farm\/([0-9a-f-]{36})$/.exec(pathname);
         if (sharedFarmMatch && req.method === "GET") {
-          const farm = await store.loadFarmForPlayer(sharedFarmMatch[1], identity.playerId);
-          return farm ? json(200, farm) : json(404, { error: "FARM_NOT_FOUND_OR_NO_ACCESS" });
+          /* Farms are private per the locked product design; no visitor access is enabled. */
+          return json(404, { error: "FARM_NOT_FOUND" });
         }
         if (pathname === "/api/farm" && req.method === "PUT") {
           if (req.headers["content-type"]?.split(";")[0].trim() !== "application/json") return json(415, { error: "JSON_REQUIRED" });
@@ -243,16 +243,11 @@ function createAppServer(options = {}) {
           const saved = await store.savePrivateFarm(identity.playerId, body.expectedRevision, body.farmState);
           return json(200, saved);
         }
-        if (pathname === "/api/farm/access" && req.method === "GET") return json(200, { access: await store.listFarmAccess(identity.playerId) });
-        if (pathname === "/api/farm/access" && req.method === "POST") {
-          const body = await readJsonBody(req);
-          const access = await store.grantFarmAccess(identity.playerId, body.playerId, body.role || "visitor", body.expiresAt || null);
-          return json(201, access);
-        }
-        if (pathname === "/api/farm/access" && req.method === "DELETE") {
-          const body = await readJsonBody(req);
-          const revoked = await store.revokeFarmAccess(identity.playerId, body.playerId);
-          return json(revoked ? 200 : 404, { revoked });
+        if (pathname === "/api/farm/access" && req.method === "GET")
+          return json(200, { access: [] });
+        if (pathname === "/api/farm/access" &&
+            (req.method === "POST" || req.method === "DELETE")) {
+          return json(403, { error: "PRIVATE_FARMS_DO_NOT_ALLOW_VISITORS" });
         }
         return json(404, { error: "NOT_FOUND" });
       } catch (error) {
