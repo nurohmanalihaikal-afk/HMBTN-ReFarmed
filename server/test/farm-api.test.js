@@ -11,6 +11,10 @@ const FARM = "22222222-2222-4222-8222-222222222222";
 async function start(t, overrides = {}) {
   const calls = [];
   const store = {
+    async getOrCreateWorldClock(worldId, initialCalendarState) {
+      calls.push(["getOrCreateWorldClock", worldId, initialCalendarState]);
+      return { world_id: worldId, calendar_state: initialCalendarState, revision: 0, updated_at: "2026-12-18T00:00:00.000Z" };
+    },
     async searchPlayers(query, excludePlayerId, limit) {
       calls.push(["searchPlayers", query, excludePlayerId, limit]);
       return [{ player_id: "33333333-3333-4333-8333-333333333333", display_name: "Farmer Two" }];
