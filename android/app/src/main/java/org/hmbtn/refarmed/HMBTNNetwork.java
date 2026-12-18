@@ -206,6 +206,18 @@ public final class HMBTNNetwork {
         return socket.send(message.toString());
     }
 
+    /** Sends a message to every authenticated player, regardless of current zone. */
+    public synchronized boolean sendGlobalChat(String text) {
+        if (socket == null || text == null || text.trim().isEmpty()) return false;
+        JSONObject message = new JSONObject();
+        try {
+            message.put("protocol", 1);
+            message.put("type", "global_chat");
+            message.put("text", text.trim());
+        } catch (Exception ignored) { return false; }
+        return socket.send(message.toString());
+    }
+
     public synchronized boolean sendChat(String text) {
         if (socket == null || text == null || text.trim().isEmpty()) return false;
         JSONObject message = new JSONObject();
