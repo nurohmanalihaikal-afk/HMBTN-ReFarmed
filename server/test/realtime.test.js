@@ -493,9 +493,9 @@ test("revoking a session disconnects its already joined farmer on the next messa
 
 
 
-test("many clients share one zone and receive nearby movement fanout", async (t) => {
-  const clientCount = 100;
-  const { app, url } = await startServer({ maxPlayersPerRoom: 128, interestRadius: 500 });
+test("256 concurrent clients share one zone and receive nearby movement fanout", async (t) => {
+  const clientCount = 256;
+  const { app, url } = await startServer({ maxPlayersPerRoom: 512, interestRadius: 500 });
   t.after(() => app.close());
   const clients = [];
   try {
