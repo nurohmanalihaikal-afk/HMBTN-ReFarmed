@@ -74,6 +74,13 @@ Valid grid bounds are the main farm (45 × 25) and greenhouse (7 × 38, includin
 
 The current API treats the owner as the only writer through the private-farm save endpoint; the editor role is recorded for the next in-game interaction layer and does not yet authorize mutation endpoints. Session TTL defaults to 24 hours. Registration/login have a per-process IP rate limit; production deployment still needs a shared rate limiter, email verification/recovery, observability, TLS/WSS termination, backup/restore drills, and real-PostgreSQL integration tests.
 
+### Shared world clock
+
+- `GET /api/world/clock` requires a valid bearer session and returns the canonical world's calendar, revision, and last update timestamp.
+- The first read idempotently creates the canonical world row at year 1, season 0, day 1, minute 360 (06:00). Later reads return the already-persisted value; they do not reset or advance time.
+- Server persistence exposes a revision-checked update operation. It validates year (1–9999), season (0–3), day (1–30), and minute-of-day (0–1439), then updates only when the caller's expected revision matches. A stale writer receives `WORLD_CLOCK_REVISION_CONFLICT`.
+- There is deliberately no player-facing write endpoint or autonomous clock scheduler yet. The game-time rate, pause rules, sleep transition, festivals, and single-writer scheduler must be specified before time advances automatically. This prevents clients from changing the shared calendar or the server from silently inventing Harvest Moon timing rules.
+
 ## Current WebSocket protocol
 
 1. Server sends `{ "type":"connected", "playerId":"...", "protocol":1 }`.
