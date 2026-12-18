@@ -53,6 +53,47 @@ test("world clock bootstrap is idempotent and returns the persisted calendar", a
   assert.equal(fake.calls.length, 2);
 });
 
+test("world clock updates use revision compare-and-swap and validate BTN calendar fields", async () => {
+  const expected = {
+    year: 1, season: 0, day: 1, minuteOfDay: 361
+  };
+  const fake = fakePool((sql, params) => {
+    if (!sql.includes("UPDATE world_clocks")) throw new Error("Unexpected SQL: " + sql);
+    assert.match(sql, /WHERE world_id = \$1 AND revision = \$2/);
+    assert.deepEqual(params, [
+      "00000000-0000-4000-8000-000000000001", 4, JSON.stringify(expected)
+    ]);
+    return { rows: [{
+      world_id: params[0], calendar_state: expected, revision: 5,
+      updated_at: "2026-12-18T00:00:00.000Z"
+    }], rowCount: 1 };
+  });
+  const store = createPostgresStore(fake.pool);
+  const saved = await store.updateWorldClock(
+    "00000000-0000-4000-8000-000000000001", 4, expected
+  );
+  assert.equal(saved.revision, 5);
+  assert.equal(fake.calls.length, 1);
+});
+
+test("world clock rejects stale revisions and invalid calendar values", async () => {
+  const fake = fakePool(() => ({ rows: [], rowCount: 0 }));
+  const store = createPostgresStore(fake.pool);
+  await assert.rejects(
+    store.updateWorldClock("world-1", 2, {
+      year: 1, season: 0, day: 1, minuteOfDay: 360
+    }),
+    (error) => error.code === "WORLD_CLOCK_REVISION_CONFLICT"
+  );
+  await assert.rejects(
+    store.updateWorldClock("world-1", 2, {
+      year: 1, season: 4, day: 1, minuteOfDay: 360
+    }),
+    /season is out of range/
+  );
+  assert.equal(fake.calls.length, 1);
+});
+
 test("account creation atomically creates account, profile, private farm and wallet", async () => {
   const fake = fakePool((sql) => sql.includes("INSERT INTO accounts")
     ? { rows: [{ account_id: "a-1", username: "farmer" }], rowCount: 1 }
