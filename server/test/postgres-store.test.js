@@ -25,6 +25,34 @@ function fakePool(handler = () => ({ rows: [], rowCount: 0 })) {
   return { pool, calls, wasReleased: () => released };
 }
 
+test("world clock bootstrap is idempotent and returns the persisted calendar", async () => {
+  const persisted = {
+    world_id: "00000000-0000-4000-8000-000000000001",
+    calendar_state: { year: 2, season: 1, day: 9, minuteOfDay: 480 },
+    revision: 7,
+    updated_at: "2026-12-18T00:00:00.000Z"
+  };
+  const fake = fakePool((sql, params) => {
+    if (sql.includes("INSERT INTO world_clocks")) {
+      assert.match(sql, /ON CONFLICT \(world_id\) DO NOTHING/);
+      assert.equal(params[0], persisted.world_id);
+      assert.deepEqual(JSON.parse(params[1]), { year: 1, season: 0, day: 1, minuteOfDay: 360 });
+      return { rows: [], rowCount: 0 };
+    }
+    if (sql.includes("SELECT world_id, calendar_state")) {
+      assert.deepEqual(params, [persisted.world_id]);
+      return { rows: [persisted], rowCount: 1 };
+    }
+    throw new Error("Unexpected SQL: " + sql);
+  });
+  const store = createPostgresStore(fake.pool);
+  const clock = await store.getOrCreateWorldClock(persisted.world_id, {
+    year: 1, season: 0, day: 1, minuteOfDay: 360
+  });
+  assert.deepEqual(clock, persisted);
+  assert.equal(fake.calls.length, 2);
+});
+
 test("account creation atomically creates account, profile, private farm and wallet", async () => {
   const fake = fakePool((sql) => sql.includes("INSERT INTO accounts")
     ? { rows: [{ account_id: "a-1", username: "farmer" }], rowCount: 1 }
