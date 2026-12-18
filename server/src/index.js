@@ -19,6 +19,10 @@ const CHAT_WINDOW_LIMIT = 5;
 const DEFAULT_MAX_CONNECTIONS = 2000; // Safety ceiling, not a measured capacity claim.
 const MAX_BUFFERED_BYTES = 256 * 1024;
 const DEFAULT_INTEREST_RADIUS = 1200; // Prototype world units; calibrate against BTN scene coordinates.
+const DEFAULT_WORLD_ID = "00000000-0000-4000-8000-000000000001";
+const INITIAL_WORLD_CALENDAR = Object.freeze({
+  year: 1, season: 0, day: 1, minuteOfDay: 360
+});
 const PUBLIC_ZONES = Object.freeze({
   town: { label: "Mineral Town (legacy test zone)", kind: "public" },
   "mineral-town": { label: "Mineral Town (legacy test zone)", kind: "public" },
