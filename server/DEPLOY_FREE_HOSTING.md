@@ -25,8 +25,10 @@ Create a Node.js generic server and connect the repository/branch `android-port-
 
 Configure:
 - Runtime: Node.js 22
-- Working directory: `server`
-- Start command: `npm start`
+- Repository root: the repository root (not the `server/` subfolder).
+- The root `package.json` is the deployment manifest and installs `pg` and `ws`; it was added specifically for this hosting setup.
+- Main file in Enzonic: `server/src/index.js` (as selected in the server wizard).
+- Do not set the working directory to `server/` when using the root manifest.
 - Port: use the port assigned by the host (the application already reads `process.env.PORT` and binds to `0.0.0.0`).
 - Environment variables:
   - `DATABASE_URL`: Neon pooled PostgreSQL connection string
