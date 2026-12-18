@@ -32,11 +32,12 @@ public final class HMBTNAuthActivity extends Activity {
  private void authenticate(boolean create){
   final String base=server.getText().toString().trim().replaceAll("/+$","");
   final String user=username.getText().toString().trim(), pass=password.getText().toString();
+  final String mail=email.getText().toString().trim(), farmerName=displayName.getText().toString().trim();
   if(!base.matches("^https://[^\\s]+$")||user.isEmpty()||pass.isEmpty()){status.setText("Isi alamat HTTPS, username, dan password.");return;}
   if(create&&pass.length()<12){status.setText("Password harus minimal 12 karakter.");return;}
   login.setEnabled(false);register.setEnabled(false);status.setText("Menghubungi server...");
   executor.execute(()->{HttpURLConnection c=null;try{
-   JSONObject body=new JSONObject(); if(create){body.put("username",user);body.put("email",email.getText().toString().trim());String dn=displayName.getText().toString().trim();body.put("displayName",dn.isEmpty()?user:dn);}else body.put("login",user);body.put("password",pass);
+   JSONObject body=new JSONObject(); if(create){body.put("username",user);body.put("email",mail);body.put("displayName",farmerName.isEmpty()?user:farmerName);}else body.put("login",user);body.put("password",pass);
    c=(HttpURLConnection)new URL(base+(create?"/auth/register":"/auth/login")).openConnection();c.setRequestMethod("POST");c.setConnectTimeout(12000);c.setReadTimeout(12000);c.setDoOutput(true);c.setRequestProperty("Content-Type","application/json; charset=utf-8");
    try(OutputStream out=c.getOutputStream()){out.write(body.toString().getBytes(StandardCharsets.UTF_8));}
    int code=c.getResponseCode();InputStream in=code>=200&&code<300?c.getInputStream():c.getErrorStream();ByteArrayOutputStream bytes=new ByteArrayOutputStream();
@@ -46,7 +47,7 @@ public final class HMBTNAuthActivity extends Activity {
    String token=result.optString("token","");JSONObject player=result.optJSONObject("player");String name=player==null?user:player.optString("displayName",user);
    if(token.length()<40)throw new Exception("Token sesi tidak valid dari server.");
    getSharedPreferences("hmbtn_online",0).edit().putString("server",base).apply();
-   runOnUiThread(()->{Intent i=new Intent(this,HMBTNActivity.class);i.putExtra("serverBase",base);i.putExtra("sessionToken",token);i.putExtra("displayName",name);startActivity(i);login.setEnabled(true);register.setEnabled(true);});
+   runOnUiThread(()->{Intent i=new Intent(this,HMBTNActivity.class);i.putExtra("serverBase",base);i.putExtra("sessionToken",token);i.putExtra("displayName",name);startActivity(i);password.setText("");login.setEnabled(true);register.setEnabled(true);});
   }catch(Exception ex){String msg=ex.getMessage()==null?"Koneksi gagal":ex.getMessage();runOnUiThread(()->{status.setText("Gagal: "+msg);login.setEnabled(true);register.setEnabled(true);});}finally{if(c!=null)c.disconnect();}});
  }
  @Override protected void onDestroy(){executor.shutdownNow();super.onDestroy();}
