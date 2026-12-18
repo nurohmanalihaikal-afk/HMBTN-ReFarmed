@@ -43,6 +43,7 @@ All account and farm endpoints require HTTPS in deployment. Send JSON with `Cont
 - `GET /api/farm`: returns the authenticated player's private farm and current revision.
 - `PUT /api/farm`: `Authorization: Bearer <token>`, body `{ "expectedRevision":0, "farmState":{...} }`. Save uses compare-and-swap; stale revisions return HTTP 409. Farm state is capped at 256 KiB. Every successful save writes an immutable checksummed row to `player_save_revisions`.
 - `GET /api/farm/<farm-uuid>`: loads a farm only for its owner or a player with active, unexpired access.
+- `GET /api/players/search?q=<prefix>`: authenticated prefix search by display name (minimum two characters, maximum 20 results). Returns only `player_id` and `display_name`, excludes the requesting player, and includes active accounts only. Use the returned `player_id` with the owner's farm-access grant endpoint; the directory does not expose email addresses or account usernames.
 - `GET /api/farm/access`: lists active access grants owned by the authenticated farmer.
 - `POST /api/farm/access`: `{ "playerId":"<uuid>", "role":"visitor" }` or `"editor"`; only the owner can grant access.
 - `DELETE /api/farm/access`: `{ "playerId":"<uuid>" }`; owner revokes access.
