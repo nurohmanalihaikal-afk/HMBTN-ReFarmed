@@ -617,3 +617,24 @@ test("chat is delivered only to players inside the spatial interest radius", asy
   distant.off("message", onDistantMessage);
   assert.equal(distantReceivedChat, false);
 });
+
+test("public zone directory exposes the agreed Mineral Town areas only", async (t) => {
+  const { app, http } = await startServer();
+  t.after(() => app.close());
+  const response = await fetch(`${http}/world/zones`);
+  assert.equal(response.status, 200);
+  const payload = await response.json();
+  const ids = payload.zones.map((zone) => zone.id);
+  for (const id of [
+    "town/plaza",
+    "town/restaurant",
+    "town/clinic",
+    "town/library",
+    "town/blacksmith",
+    "town/beach",
+    "town/residences",
+    "town/festival"
+  ]) assert.ok(ids.includes(id), `missing public zone: ${id}`);
+  assert.ok(!ids.some((id) => id.startsWith("farm/")),
+    "private farms must not be published as public town zones");
+});
