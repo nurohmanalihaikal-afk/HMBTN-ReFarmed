@@ -246,7 +246,15 @@ function createAppServer(options = {}) {
     }
     if (req.method === "GET" && pathname === "/world/zones") {
       res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" });
-      return res.end(JSON.stringify({ zones: Object.entries(PUBLIC_ZONES).map(([id, zone]) => ({ id, ...zone })) }));
+      const zones = Object.entries(PUBLIC_ZONES).map(([id, zone]) => {
+        const playerCount = rooms.get(id)?.size || 0;
+        return {
+          id, ...zone, playerCount,
+          capacity: maxPlayersPerRoom,
+          availableSlots: Math.max(0, maxPlayersPerRoom - playerCount)
+        };
+      });
+      return res.end(JSON.stringify({ zones }));
     }
     if (req.method === "GET" && pathname === "/health") {
       res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" });
@@ -489,7 +497,13 @@ function createAppServer(options = {}) {
         if (!text) return;
         ws.chatTimes.push(now);
         const packet = { type: "chat", playerId: ws.playerId, name: ws.name, text, at: now };
-        for (const peer of room.values()) send(peer.ws, packet);
+        // Chat follows the same spatial interest boundary as avatar visibility.
+        // This prevents distant parts of a large town zone from receiving every message.
+        const spatial = roomSpatial.get(ws.roomId);
+        for (const id of spatialNearby(spatial, player, interestRadius)) {
+          const peer = room.get(id);
+          if (peer && isWithinInterest(peer, player, interestRadius)) send(peer.ws, packet);
+        }
         return;
       }
 
