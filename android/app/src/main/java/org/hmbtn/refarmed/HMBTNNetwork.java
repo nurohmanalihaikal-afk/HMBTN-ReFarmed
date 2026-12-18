@@ -133,7 +133,13 @@ public final class HMBTNNetwork {
         return copyJsonObject(snapshot);
     }
 
-    private static JSONObject copyJsonObject(JSONObject source) {\n        if (source == null) return null;\n        try { return new JSONObject(source.toString()); }\n        catch (org.json.JSONException ignored) { return null; }\n    }\n\n    /** Snapshot of currently visible remote farmers; safe to read from the UI thread. */
+    private static JSONObject copyJsonObject(JSONObject source) {
+        if (source == null) return null;
+        try { return new JSONObject(source.toString()); }
+        catch (org.json.JSONException ignored) { return null; }
+    }
+
+    /** Snapshot of currently visible remote farmers; safe to read from the UI thread. */
     public JSONArray getVisiblePlayers() {
         JSONArray snapshot = new JSONArray();
         for (JSONObject player : visiblePlayers.values()) snapshot.put(player);
