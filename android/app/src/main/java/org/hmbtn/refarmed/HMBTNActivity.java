@@ -122,6 +122,13 @@ public class HMBTNActivity extends SDLActivity {
         return multiplayer != null && multiplayer.sendChat(message);
     }
 
+    /** Latest server-authoritative calendar snapshot as JSON, or null before a successful join. */
+    public synchronized String getSharedWorldClockJson() {
+        if (multiplayer == null) return null;
+        org.json.JSONObject clock = multiplayer.getSharedWorldClock();
+        return clock == null ? null : clock.toString();
+    }
+
     /** JSON array of nearby remote farmers, ready for the native scene renderer. */
     public synchronized String getVisibleMultiplayerPlayersJson() {
         return multiplayer == null ? "[]" : multiplayer.getVisiblePlayers().toString();
