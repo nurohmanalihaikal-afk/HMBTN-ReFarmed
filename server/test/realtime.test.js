@@ -463,3 +463,73 @@ test("spatial interest index emits enter and leave across cell boundaries", asyn
     x: 40, y: 0, direction: "left" }));
   assert.equal((await entered).player.x, 40);
 });
+
+
+test("zone directory reports live population and free slots", async (t) => {
+  const { app, url, http } = await startServer({ maxPlayersPerRoom: 8 });
+  t.after(() => app.close());
+  const a = await connect(url);
+  const b = await connect(url);
+  t.after(() => { a.terminate(); b.terminate(); });
+
+  await join(a, "town/plaza", "A");
+  await join(b, "town/plaza", "B");
+
+  const readZones = async () => {
+    const response = await fetch(`${http}/world/zones`);
+    assert.equal(response.status, 200);
+    return (await response.json()).zones;
+  };
+  let zones = await readZones();
+  let plaza = zones.find((zone) => zone.id === "town/plaza");
+  assert.equal(plaza.playerCount, 2);
+  assert.equal(plaza.capacity, 8);
+  assert.equal(plaza.availableSlots, 6);
+
+  const moved = nextMessage(a, "player_left");
+  const destination = nextMessage(b, "joined");
+  b.send(JSON.stringify({ protocol: 1, type: "join", zoneId: "town/beach", name: "B" }));
+  await Promise.all([moved, destination]);
+
+  zones = await readZones();
+  plaza = zones.find((zone) => zone.id === "town/plaza");
+  const beach = zones.find((zone) => zone.id === "town/beach");
+  assert.equal(plaza.playerCount, 1);
+  assert.equal(beach.playerCount, 1);
+});
+
+test("chat is delivered only to players inside the spatial interest radius", async (t) => {
+  const { app, url } = await startServer({ interestRadius: 100 });
+  t.after(() => app.close());
+  const sender = await connect(url);
+  const nearby = await connect(url);
+  const distant = await connect(url);
+  t.after(() => { sender.terminate(); nearby.terminate(); distant.terminate(); });
+
+  await join(sender, "town/plaza", "Sender");
+  await join(nearby, "town/plaza", "Nearby");
+  await join(distant, "town/plaza", "Distant");
+
+  const left = nextMessage(sender, "player_left");
+  distant.send(JSON.stringify({
+    protocol: 1, type: "move", inputSequence: 1,
+    x: 1000, y: 0, direction: "right"
+  }));
+  assert.equal((await left).reason, "out_of_range");
+  await new Promise((resolve) => setTimeout(resolve, 60));
+
+  const nearbyChat = nextMessage(nearby, "chat");
+  let distantReceivedChat = false;
+  const onDistantMessage = (raw) => {
+    const event = JSON.parse(raw.toString());
+    if (event.type === "chat") distantReceivedChat = true;
+  };
+  distant.on("message", onDistantMessage);
+  sender.send(JSON.stringify({ protocol: 1, type: "chat", text: "Halo dari plaza!" }));
+
+  const message = await nearbyChat;
+  assert.equal(message.text, "Halo dari plaza!");
+  await new Promise((resolve) => setTimeout(resolve, 120));
+  distant.off("message", onDistantMessage);
+  assert.equal(distantReceivedChat, false);
+});
