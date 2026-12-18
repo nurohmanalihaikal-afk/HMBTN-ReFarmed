@@ -15,7 +15,7 @@ npm start
 
 Prototype admission limits can be tuned with `MAX_PLAYERS_PER_ROOM` (default 128, hard ceiling 4,096), `MAX_ROOMS` (default 256, hard ceiling 1,024), `MAX_CONNECTIONS` (default 2,000, hard ceiling 10,000), and `INTEREST_RADIUS` (default 1,200 generic world units). These are guardrails, not measured capacity. Raising them does not make this single-process prototype production-ready.
 
-Set `PORT` to change the listening port. The browser test client is served at `/`, health is available at `/health`, the registered public-zone directory is available at `/world/zones`, and WebSocket uses the same port. The zone directory includes live `playerCount`, configured `capacity`, and `availableSlots` for each registered zone; these are process-local prototype counts, not global/sharded population totals.
+Set `PORT` to change the listening port. The browser test client is served at `/`, health is available at `/health`, the registered public-zone directory is available at `/world/zones`, and WebSocket uses the same port. The zone directory includes live `playerCount`, configured `capacity`, and `availableSlots` for each registered zone; these are process-local prototype counts, not global/sharded population totals. The browser client refreshes the zone selector every five seconds and displays current occupancy; a zone at its configured limit is disabled for new selections.
 
 ## PostgreSQL persistence foundation
 
