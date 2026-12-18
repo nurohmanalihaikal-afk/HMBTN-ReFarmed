@@ -283,9 +283,14 @@ test("public zone directory exposes only registered world areas", async (t) => {
   assert.equal(response.status, 200);
   const body = await response.json();
   const ids = body.zones.map((zone) => zone.id);
-  assert.ok(ids.includes("town/plaza"));
-  assert.ok(ids.includes("town/beach"));
-  assert.ok(ids.includes("town/festival"));
+  assert.deepEqual(ids, [
+    "town", "mineral-town", "town/plaza", "town/restaurant",
+    "town/clinic", "town/library", "town/blacksmith", "town/beach",
+    "town/residences", "town/festival"
+  ]);
+  assert.equal(body.zones.find((zone) => zone.id === "town/restaurant").label, "Restaurant and Inn");
+  assert.equal(body.zones.find((zone) => zone.id === "town/library").label, "Library");
+  assert.equal(body.zones.find((zone) => zone.id === "town/residences").label, "Residents' Houses");
   assert.equal(ids.includes("private-farm"), false);
 });
 
