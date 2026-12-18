@@ -90,7 +90,7 @@ The current API treats the owner as the only writer through the private-farm sav
 6. Chat: `{ "protocol":1, "type":"chat", "text":"Hello!" }`.
 7. Keepalive: `{ "protocol":1, "type":"ping", "at":123 }`.
 
-Events include `joined`, `player_joined`, `player_left`, `player_moved`, `chat`, `pong` and `error`.
+Events include `joined`, `player_joined`, `player_left`, `player_moved`, `chat`, `pong` and `error`. When authenticated WebSocket mode is configured with the world-clock store, each successful `joined` event includes a `worldClock` snapshot (world ID, calendar, revision and update timestamp). A failed clock read rejects the join before room membership changes; it does not silently substitute a client clock. This is a join-time snapshot only—live clock broadcasts and automatic time advancement are not implemented.
 
 ## Session identity scaffold
 
