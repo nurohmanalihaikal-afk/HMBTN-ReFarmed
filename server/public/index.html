@@ -29,6 +29,33 @@ small{color:#aebba7}
 <script>
 const $=id=>document.getElementById(id);let ws=null,myId=null,players=new Map(),pos={x:0,y:0},dir="down",inputSequence=0;
 function status(t){$("status").textContent=t}
+const zoneLabels={"town/plaza":"Town Plaza","town/beach":"Beach","town/clinic":"Clinic","town/blacksmith":"Blacksmith","town/festival":"Festival Grounds","town":"Mineral Town","mineral-town":"Mineral Town"};
+async function refreshZones(){
+  const select=$("room"), selected=select.value;
+  try{
+    const response=await fetch("/world/zones",{cache:"no-store"});
+    if(!response.ok)throw new Error("HTTP "+response.status);
+    const data=await response.json();
+    const zones=Array.isArray(data.zones)?data.zones:[];
+    select.replaceChildren();
+    for(const zone of zones){
+      const option=document.createElement("option");
+      option.value=zone.id;
+      const label=zoneLabels[zone.id]||zone.label||zone.id;
+      option.textContent=label+" · "+zone.playerCount+"/"+zone.capacity;
+      option.disabled=zone.availableSlots===0&&zone.id!==selected;
+      select.append(option);
+    }
+    if(zones.some(zone=>zone.id===selected))select.value=selected;
+  }catch(error){
+    // Keep the known local options usable if the directory is temporarily unavailable.
+    if(!select.options.length){
+      for(const [id,label] of Object.entries(zoneLabels)){
+        const option=document.createElement("option");option.value=id;option.textContent=label;select.append(option);
+      }
+    }
+  }
+}
 function send(o){if(ws&&ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify({protocol:1,...o}))}
 function addMessage(t){const d=document.createElement("div");d.textContent=t;$("messages").append(d);$("messages").scrollTop=$("messages").scrollHeight}
 function render(){const world=$("world");world.replaceChildren();for(const p of players.values()){const el=document.createElement("div");el.className="player"+(p.id===myId?" me":"");el.style.left=(50+p.x/5)+"%";el.style.top=(50+p.y/3)+"%";const a=document.createElement("span");a.className="avatar";a.textContent="🧑‍🌾";const n=document.createElement("span");n.textContent=p.name+(p.id===myId?" (kamu)":"");el.append(a,n);world.append(el)}$("players").textContent=players.size+" pemain di ruang ini."}
@@ -45,4 +72,5 @@ function move(d){if(!myId)return;dir=d;const step=5;if(d==="up")pos.y-=step;if(d
 $("join").onclick=join;document.querySelectorAll("[data-dir]").forEach(b=>b.addEventListener("click",()=>move(b.dataset.dir)));
 document.addEventListener("keydown",e=>{const d={w:"up",arrowup:"up",s:"down",arrowdown:"down",a:"left",arrowleft:"left",d:"right",arrowright:"right"}[e.key.toLowerCase()];if(d){e.preventDefault();move(d)}});
 function chat(){const text=$("chat").value.trim();if(text){send({type:"chat",text});$("chat").value=""}}$("send").onclick=chat;$("chat").addEventListener("keydown",e=>{if(e.key==="Enter")chat()});
+refreshZones();setInterval(refreshZones,5000);
 </script></body></html>
