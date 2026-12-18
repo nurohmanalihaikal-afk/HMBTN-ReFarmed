@@ -572,7 +572,7 @@ function createAppServer(options = {}) {
         // Global chat deliberately crosses farm/town zone boundaries.
         // Only authenticated, joined players receive or can publish messages.
         for (const peer of wss.clients) {
-          if (peer !== ws && peer.playerId && peer.name) send(peer, packet);
+          if (peer.playerId && peer.name) send(peer, packet);
         }
         return;
       }
