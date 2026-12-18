@@ -57,12 +57,13 @@ public final class HMBTNAuthActivity extends Activity {
   TextView section=new TextView(this); section.setText("MASUK KE DUNIA FARM-MU");
   section.setTextColor(CREAM); section.setTextSize(17); section.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
   add(form,section,0,0,0,dp(4));
-  TextView help=new TextView(this); help.setText("Lanjutkan petualanganmu di Mineral Town.");
+  TextView help=new TextView(this); help.setText("Masuk atau buat akun untuk bermain bersama di Mineral Town.");
   help.setTextColor(MUTED); help.setTextSize(12); add(form,help,0,0,0,dp(15));
 
   server=new EditText(this);
   server.setText(getSharedPreferences("hmbtn_online",0).getString("server",
     "https://automatic-halibut-7r5xr5gx9xvhr5rg-8080.app.github.dev"));
+  server.setVisibility(View.GONE); // Endpoint is internal configuration, not a login field.
 
   username=field("Username");
   password=field("Password");
@@ -82,7 +83,7 @@ public final class HMBTNAuthActivity extends Activity {
   register.setVisibility(View.GONE); add(form,register,0,dp(4),0,dp(8));
 
   registrationToggle=new TextView(this);
-  registrationToggle.setText("Belum punya akun?  Buat akun baru");
+  registrationToggle.setText("Belum punya akun?  Daftar di sini");
   registrationToggle.setTextColor(GOLD); registrationToggle.setTextSize(13);
   registrationToggle.setGravity(Gravity.CENTER); registrationToggle.setPadding(dp(8),dp(12),dp(8),dp(8));
   add(form,registrationToggle,0,0,0,0);
