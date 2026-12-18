@@ -2,8 +2,7 @@ package org.hmbtn.refarmed;
 
 import android.app.Activity;
 import android.content.Intent;
-import android.graphics.Color;
-import android.graphics.Typeface;
+import android.graphics.*;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.text.InputType;
@@ -18,97 +17,207 @@ import java.nio.charset.StandardCharsets;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** Modern account entry for the Harvest Moon BTN online prototype. */
+/** Animated Mineral Town account screen. */
 public final class HMBTNAuthActivity extends Activity {
  private final ExecutorService executor=Executors.newSingleThreadExecutor();
- private LinearLayout root,form; private EditText server,username,email,displayName,password; private TextView status;
- private Button login,register;
- private static final int CREAM=Color.rgb(247,241,220), GOLD=Color.rgb(232,190,104), MUTED=Color.rgb(190,202,188);
+ private LinearLayout root,form; private EditText server,username,email,displayName,password;
+ private TextView status,registrationToggle; private Button login,register;
+ private View[] registrationFields;
+ private boolean registering=false;
+ private static final int CREAM=Color.rgb(247,241,220), GOLD=Color.rgb(232,190,104), MUTED=Color.rgb(211,220,203);
+
  @Override public void onCreate(Bundle state){
   super.onCreate(state);
-  getWindow().setStatusBarColor(Color.rgb(12,31,25));
-  getWindow().setNavigationBarColor(Color.rgb(12,31,25));
-  getWindow().getDecorView().setSystemUiVisibility(0);
+  getWindow().setStatusBarColor(Color.rgb(14,42,32));
+  getWindow().setNavigationBarColor(Color.rgb(14,42,32));
+  FrameLayout scene=new FrameLayout(this);
+  scene.addView(new AnimatedFarmBackground(this),new FrameLayout.LayoutParams(-1,-1));
 
-  root=new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setGravity(Gravity.CENTER_HORIZONTAL);
-  root.setPadding(dp(22),dp(28),dp(22),dp(28));
-  GradientDrawable backdrop=new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-    new int[]{Color.rgb(15,49,38),Color.rgb(29,72,49),Color.rgb(12, thirty(), 29)});
-  root.setBackground(backdrop);
+  root=new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
+  root.setGravity(Gravity.CENTER_HORIZONTAL); root.setPadding(dp(22),dp(24),dp(22),dp(24));
+  root.setBackgroundColor(0x22091C16);
 
-  TextView eyebrow=new TextView(this); eyebrow.setText("MINERAL TOWN  •  ONLINE WORLD"); eyebrow.setTextColor(GOLD);
-  eyebrow.setTextSize(11); eyebrow.setTypeface(Typeface.DEFAULT,Typeface.BOLD); eyebrow.setLetterSpacing(.12f);
-  add(root,eyebrow,0,dp(5),0,dp(10));
+  TextView eyebrow=new TextView(this); eyebrow.setText("MINERAL TOWN  •  ONLINE WORLD");
+  eyebrow.setTextColor(GOLD); eyebrow.setTextSize(11); eyebrow.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+  eyebrow.setLetterSpacing(.12f); add(root,eyebrow,0,dp(5),0,dp(8));
 
-  TextView title=new TextView(this); title.setText("HARVEST MOON"); title.setTextColor(CREAM);
-  title.setTextSize(30); title.setTypeface(Typeface.DEFAULT,Typeface.BOLD); title.setGravity(Gravity.CENTER);
-  add(root,title,0,0,0,dp(2));
-  TextView subtitle=new TextView(this); subtitle.setText("BACK TO NATURE • BEGIN YOUR STORY");
-  subtitle.setTextColor(MUTED); subtitle.setTextSize(10); subtitle.setLetterSpacing(.14f); subtitle.setGravity(Gravity.CENTER);
-  add(root,subtitle,0,0,0,dp(24));
+  TextView title=new TextView(this); title.setText("HARVEST MOON");
+  title.setTextColor(CREAM); title.setTextSize(30); title.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+  title.setGravity(Gravity.CENTER); add(root,title,0,0,0,dp(2));
 
-  form=new LinearLayout(this); form.setOrientation(LinearLayout.VERTICAL); form.setPadding(dp(18),dp(20),dp(18),dp(20));
-  GradientDrawable panel=new GradientDrawable(); panel.setColor(0xE6192D25); panel.setCornerRadius(dp(22)); panel.setStroke(dp(1),0x668DBA86);
-  form.setBackground(panel);
-  TextView section=new TextView(this); section.setText("MASUK KE DUNIA FARM-MU"); section.setTextColor(CREAM);
-  section.setTextSize(16); section.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
-  add(form,section,0,0,0,dp(5));
-  TextView help=new TextView(this); help.setText("Masuk atau buat akun untuk bermain bersama."); help.setTextColor(MUTED); help.setTextSize(12);
-  add(form,help,0,0,0,dp(18));
+  TextView subtitle=new TextView(this); subtitle.setText("BACK TO NATURE  •  BEGIN YOUR STORY");
+  subtitle.setTextColor(MUTED); subtitle.setTextSize(10); subtitle.setLetterSpacing(.12f);
+  subtitle.setGravity(Gravity.CENTER); add(root,subtitle,0,0,0,dp(20));
 
-  server=field("Alamat server HTTPS"); username=field("Username"); email=field("Email (untuk pendaftaran)");
-  displayName=field("Nama farmer"); password=field("Password (minimal 12 karakter)");
+  form=new LinearLayout(this); form.setOrientation(LinearLayout.VERTICAL);
+  form.setPadding(dp(18),dp(18),dp(18),dp(18));
+  GradientDrawable panel=new GradientDrawable(); panel.setColor(0xE8142B22);
+  panel.setCornerRadius(dp(22)); panel.setStroke(dp(1),0xAAE8BE68); form.setBackground(panel);
+
+  TextView section=new TextView(this); section.setText("MASUK KE DUNIA FARM-MU");
+  section.setTextColor(CREAM); section.setTextSize(17); section.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+  add(form,section,0,0,0,dp(4));
+  TextView help=new TextView(this); help.setText("Lanjutkan petualanganmu di Mineral Town.");
+  help.setTextColor(MUTED); help.setTextSize(12); add(form,help,0,0,0,dp(15));
+
+  server=new EditText(this);
+  server.setText(getSharedPreferences("hmbtn_online",0).getString("server",
+    "https://automatic-halibut-7r5xr5gx9xvhr5rg-8080.app.github.dev"));
+
+  username=field("Username");
+  password=field("Password");
   password.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
-  status=new TextView(this); status.setTextColor(GOLD); status.setTextSize(12); status.setPadding(dp(2),dp(8),dp(2),dp(8)); add(form,status,0,0,0,dp(8));
+  email=field("Email untuk pendaftaran");
+  displayName=field("Nama farmer");
+  registrationFields=new View[]{email,displayName};
+  for(View v:registrationFields)v.setVisibility(View.GONE);
 
-  login=new Button(this); login.setText("MASUK"); styleButton(login,true); add(form,login,0,dp(4),0,dp(8));
-  register=new Button(this); register.setText("BUAT AKUN BARU"); styleButton(register,false); add(form,register,0,0,0,0);
+  status=new TextView(this); status.setTextColor(GOLD); status.setTextSize(12);
+  status.setPadding(dp(2),dp(5),dp(2),dp(8)); add(form,status,0,0,0,dp(2));
+
+  login=new Button(this); login.setText("MASUK"); styleButton(login,true);
+  add(form,login,0,dp(4),0,dp(8));
+
+  register=new Button(this); register.setText("DAFTAR AKUN"); styleButton(register,false);
+  register.setVisibility(View.GONE); add(form,register,0,dp(4),0,dp(8));
+
+  registrationToggle=new TextView(this);
+  registrationToggle.setText("Belum punya akun?  Buat akun baru");
+  registrationToggle.setTextColor(GOLD); registrationToggle.setTextSize(13);
+  registrationToggle.setGravity(Gravity.CENTER); registrationToggle.setPadding(dp(8),dp(12),dp(8),dp(8));
+  add(form,registrationToggle,0,0,0,0);
+
   add(root,form,0,0,0,0);
+  TextView footer=new TextView(this); footer.setText("FARM  •  FRIENDS  •  FOUR SEASONS");
+  footer.setTextColor(0xFFE0E0C5); footer.setTextSize(10); footer.setGravity(Gravity.CENTER);
+  footer.setLetterSpacing(.12f); LinearLayout.LayoutParams fp=new LinearLayout.LayoutParams(-1,-2);
+  fp.topMargin=dp(17); root.addView(footer,fp);
 
-  TextView footer=new TextView(this); footer.setText("FARM • FRIENDS • FOUR SEASONS"); footer.setTextColor(0x99DCE7D5);
-  footer.setTextSize(10); footer.setGravity(Gravity.CENTER); footer.setLetterSpacing(.12f);
-  LinearLayout.LayoutParams fp=new LinearLayout.LayoutParams(-1,-2); fp.topMargin=dp(20); root.addView(footer,fp);
+  ScrollView scroll=new ScrollView(this); scroll.setFillViewport(true);
+  scroll.setBackgroundColor(Color.TRANSPARENT); scroll.addView(root);
+  scene.addView(scroll,new FrameLayout.LayoutParams(-1,-1)); setContentView(scene);
 
-  ScrollView scroll=new ScrollView(this); scroll.setFillViewport(true); scroll.setBackgroundColor(Color.TRANSPARENT); scroll.addView(root); setContentView(scroll);
-  server.setText(getSharedPreferences("hmbtn_online",0).getString("server","https://automatic-halibut-7r5xr5gx9xvhr5rg-8080.app.github.dev"));
-  login.setOnClickListener(v->authenticate(false)); register.setOnClickListener(v->authenticate(true));
+  registrationToggle.setOnClickListener(v->setRegistrationMode(!registering));
+  login.setOnClickListener(v->authenticate(false));
+  register.setOnClickListener(v->authenticate(true));
  }
- private int thirty(){return 30;}
- private int dp(int value){return (int)(value*getResources().getDisplayMetrics().density+.5f);}
- private void add(LinearLayout parent,View view,int left,int top,int right,int bottom){
-  LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2); p.setMargins(left,top,right,bottom); parent.addView(view,p);
+ private int dp(int n){return (int)(n*getResources().getDisplayMetrics().density+.5f);}
+ private void add(LinearLayout parent,View view,int l,int t,int r,int b){
+  LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);
+  p.setMargins(l,t,r,b); parent.addView(view,p);
  }
  private EditText field(String hint){
-  EditText e=new EditText(this); e.setSingleLine(true); e.setTextSize(14); e.setHint(hint); e.setTextColor(CREAM); e.setHintTextColor(0xFFB4C3B7);
-  e.setPadding(dp(14),dp(11),dp(14),dp(11));
-  GradientDrawable bg=new GradientDrawable(); bg.setColor(0xFF263D32); bg.setCornerRadius(dp(12)); bg.setStroke(dp(1),0x557FA17A);
-  e.setBackground(bg); add(form,e,0,0,0,dp(10)); return e;
+  EditText e=new EditText(this); e.setSingleLine(true); e.setTextSize(14);
+  e.setHint(hint); e.setTextColor(CREAM); e.setHintTextColor(0xFFD0D8CD);
+  e.setPadding(dp(14),dp(10),dp(14),dp(10));
+  GradientDrawable bg=new GradientDrawable(); bg.setColor(0xDD294637);
+  bg.setCornerRadius(dp(12)); bg.setStroke(dp(1),0x7799B58A); e.setBackground(bg);
+  add(form,e,0,0,0,dp(9)); return e;
  }
  private void styleButton(Button b,boolean primary){
-  b.setAllCaps(false); b.setTextSize(14); b.setTypeface(Typeface.DEFAULT,Typeface.BOLD); b.setTextColor(primary?Color.rgb(30,48,34):CREAM);
-  GradientDrawable bg=new GradientDrawable(); bg.setColor(primary?GOLD:0xFF315B43); bg.setCornerRadius(dp(13)); if(!primary)bg.setStroke(dp(1),0xFF9AB887);
+  b.setAllCaps(false); b.setTextSize(14); b.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+  b.setTextColor(primary?Color.rgb(35,51,31):CREAM);
+  GradientDrawable bg=new GradientDrawable(); bg.setColor(primary?GOLD:0xFF315B43);
+  bg.setCornerRadius(dp(13)); if(!primary)bg.setStroke(dp(1),0xFFB1C88D);
   b.setBackground(bg); b.setElevation(dp(2)); b.setPadding(dp(12),dp(12),dp(12),dp(12));
+ }
+ private void setRegistrationMode(boolean enabled){
+  registering=enabled;
+  for(View v:registrationFields)v.setVisibility(enabled?View.VISIBLE:View.GONE);
+  login.setVisibility(enabled?View.GONE:View.VISIBLE);
+  register.setVisibility(enabled?View.VISIBLE:View.GONE);
+  registrationToggle.setText(enabled?"Sudah punya akun?  Kembali ke masuk":"Belum punya akun?  Buat akun baru");
+  status.setText("");
  }
  private void authenticate(boolean create){
   final String base=server.getText().toString().trim().replaceAll("/+$","");
   final String user=username.getText().toString().trim(), pass=password.getText().toString();
   final String mail=email.getText().toString().trim(), farmerName=displayName.getText().toString().trim();
-  if(!base.matches("^https://[^\\s]+$")||user.isEmpty()||pass.isEmpty()){status.setText("Isi alamat HTTPS, username, dan password.");return;}
-  if(create&&(pass.length()<12||mail.isEmpty())){status.setText("Isi email dan gunakan password minimal 12 karakter.");return;}
+  if(!base.matches("^https://[^\\s]+$")||user.isEmpty()||pass.isEmpty()){
+   status.setText("Isi username dan password.");return;
+  }
+  if(create&&(pass.length()<12||mail.isEmpty())){
+   status.setText("Isi email dan gunakan password minimal 12 karakter.");return;
+  }
   login.setEnabled(false);register.setEnabled(false);status.setText("Menghubungi server...");
   executor.execute(()->{HttpURLConnection c=null;try{
-   JSONObject body=new JSONObject(); if(create){body.put("username",user);body.put("email",mail);body.put("displayName",farmerName.isEmpty()?user:farmerName);}else body.put("login",user);body.put("password",pass);
-   c=(HttpURLConnection)new URL(base+(create?"/auth/register":"/auth/login")).openConnection();c.setRequestMethod("POST");c.setConnectTimeout(12000);c.setReadTimeout(12000);c.setDoOutput(true);c.setRequestProperty("Content-Type","application/json; charset=utf-8");
+   JSONObject body=new JSONObject();
+   if(create){body.put("username",user);body.put("email",mail);body.put("displayName",farmerName.isEmpty()?user:farmerName);}
+   else body.put("login",user);
+   body.put("password",pass);
+   c=(HttpURLConnection)new URL(base+(create?"/auth/register":"/auth/login")).openConnection();
+   c.setRequestMethod("POST");c.setConnectTimeout(12000);c.setReadTimeout(12000);c.setDoOutput(true);
+   c.setRequestProperty("Content-Type","application/json; charset=utf-8");
    try(OutputStream out=c.getOutputStream()){out.write(body.toString().getBytes(StandardCharsets.UTF_8));}
-   int code=c.getResponseCode();InputStream in=code>=200&&code<300?c.getInputStream():c.getErrorStream();ByteArrayOutputStream bytes=new ByteArrayOutputStream();
-   if(in!=null){byte[] b=new byte[2048];int n;while((n=in.read(b))!=-1)bytes.write(b,0,n);in.close();}
+   int code=c.getResponseCode();InputStream in=code>=200&&code<300?c.getInputStream():c.getErrorStream();
+   ByteArrayOutputStream bytes=new ByteArrayOutputStream();
+   if(in!=null){byte[] buf=new byte[2048];int n;while((n=in.read(buf))!=-1)bytes.write(buf,0,n);in.close();}
    JSONObject result=new JSONObject(new String(bytes.toByteArray(),StandardCharsets.UTF_8));
    if(code<200||code>=300)throw new Exception(result.optString("error","HTTP "+code));
-   String token=result.optString("token","");JSONObject player=result.optJSONObject("player");String name=player==null?user:player.optString("displayName",user);
+   String token=result.optString("token","");JSONObject player=result.optJSONObject("player");
+   String name=player==null?user:player.optString("displayName",user);
    if(token.length()<40)throw new Exception("Token sesi tidak valid dari server.");
    getSharedPreferences("hmbtn_online",0).edit().putString("server",base).apply();
-   runOnUiThread(()->{Intent i=new Intent(this,HMBTNActivity.class);i.putExtra("serverBase",base);i.putExtra("sessionToken",token);i.putExtra("displayName",name);startActivity(i);password.setText("");login.setEnabled(true);register.setEnabled(true);});
-  }catch(Exception ex){String msg=ex.getMessage()==null?"Koneksi gagal":ex.getMessage();runOnUiThread(()->{status.setText("Gagal: "+msg);login.setEnabled(true);register.setEnabled(true);});}finally{if(c!=null)c.disconnect();}});
+   runOnUiThread(()->{Intent i=new Intent(this,HMBTNActivity.class);
+    i.putExtra("serverBase",base);i.putExtra("sessionToken",token);i.putExtra("displayName",name);
+    startActivity(i);password.setText("");login.setEnabled(true);register.setEnabled(true);});
+  }catch(Exception ex){String msg=ex.getMessage()==null?"Koneksi gagal":ex.getMessage();
+   runOnUiThread(()->{status.setText("Gagal: "+msg);login.setEnabled(true);register.setEnabled(true);});
+  }finally{if(c!=null)c.disconnect();}});
  }
  @Override protected void onDestroy(){executor.shutdownNow();super.onDestroy();}
+
+ /** Procedurally animated pastoral backdrop: drifting clouds, sun, hills and farm. */
+ private static final class AnimatedFarmBackground extends View {
+  private final Paint p=new Paint(3); private final long started=System.currentTimeMillis();
+  private final float density;
+  AnimatedFarmBackground(Activity a){super(a);density=a.getResources().getDisplayMetrics().density;setLayerType(View.LAYER_TYPE_SOFTWARE,null);}
+  private void paint(Canvas c,int color){p.setColor(color);p.setStyle(Paint.Style.FILL);p.setShader(null);}
+  @Override protected void onDraw(Canvas c){
+   super.onDraw(c); float w=getWidth(),h=getHeight(); if(w<=0||h<=0)return;
+   float t=(System.currentTimeMillis()-started)/1000f;
+   p.setShader(new LinearGradient(0,0,0,h,0xFF8CC4C0,0xFFE5B978,Shader.TileMode.CLAMP));c.drawRect(0,0,w,h,p);p.setShader(null);
+   paint(c,0xFFFFD77E); float sx=w*.78f,sy=h*.23f;
+   c.drawCircle(sx,sy,dp(35),p); p.setColor(0x33FFF0B2);c.drawCircle(sx,sy,dp(52)+(float)Math.sin(t)*dp(3),p);
+   drawCloud(c,w*(.12f+(t*.012f)%1.2f)-dp(60),h*.19f,1f);
+   drawCloud(c,w*(.58f+(t*.008f)%1.3f)-dp(80),h*.12f,.72f);
+   hill(c,-.10f,h*.52f,w*.52f,h*.23f,0xFF6C9C69);
+   hill(c,.34f,h*.49f,w*.78f,h*.28f,0xFF4F8056);
+   hill(c,.78f,h*.56f,w*.55f,h*.24f,0xFF376B4A);
+   paint(c,0xFF315D3F); c.drawRect(0,h*.72f,w,h,p);
+   p.setColor(0xFF6D9850);
+   for(int i=0;i<7;i++){float y=h*(.75f+i*.045f); c.drawLine(0,y,w,y+dp(9),p);}
+   drawHouse(c,w*.68f,h*.55f,dp(1.0f));
+   drawTree(c,w*.18f,h*.64f,dp(1.0f));drawTree(c,w*.87f,h*.67f,dp(.8f));
+   for(int i=0;i<18;i++){
+    float x=(i*73f+(t*12f))%(w+dp(20))-dp(10);float y=h*(.77f+(i%5)*.043f);
+    paint(c,(i%3==0)?0xFFFFE8A3:0xFFFFC6B5);c.drawCircle(x,y,dp(2.1f),p);
+   }
+   postInvalidateDelayed(45);
+  }
+  private float dp(float v){return v*density;}
+  private void hill(Canvas c,float x,float y,float width,float height,int color){
+   paint(c,color);Path path=new Path();path.moveTo(x*getWidth(),y);
+   path.quadTo(x*getWidth()+width*.35f,y-height*.9f,x*getWidth()+width,y);
+   path.lineTo(getWidth(),getHeight());path.lineTo(0,getHeight());path.close();c.drawPath(path,p);
+  }
+  private void drawCloud(Canvas c,float x,float y,float scale){
+   c.save();c.translate(x,y);c.scale(scale,scale);paint(c,0xDDF8F3E5);
+   c.drawCircle(0,0,dp(13),p);c.drawCircle(dp(15),-dp(7),dp(17),p);
+   c.drawCircle(dp(34),0,dp(13),p);c.drawRoundRect(0,-dp(8),dp(35),dp(10),dp(9),dp(9),p);c.restore();
+  }
+  private void drawTree(Canvas c,float x,float y,float s){
+   c.save();c.translate(x,y);c.scale(s,s);paint(c,0xFF684B35);c.drawRect(-dp(4),0,dp(4),dp(30),p);
+   paint(c,0xFF2D6847);c.drawCircle(0,-dp(9),dp(22),p);c.drawCircle(-dp(13),0,dp(14),p);c.drawCircle(dp(13),0,dp(15),p);c.restore();
+  }
+  private void drawHouse(Canvas c,float x,float y,float s){
+   c.save();c.translate(x,y);c.scale(s,s);
+   paint(c,0xFFB8794A);c.drawRect(0,0,dp(86),dp(62),p);
+   paint(c,0xFFE7C58D);c.drawRect(dp(8),dp(12),dp(78),dp(62),p);
+   paint(c,0xFF754733);Path roof=new Path();roof.moveTo(-dp(8),dp(14));roof.lineTo(dp(42),-dp(20));roof.lineTo(dp(96),dp(14));roof.close();c.drawPath(roof,p);
+   paint(c,0xFF49362B);c.drawRect(dp(34),dp(34),dp(53),dp(62),p);
+   paint(c,0xFF9AC6C0);c.drawRect(dp(13),dp(24),dp(27),dp(39),p);c.restore();
+  }
+  @Override protected void onDetachedFromWindow(){super.onDetachedFromWindow();}
+ }
 }
