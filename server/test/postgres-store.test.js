@@ -148,3 +148,29 @@ test("private farm save enforces payload size and valid JSON object", async () =
   await assert.rejects(store.savePrivateFarm("p-1", 0, { ...emptyFarmState(), schemaVersion: 99 }), /schemaVersion/);
   assert.equal(fake.calls.length, 0);
 });
+
+
+test("player directory search is parameterized, prefix-only and excludes the requester", async () => {
+  const fake = fakePool((sql, params) => {
+    assert.match(sql, /left\(lower\(p\.display_name\), length\(lower\(\$1\)\)\) = lower\(\$1\)/);
+    assert.match(sql, /a\.status = 'active'/);
+    assert.match(sql, /p\.player_id <> \$2/);
+    assert.deepEqual(params, ["Farm", "self-player", 10]);
+    return { rows: [{ player_id: "other-player", display_name: "Farmer Two" }], rowCount: 1 };
+  });
+  const store = createPostgresStore(fake.pool);
+  const players = await store.searchPlayers("Farm", "self-player", 10);
+  assert.deepEqual(players, [{ player_id: "other-player", display_name: "Farmer Two" }]);
+});
+
+test("player directory search clamps result limit and skips too-short queries", async () => {
+  const fake = fakePool((sql, params) => {
+    assert.equal(params[2], 20);
+    return { rows: [], rowCount: 0 };
+  });
+  const store = createPostgresStore(fake.pool);
+  assert.deepEqual(await store.searchPlayers("x", "self-player", 1000), []);
+  assert.equal(fake.calls.length, 0);
+  assert.deepEqual(await store.searchPlayers("Farm", "self-player", 1000), []);
+  assert.equal(fake.calls.length, 1);
+});
