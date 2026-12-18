@@ -260,6 +260,32 @@ function createPostgresStore(pool) {
       return result.rows[0] || null;
     },
 
+    async updateWorldClock(worldId, expectedRevision, nextCalendarState) {
+      if (typeof worldId !== "string" || !worldId.trim()) throw new TypeError("worldId is required");
+      if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 0) {
+        throw new TypeError("expectedRevision must be a non-negative safe integer");
+      }
+      if (!nextCalendarState || typeof nextCalendarState !== "object" ||
+          Array.isArray(nextCalendarState) || Object.getPrototypeOf(nextCalendarState) !== Object.prototype) {
+        throw new TypeError("nextCalendarState must be a plain object");
+      }
+      const serialized = JSON.stringify(nextCalendarState);
+      if (Buffer.byteLength(serialized, "utf8") > 4096) throw new RangeError("World calendar state exceeds 4 KiB");
+      const result = await pool.query(
+        `UPDATE world_clocks
+         SET calendar_state = $3::jsonb, revision = revision + 1, updated_at = now()
+         WHERE world_id = $1 AND revision = $2
+         RETURNING world_id, calendar_state, revision, updated_at`,
+        [worldId, expectedRevision, serialized]
+      );
+      if (!result.rows[0]) {
+        const error = new Error("World clock revision conflict or world not found");
+        error.code = "WORLD_CLOCK_REVISION_CONFLICT";
+        throw error;
+      }
+      return result.rows[0];
+    },
+
     async getWorldClock(worldId) {
       const result = await pool.query(
         "SELECT world_id, calendar_state, revision, updated_at FROM world_clocks WHERE world_id = $1",
