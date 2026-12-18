@@ -281,41 +281,41 @@ public class HMBTNActivity extends SDLActivity {
     private void installGlobalChatOverlay() {
         chatPanel = new LinearLayout(this);
         chatPanel.setOrientation(LinearLayout.VERTICAL);
-        chatPanel.setPadding(dp(10), dp(8), dp(10), dp(8));
-        chatPanel.setBackground(chatShape(0xE91B3028, 0xAAE8BE68));
+        chatPanel.setPadding(dp(7), dp(5), dp(7), dp(5));
+        chatPanel.setBackground(chatShape(0x88304438, 0x667FAF8A));
 
         LinearLayout header = new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
         chatStatus = new TextView(this);
-        chatStatus.setText("GLOBAL CHAT • MENYAMBUNG");
-        chatStatus.setTextColor(0xFFFFD77E); chatStatus.setTextSize(10);
+        chatStatus.setText("CHAT • MENYAMBUNG...");
+        chatStatus.setTextColor(0xFFFFD77E); chatStatus.setTextSize(9);
         chatStatus.setTypeface(null, android.graphics.Typeface.BOLD);
         header.addView(chatStatus, new LinearLayout.LayoutParams(0, -2, 1));
         Button collapse = new Button(this);
         collapse.setText("—"); collapse.setTextSize(12); collapse.setMinWidth(dp(36));
         collapse.setPadding(0, 0, 0, 0);
-        header.addView(collapse, new LinearLayout.LayoutParams(dp(38), dp(32)));
+        header.addView(collapse, new LinearLayout.LayoutParams(dp(30), dp(25)));
         chatPanel.addView(header);
 
         ScrollView history = new ScrollView(this);
         chatMessages = new LinearLayout(this); chatMessages.setOrientation(LinearLayout.VERTICAL);
         history.addView(chatMessages);
-        LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(-1, dp(118));
+        LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(-1, dp(64));
         hp.topMargin = dp(4); chatPanel.addView(history, hp);
 
         LinearLayout composer = new LinearLayout(this);
         composer.setGravity(Gravity.CENTER_VERTICAL);
         chatInput = new EditText(this); chatInput.setSingleLine(true);
-        chatInput.setTextSize(12); chatInput.setHint("Tulis pesan global...");
+        chatInput.setTextSize(10); chatInput.setHint("Tulis pesan global...");
         chatInput.setHintTextColor(0xFFB8C6BA); chatInput.setTextColor(Color.WHITE);
         chatInput.setPadding(dp(9), dp(4), dp(9), dp(4));
-        chatInput.setBackground(chatShape(0xFF30483D, 0x557FA17A));
-        composer.addView(chatInput, new LinearLayout.LayoutParams(0, dp(42), 1));
+        chatInput.setBackground(chatShape(0x99445C50, 0x557FA17A));
+        composer.addView(chatInput, new LinearLayout.LayoutParams(0, dp(34), 1));
         Button send = new Button(this); send.setText("KIRIM"); send.setTextSize(10);
-        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(dp(64), dp(42));
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(dp(54), dp(34));
         sp.leftMargin = dp(5); composer.addView(send, sp);
         LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1, -2);
-        cp.topMargin = dp(6); chatPanel.addView(composer, cp);
+        cp.topMargin = dp(4); chatPanel.addView(composer, cp);
 
         send.setOnClickListener(v -> sendGlobalChatFromOverlay());
         chatInput.setOnEditorActionListener((v, action, event) -> {
@@ -329,18 +329,22 @@ public class HMBTNActivity extends SDLActivity {
         });
 
         FrameLayout.LayoutParams overlay = new FrameLayout.LayoutParams(
-            dp(292), -2, Gravity.RIGHT | Gravity.BOTTOM);
-        overlay.setMargins(0, 0, dp(12), dp(12));
+            dp(236), -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        overlay.setMargins(dp(6), dp(8), dp(6), 0);
         addContentView(chatPanel, overlay);
-        appendChatLine("SYSTEM", "Global chat siap. Login untuk terhubung.");
+        appendChatLine("SYSTEM", "Menunggu koneksi server...");
     }
 
     private void sendGlobalChatFromOverlay() {
         if (chatInput == null) return;
         String text = chatInput.getText().toString().trim();
         if (text.isEmpty()) return;
+        if (!chatConnected) {
+            appendChatLine("SYSTEM", "Belum tersambung. Tunggu status ONLINE.");
+            return;
+        }
         if (!sendGlobalMultiplayerChat(text)) {
-            appendChatLine("SYSTEM", "Belum terhubung ke server.");
+            appendChatLine("SYSTEM", "Pesan gagal dikirim. Coba lagi.");
             return;
         }
         chatInput.setText("");
@@ -351,7 +355,10 @@ public class HMBTNActivity extends SDLActivity {
     private void handleGlobalChatEvent(String raw) {
         try {
             JSONObject event = new JSONObject(raw);
-            if ("global_chat".equals(event.optString("type"))) {
+            if ("error".equals(event.optString("type"))) {
+                String code = event.optString("code", "SERVER_ERROR");
+                runOnUiThread(() -> appendChatLine("SYSTEM", "Server: " + code));
+            } else if ("global_chat".equals(event.optString("type"))) {
                 String name = event.optString("name", "Farmer");
                 String text = event.optString("text", "");
                 runOnUiThread(() -> appendChatLine(name, text));
