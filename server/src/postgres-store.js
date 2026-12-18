@@ -243,6 +243,23 @@ function createPostgresStore(pool) {
       return result.rows;
     },
 
+    async getOrCreateWorldClock(worldId, initialCalendarState) {
+      if (typeof worldId !== "string" || !worldId.trim()) throw new TypeError("worldId is required");
+      if (!initialCalendarState || typeof initialCalendarState !== "object" ||
+          Array.isArray(initialCalendarState)) throw new TypeError("initialCalendarState must be an object");
+      await pool.query(
+        `INSERT INTO world_clocks (world_id, calendar_state)
+         VALUES ($1, $2::jsonb)
+         ON CONFLICT (world_id) DO NOTHING`,
+        [worldId, JSON.stringify(initialCalendarState)]
+      );
+      const result = await pool.query(
+        "SELECT world_id, calendar_state, revision, updated_at FROM world_clocks WHERE world_id = $1",
+        [worldId]
+      );
+      return result.rows[0] || null;
+    },
+
     async getWorldClock(worldId) {
       const result = await pool.query(
         "SELECT world_id, calendar_state, revision, updated_at FROM world_clocks WHERE world_id = $1",
