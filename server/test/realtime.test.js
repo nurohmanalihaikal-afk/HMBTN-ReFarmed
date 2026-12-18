@@ -384,6 +384,83 @@ test("authenticated joins derive farmer identity from the session and block dupl
   assert.equal((await rejoined).playerId, "farmer-auth-1");
 });
 
+test("authenticated join includes the canonical shared world clock snapshot", async (t) => {
+  const sessions = createSessionRegistry();
+  const issued = sessions.issue({ accountId: "account-clock-1", playerId: "farmer-clock-1" });
+  const calls = [];
+  const store = {
+    async getOrCreateWorldClock(worldId, initialCalendar) {
+      calls.push([worldId, initialCalendar]);
+      return {
+        world_id: worldId,
+        calendar_state: { year: 2, season: 1, day: 7, minuteOfDay: 540 },
+        revision: "12",
+        updated_at: "2026-12-18T02:00:00.000Z"
+      };
+    }
+  };
+  const { app, url } = await startServer({
+    requireSession: true, sessionRegistry: sessions, store
+  });
+  t.after(() => app.close());
+
+  const ws = await connect(url);
+  t.after(() => ws.terminate());
+  const joinedPromise = nextMessage(ws, "joined");
+  ws.send(JSON.stringify({
+    protocol: 1, type: "join", zoneId: "town/plaza",
+    sessionToken: issued.token
+  }));
+  const joined = await joinedPromise;
+
+  assert.deepEqual(joined.worldClock, {
+    worldId: "00000000-0000-4000-8000-000000000001",
+    calendar: { year: 2, season: 1, day: 7, minuteOfDay: 540 },
+    revision: 12,
+    updatedAt: "2026-12-18T02:00:00.000Z"
+  });
+  assert.equal(calls.length, 1);
+});
+
+test("world clock read failure rejects zone join without changing current membership", async (t) => {
+  const sessions = createSessionRegistry();
+  const issued = sessions.issue({ accountId: "account-clock-2", playerId: "farmer-clock-2" });
+  let reads = 0;
+  const store = {
+    async getOrCreateWorldClock() {
+      reads += 1;
+      if (reads > 1) throw new Error("database unavailable");
+      return {
+        world_id: "00000000-0000-4000-8000-000000000001",
+        calendar_state: { year: 1, season: 0, day: 1, minuteOfDay: 360 },
+        revision: 0, updated_at: "2026-12-18T02:00:00.000Z"
+      };
+    }
+  };
+  const { app, url } = await startServer({
+    requireSession: true, sessionRegistry: sessions, store
+  });
+  t.after(() => app.close());
+
+  const ws = await connect(url);
+  t.after(() => ws.terminate());
+  const firstJoinedPromise = nextMessage(ws, "joined");
+  ws.send(JSON.stringify({
+    protocol: 1, type: "join", zoneId: "town/plaza",
+    sessionToken: issued.token
+  }));
+  await firstJoinedPromise;
+
+  const rejected = nextMessage(ws, "error");
+  ws.send(JSON.stringify({
+    protocol: 1, type: "join", zoneId: "town/beach",
+    sessionToken: issued.token
+  }));
+  assert.equal((await rejected).code, "WORLD_CLOCK_UNAVAILABLE");
+  assert.equal(app.rooms.get("town/plaza").has("farmer-clock-2"), true);
+  assert.equal(app.rooms.has("town/beach"), false);
+});
+
 test("revoking a session disconnects its already joined farmer on the next message", async (t) => {
   const sessions = createSessionRegistry();
   const issued = sessions.issue({ accountId: "account-auth-2", playerId: "farmer-auth-2" });
