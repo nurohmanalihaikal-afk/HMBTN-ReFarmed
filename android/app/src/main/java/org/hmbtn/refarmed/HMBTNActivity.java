@@ -6,6 +6,19 @@ import android.os.Looper;
 import android.content.pm.ActivityInfo;
 import android.util.Log;
 import android.view.View;
+import android.view.Gravity;
+import android.view.inputmethod.InputMethodManager;
+import android.content.Context;
+import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.EditText;
+import android.widget.TextView;
+import android.widget.Button;
+import android.text.InputType;
+import org.json.JSONObject;
 import android.widget.Toast;
 
 import org.libsdl.app.SDLActivity;
@@ -20,6 +33,11 @@ public class HMBTNActivity extends SDLActivity {
     private static final String TAG = "HMBTN";
     private static final long REMOTE_ROSTER_SYNC_INTERVAL_MS = 200L;
     private boolean gameDataReady;
+    private LinearLayout chatMessages;
+    private EditText chatInput;
+    private TextView chatStatus;
+    private LinearLayout chatPanel;
+    private boolean chatConnected;
 
     /* Returns a stable binary snapshot: count (u32 LE), generation (u64 LE), then 11-byte field records. */
     public static native byte[] nativeReadFarmSnapshot();
@@ -96,17 +114,24 @@ public class HMBTNActivity extends SDLActivity {
             @Override public void onConnected() {
                 startRemoteRosterSync();
                 startMultiplayerPositionSync();
+                chatConnected = true;
+                runOnUiThread(() -> { if (chatStatus != null) chatStatus.setText("GLOBAL CHAT • ONLINE"); });
                 if (listener != null) listener.onConnected();
             }
             @Override public void onMessage(String message) {
+                handleGlobalChatEvent(message);
                 if (listener != null) listener.onMessage(message);
             }
             @Override public void onFailure(String reason) {
+                chatConnected = false;
+                runOnUiThread(() -> { if (chatStatus != null) chatStatus.setText("CHAT • TERPUTUS"); });
                 stopRemoteRosterSync();
                 stopMultiplayerPositionSync();
                 if (listener != null) listener.onFailure(reason);
             }
             @Override public void onClosed() {
+                chatConnected = false;
+                runOnUiThread(() -> { if (chatStatus != null) chatStatus.setText("CHAT • TERPUTUS"); });
                 stopRemoteRosterSync();
                 stopMultiplayerPositionSync();
                 if (listener != null) listener.onClosed();
@@ -204,6 +229,7 @@ public class HMBTNActivity extends SDLActivity {
 
         setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
         hideSystemUi();
+        installGlobalChatOverlay();
         String serverBase = getIntent().getStringExtra("serverBase");
         String sessionToken = getIntent().getStringExtra("sessionToken");
         String displayName = getIntent().getStringExtra("displayName");
@@ -238,6 +264,113 @@ public class HMBTNActivity extends SDLActivity {
                 | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
                 | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
         );
+    }
+
+    private int dp(float value) {
+        return (int)(value * getResources().getDisplayMetrics().density + 0.5f);
+    }
+
+    private GradientDrawable chatShape(int color, int stroke) {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(color); d.setCornerRadius(dp(14));
+        if (stroke != 0) d.setStroke(dp(1), stroke);
+        return d;
+    }
+
+    /** Persistent, compact global chat overlay above the SDL game surface. */
+    private void installGlobalChatOverlay() {
+        chatPanel = new LinearLayout(this);
+        chatPanel.setOrientation(LinearLayout.VERTICAL);
+        chatPanel.setPadding(dp(10), dp(8), dp(10), dp(8));
+        chatPanel.setBackground(chatShape(0xE91B3028, 0xAAE8BE68));
+
+        LinearLayout header = new LinearLayout(this);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        chatStatus = new TextView(this);
+        chatStatus.setText("GLOBAL CHAT • MENYAMBUNG");
+        chatStatus.setTextColor(0xFFFFD77E); chatStatus.setTextSize(10);
+        chatStatus.setTypeface(null, android.graphics.Typeface.BOLD);
+        header.addView(chatStatus, new LinearLayout.LayoutParams(0, -2, 1));
+        Button collapse = new Button(this);
+        collapse.setText("—"); collapse.setTextSize(12); collapse.setMinWidth(dp(36));
+        collapse.setPadding(0, 0, 0, 0);
+        header.addView(collapse, new LinearLayout.LayoutParams(dp(38), dp(32)));
+        chatPanel.addView(header);
+
+        ScrollView history = new ScrollView(this);
+        chatMessages = new LinearLayout(this); chatMessages.setOrientation(LinearLayout.VERTICAL);
+        history.addView(chatMessages);
+        LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(-1, dp(118));
+        hp.topMargin = dp(4); chatPanel.addView(history, hp);
+
+        LinearLayout composer = new LinearLayout(this);
+        composer.setGravity(Gravity.CENTER_VERTICAL);
+        chatInput = new EditText(this); chatInput.setSingleLine(true);
+        chatInput.setTextSize(12); chatInput.setHint("Tulis pesan global...");
+        chatInput.setHintTextColor(0xFFB8C6BA); chatInput.setTextColor(Color.WHITE);
+        chatInput.setPadding(dp(9), dp(4), dp(9), dp(4));
+        chatInput.setBackground(chatShape(0xFF30483D, 0x557FA17A));
+        composer.addView(chatInput, new LinearLayout.LayoutParams(0, dp(42), 1));
+        Button send = new Button(this); send.setText("KIRIM"); send.setTextSize(10);
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(dp(64), dp(42));
+        sp.leftMargin = dp(5); composer.addView(send, sp);
+        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1, -2);
+        cp.topMargin = dp(6); chatPanel.addView(composer, cp);
+
+        send.setOnClickListener(v -> sendGlobalChatFromOverlay());
+        chatInput.setOnEditorActionListener((v, action, event) -> {
+            sendGlobalChatFromOverlay(); return true;
+        });
+        collapse.setOnClickListener(v -> {
+            boolean show = history.getVisibility() != View.GONE;
+            history.setVisibility(show ? View.GONE : View.VISIBLE);
+            composer.setVisibility(show ? View.GONE : View.VISIBLE);
+            collapse.setText(show ? "+" : "—");
+        });
+
+        FrameLayout.LayoutParams overlay = new FrameLayout.LayoutParams(
+            dp(292), -2, Gravity.RIGHT | Gravity.BOTTOM);
+        overlay.setMargins(0, 0, dp(12), dp(12));
+        addContentView(chatPanel, overlay);
+        appendChatLine("SYSTEM", "Global chat siap. Login untuk terhubung.");
+    }
+
+    private void sendGlobalChatFromOverlay() {
+        if (chatInput == null) return;
+        String text = chatInput.getText().toString().trim();
+        if (text.isEmpty()) return;
+        if (!sendGlobalMultiplayerChat(text)) {
+            appendChatLine("SYSTEM", "Belum terhubung ke server.");
+            return;
+        }
+        chatInput.setText("");
+        ((InputMethodManager)getSystemService(Context.INPUT_METHOD_SERVICE))
+            .hideSoftInputFromWindow(chatInput.getWindowToken(), 0);
+    }
+
+    private void handleGlobalChatEvent(String raw) {
+        try {
+            JSONObject event = new JSONObject(raw);
+            if ("global_chat".equals(event.optString("type"))) {
+                String name = event.optString("name", "Farmer");
+                String text = event.optString("text", "");
+                runOnUiThread(() -> appendChatLine(name, text));
+            }
+        } catch (Exception ignored) { }
+    }
+
+    private void appendChatLine(String name, String text) {
+        if (chatMessages == null) return;
+        TextView line = new TextView(this);
+        line.setText(name + ": " + text);
+        line.setTextColor(0xFFF5F0DC); line.setTextSize(11);
+        line.setPadding(dp(2), dp(3), dp(2), dp(3));
+        chatMessages.addView(line);
+        while (chatMessages.getChildCount() > 40) chatMessages.removeViewAt(0);
+        if (chatMessages.getParent() instanceof ScrollView) {
+            ((ScrollView)chatMessages.getParent()).post(() ->
+                ((ScrollView)chatMessages.getParent()).fullScroll(View.FOCUS_DOWN));
+        }
     }
 
     private void installBundledGameData() throws Exception {
