@@ -90,6 +90,31 @@ test("two clients share presence, movement and chat in a room", async (t) => {
   assert.equal(message.text, "Halo Mineral Town!");
 });
 
+test("global chat reaches authenticated joined players across different zones", async (t) => {
+  const sessions = createSessionRegistry();
+  const tokenA = sessions.issue({ accountId: "global-a", playerId: "global-player-a" });
+  const tokenB = sessions.issue({ accountId: "global-b", playerId: "global-player-b" });
+  const { app, url } = await startServer({ requireSession: true, sessionRegistry: sessions });
+  t.after(() => app.close());
+  const a = await connect(url);
+  const b = await connect(url);
+  t.after(() => { a.terminate(); b.terminate(); });
+
+  const joinedA = nextMessage(a, "joined");
+  a.send(JSON.stringify({ protocol: 1, type: "join", zoneId: "town/plaza", name: "Farmer A", sessionToken: tokenA.token }));
+  await joinedA;
+  const joinedB = nextMessage(b, "joined");
+  b.send(JSON.stringify({ protocol: 1, type: "join", zoneId: "town/beach", name: "Farmer B", sessionToken: tokenB.token }));
+  await joinedB;
+
+  const received = nextMessage(b, "global_chat");
+  a.send(JSON.stringify({ protocol: 1, type: "global_chat", text: "Halo seluruh Mineral Town!" }));
+  const message = await received;
+  assert.equal(message.name, "Farmer A");
+  assert.equal(message.text, "Halo seluruh Mineral Town!");
+  assert.equal(message.scope, "global");
+});
+
 test("room cap rejects the next player without evicting current players", async (t) => {
   const { app, url } = await startServer({ maxPlayersPerRoom: 2 });
   t.after(() => app.close());
