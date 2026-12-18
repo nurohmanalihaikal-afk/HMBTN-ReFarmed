@@ -351,8 +351,7 @@ function createAppServer(options = {}) {
       for (const id of affected) {
         const peer = room.get(id);
         if (peer && leavingPlayer && isWithinInterest(peer, leavingPlayer, interestRadius)) {
-          send(peer.ws, { type: "player_left", playerId: ws.playerId,
-            players: roomSnapshot(room, peer, interestRadius, spatial, interestRadius) });
+          send(peer.ws, { type: "player_left", playerId: ws.playerId });
         }
       }
       if (room.size === 0) {
@@ -502,8 +501,7 @@ function createAppServer(options = {}) {
           const peer = room.get(id);
           if (peer && isWithinInterest(peer, player, interestRadius)) {
             send(peer.ws, {
-              type: "player_joined", player: publicPlayer(player),
-              players: roomSnapshot(room, peer, interestRadius, spatial, interestRadius)
+              type: "player_joined", player: publicPlayer(player)
             });
           }
         }
