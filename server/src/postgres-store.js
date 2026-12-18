@@ -123,6 +123,23 @@ function createPostgresStore(pool) {
       return result.rowCount === 1;
     },
 
+    async searchPlayers(query, excludePlayerId, limit = 20) {
+      if (typeof query !== "string" || query.trim().length < 2) return [];
+      const safeLimit = Math.max(1, Math.min(20, Number.isSafeInteger(limit) ? limit : 20));
+      const result = await pool.query(
+        `SELECT p.player_id, p.display_name
+         FROM player_profiles p
+         JOIN accounts a ON a.account_id = p.account_id
+         WHERE a.status = 'active'
+           AND p.player_id <> $2
+           AND left(lower(p.display_name), length(lower($1))) = lower($1)
+         ORDER BY lower(p.display_name), p.player_id
+         LIMIT $3`,
+        [query.trim(), excludePlayerId, safeLimit]
+      );
+      return result.rows;
+    },
+
     async loadPrivateFarm(ownerPlayerId) {
       const result = await pool.query(
         `SELECT farm_id, owner_player_id, farm_state, revision, updated_at
