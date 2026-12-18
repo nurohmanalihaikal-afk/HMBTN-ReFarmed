@@ -150,10 +150,21 @@ public final class HMBTNAuthActivity extends Activity {
    c.setRequestMethod("POST");c.setConnectTimeout(12000);c.setReadTimeout(12000);c.setDoOutput(true);
    c.setRequestProperty("Content-Type","application/json; charset=utf-8");
    try(OutputStream out=c.getOutputStream()){out.write(body.toString().getBytes(StandardCharsets.UTF_8));}
-   int code=c.getResponseCode();InputStream in=code>=200&&code<300?c.getInputStream():c.getErrorStream();
+   int code=c.getResponseCode();
+   String contentType=c.getContentType();
+   InputStream in=code>=200&&code<300?c.getInputStream():c.getErrorStream();
    ByteArrayOutputStream bytes=new ByteArrayOutputStream();
    if(in!=null){byte[] buf=new byte[2048];int n;while((n=in.read(buf))!=-1)bytes.write(buf,0,n);in.close();}
-   JSONObject result=new JSONObject(new String(bytes.toByteArray(),StandardCharsets.UTF_8));
+   String responseText=new String(bytes.toByteArray(),StandardCharsets.UTF_8).trim();
+   if(responseText.isEmpty()) {
+    throw new Exception("Server memberi respons kosong (HTTP "+code+"). Periksa server Codespaces dan port 8080.");
+   }
+   JSONObject result;
+   try { result=new JSONObject(responseText); }
+   catch(org.json.JSONException parseError) {
+    String preview=responseText.length()>120?responseText.substring(0,120):responseText;
+    throw new Exception("Respons server bukan JSON (HTTP "+code+", "+contentType+"): "+preview);
+   }
    if(code<200||code>=300)throw new Exception(result.optString("error","HTTP "+code));
    String token=result.optString("token","");JSONObject player=result.optJSONObject("player");
    String name=player==null?user:player.optString("displayName",user);
