@@ -25,7 +25,7 @@ public final class HMBTNAuthActivity extends Activity {
   password=field("Password minimal 12 karakter"); password.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
   status=new TextView(this); status.setTextColor(Color.WHITE); root.addView(status);
   login=new Button(this); login.setText("MASUK"); register=new Button(this); register.setText("DAFTAR AKUN"); root.addView(login); root.addView(register); ScrollView scroll=new ScrollView(this); scroll.setFillViewport(true); scroll.addView(root); setContentView(scroll);
-  server.setText(getSharedPreferences("hmbtn_online",0).getString("server",""));
+  server.setText(getSharedPreferences("hmbtn_online",0).getString("server","https://automatic-halibut-7r5xr5gx9xvhr5rg-8080.app.github.dev"));
   login.setOnClickListener(v->authenticate(false)); register.setOnClickListener(v->authenticate(true));
  }
  private EditText field(String hint){ EditText e=new EditText(this); e.setSingleLine(true); e.setHint(hint); e.setTextColor(Color.WHITE); e.setHintTextColor(Color.LTGRAY); root.addView(e); return e; }
