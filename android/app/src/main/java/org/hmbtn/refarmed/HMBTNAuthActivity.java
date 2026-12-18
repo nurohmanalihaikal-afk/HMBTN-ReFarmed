@@ -24,7 +24,7 @@ public final class HMBTNAuthActivity extends Activity {
   server=field("Alamat server HTTPS"); username=field("Username"); email=field("Email (daftar)"); displayName=field("Nama farmer (daftar)");
   password=field("Password minimal 12 karakter"); password.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
   status=new TextView(this); status.setTextColor(Color.WHITE); root.addView(status);
-  login=new Button(this); login.setText("MASUK"); register=new Button(this); register.setText("DAFTAR AKUN"); root.addView(login); root.addView(register); setContentView(root);
+  login=new Button(this); login.setText("MASUK"); register=new Button(this); register.setText("DAFTAR AKUN"); root.addView(login); root.addView(register); ScrollView scroll=new ScrollView(this); scroll.setFillViewport(true); scroll.addView(root); setContentView(scroll);
   server.setText(getSharedPreferences("hmbtn_online",0).getString("server",""));
   login.setOnClickListener(v->authenticate(false)); register.setOnClickListener(v->authenticate(true));
  }
