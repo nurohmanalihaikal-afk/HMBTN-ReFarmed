@@ -99,7 +99,7 @@ public final class HMBTNNetwork {
             visiblePlayers.clear();
             localPlayerId = event.optString("playerId", "");
             JSONObject clock = event.optJSONObject("worldClock");
-            sharedWorldClock = clock == null ? null : new JSONObject(clock.toString());
+            sharedWorldClock = copyJsonObject(clock);
             JSONArray players = event.optJSONArray("players");
             if (players != null) for (int i = 0; i < players.length(); i++) {
                 JSONObject player = players.optJSONObject(i);
@@ -130,10 +130,10 @@ public final class HMBTNNetwork {
     /** Latest authoritative world-calendar snapshot from the successful zone join, or null. */
     public JSONObject getSharedWorldClock() {
         JSONObject snapshot = sharedWorldClock;
-        return snapshot == null ? null : new JSONObject(snapshot.toString());
+        return copyJsonObject(snapshot);
     }
 
-    /** Snapshot of currently visible remote farmers; safe to read from the UI thread. */
+    private static JSONObject copyJsonObject(JSONObject source) {\n        if (source == null) return null;\n        try { return new JSONObject(source.toString()); }\n        catch (org.json.JSONException ignored) { return null; }\n    }\n\n    /** Snapshot of currently visible remote farmers; safe to read from the UI thread. */
     public JSONArray getVisiblePlayers() {
         JSONArray snapshot = new JSONArray();
         for (JSONObject player : visiblePlayers.values()) snapshot.put(player);
