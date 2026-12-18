@@ -167,6 +167,34 @@ function createAppServer(options = {}) {
       res.end(JSON.stringify(payload));
     };
 
+    if (pathname === "/api/world/clock" && req.method === "GET") {
+      if (!authService || !options.store ||
+          typeof options.store.getOrCreateWorldClock !== "function") {
+        return json(503, { error: "WORLD_CLOCK_NOT_CONFIGURED" });
+      }
+      const bearer = /^Bearer ([A-Za-z0-9_-]{40,128})$/.exec(req.headers.authorization || "");
+      if (!bearer) return json(401, { error: "INVALID_SESSION" });
+      let identity;
+      try { identity = await authService.authenticate(bearer[1]); }
+      catch { return json(503, { error: "AUTH_SERVICE_ERROR" }); }
+      if (!identity) return json(401, { error: "INVALID_SESSION" });
+      try {
+        const clock = await options.store.getOrCreateWorldClock(
+          DEFAULT_WORLD_ID, INITIAL_WORLD_CALENDAR
+        );
+        if (!clock) return json(503, { error: "WORLD_CLOCK_UNAVAILABLE" });
+        return json(200, {
+          worldId: clock.world_id,
+          calendar: clock.calendar_state,
+          revision: Number(clock.revision),
+          updatedAt: clock.updated_at
+        });
+      } catch (error) {
+        console.error("World clock read failed:", error.message);
+        return json(503, { error: "WORLD_CLOCK_UNAVAILABLE" });
+      }
+    }
+
     if (pathname === "/api/players/search" && req.method === "GET") {
       if (!authService || !options.store) return json(503, { error: "PLAYER_DIRECTORY_NOT_CONFIGURED" });
       const bearer = /^Bearer ([A-Za-z0-9_-]{40,128})$/.exec(req.headers.authorization || "");
