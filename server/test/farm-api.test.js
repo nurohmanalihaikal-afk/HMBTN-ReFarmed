@@ -102,33 +102,35 @@ test("stale farm revision returns conflict without overwriting", async (t) => {
   assert.equal((await response.json()).error, "FARM_REVISION_CONFLICT");
 });
 
-test("shared farm can only be loaded through access-aware lookup", async (t) => {
+test("farms remain private and foreign farm reads are denied", async (t) => {
   const { base, calls } = await start(t);
   const response = await fetch(base + "/api/farm/" + FARM, { headers });
-  assert.equal(response.status, 200);
-  assert.equal((await response.json()).access_role, "visitor");
-  assert.deepEqual(calls[0], ["loadFarmForPlayer", FARM, PLAYER]);
-
-  const denied = await fetch(base + "/api/farm/33333333-3333-4333-8333-333333333333", { headers });
-  assert.equal(denied.status, 404);
+  assert.equal(response.status, 404);
+  assert.equal((await response.json()).error, "FARM_NOT_FOUND");
+  assert.equal(calls.some((call) => call[0] === "loadFarmForPlayer"), false);
 });
 
-test("owner access grants and revocations use authenticated owner identity", async (t) => {
+test("private farm access grants are disabled", async (t) => {
   const { base, calls } = await start(t);
+  const listed = await fetch(base + "/api/farm/access", { headers });
+  assert.equal(listed.status, 200);
+  assert.deepEqual(await listed.json(), { access: [] });
+
   const grant = await fetch(base + "/api/farm/access", {
     method: "POST",
     headers: { ...headers, "content-type": "application/json" },
     body: JSON.stringify({ playerId: "visitor-id", role: "visitor" })
   });
-  assert.equal(grant.status, 201);
-  assert.deepEqual(calls[0], ["grantFarmAccess", PLAYER, "visitor-id", "visitor", null]);
+  assert.equal(grant.status, 403);
+  assert.equal((await grant.json()).error, "PRIVATE_FARMS_DO_NOT_ALLOW_VISITORS");
 
   const revoke = await fetch(base + "/api/farm/access", {
     method: "DELETE",
     headers: { ...headers, "content-type": "application/json" },
     body: JSON.stringify({ playerId: "visitor-id" })
   });
-  assert.equal(revoke.status, 200);
+  assert.equal(revoke.status, 403);
+  assert.equal(calls.some((call) => ["grantFarmAccess", "revokeFarmAccess", "listFarmAccess"].includes(call[0])), false);
 });
 
 
