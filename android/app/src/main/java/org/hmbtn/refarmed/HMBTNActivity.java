@@ -122,6 +122,11 @@ public class HMBTNActivity extends SDLActivity {
         return multiplayer != null && multiplayer.sendChat(message);
     }
 
+    /** Sends global chat to online farmers in every world zone. */
+    public synchronized boolean sendGlobalMultiplayerChat(String message) {
+        return multiplayer != null && multiplayer.sendGlobalChat(message);
+    }
+
     /** Latest server-authoritative calendar snapshot as JSON, or null before a successful join. */
     public synchronized String getSharedWorldClockJson() {
         if (multiplayer == null) return null;
