@@ -43,6 +43,7 @@ public final class HMBTNNetwork {
     private WebSocket socket;
     private Listener listener;
     private volatile String localPlayerId = "";
+    private volatile JSONObject sharedWorldClock;
     private final ConcurrentHashMap<String, JSONObject> visiblePlayers = new ConcurrentHashMap<>();
 
     public synchronized void connect(String url, String sessionToken,
@@ -57,6 +58,7 @@ public final class HMBTNNetwork {
         listener = callback;
         inputSequence.set(0);
         visiblePlayers.clear();
+        sharedWorldClock = null;
         localPlayerId = "";
         Request request = new Request.Builder().url(url).build();
         socket = client.newWebSocket(request, new WebSocketListener() {
@@ -96,6 +98,8 @@ public final class HMBTNNetwork {
         if ("joined".equals(type)) {
             visiblePlayers.clear();
             localPlayerId = event.optString("playerId", "");
+            JSONObject clock = event.optJSONObject("worldClock");
+            sharedWorldClock = clock == null ? null : new JSONObject(clock.toString());
             JSONArray players = event.optJSONArray("players");
             if (players != null) for (int i = 0; i < players.length(); i++) {
                 JSONObject player = players.optJSONObject(i);
@@ -121,6 +125,12 @@ public final class HMBTNNetwork {
     private void putVisiblePlayer(JSONObject player) {
         String id = player.optString("id", "");
         if (!id.isEmpty() && !id.equals(localPlayerId)) visiblePlayers.put(id, player);
+    }
+
+    /** Latest authoritative world-calendar snapshot from the successful zone join, or null. */
+    public JSONObject getSharedWorldClock() {
+        JSONObject snapshot = sharedWorldClock;
+        return snapshot == null ? null : new JSONObject(snapshot.toString());
     }
 
     /** Snapshot of currently visible remote farmers; safe to read from the UI thread. */
@@ -206,6 +216,7 @@ public final class HMBTNNetwork {
             socket.close(1000, "Client disconnect");
             socket = null;
         }
+        sharedWorldClock = null;
     }
 
     private void postConnected() {
