@@ -553,6 +553,30 @@ function createAppServer(options = {}) {
         return;
       }
 
+      if (msg.type === "global_chat") {
+        if (!ws.playerId || !ws.name) {
+          return send(ws, { type: "error", code: "NOT_IN_ROOM" });
+        }
+        const now = Date.now();
+        ws.chatTimes = ws.chatTimes.filter((at) => now - at < CHAT_WINDOW_MS);
+        if (ws.chatTimes.length >= CHAT_WINDOW_LIMIT) {
+          return send(ws, { type: "error", code: "CHAT_RATE_LIMITED" });
+        }
+        const text = cleanText(msg.text, MAX_CHAT_LENGTH);
+        if (!text) return;
+        ws.chatTimes.push(now);
+        const packet = {
+          type: "global_chat", playerId: ws.playerId,
+          name: ws.name, text, at: now, scope: "global"
+        };
+        // Global chat deliberately crosses farm/town zone boundaries.
+        // Only authenticated, joined players receive or can publish messages.
+        for (const peer of wss.clients) {
+          if (peer !== ws && peer.playerId && peer.name) send(peer, packet);
+        }
+        return;
+      }
+
       if (msg.type === "chat") {
         const room = rooms.get(ws.roomId);
         const player = room && room.get(ws.playerId);
