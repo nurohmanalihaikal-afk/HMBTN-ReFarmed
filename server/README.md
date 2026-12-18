@@ -15,7 +15,7 @@ npm start
 
 Prototype admission limits can be tuned with `MAX_PLAYERS_PER_ROOM` (default 128, hard ceiling 4,096), `MAX_ROOMS` (default 256, hard ceiling 1,024), `MAX_CONNECTIONS` (default 2,000, hard ceiling 10,000), and `INTEREST_RADIUS` (default 1,200 generic world units). These are guardrails, not measured capacity. Raising them does not make this single-process prototype production-ready.
 
-Set `PORT` to change the listening port. The browser test client is served at `/`, health is available at `/health`, the registered public-zone directory is available at `/world/zones`, and WebSocket uses the same port. The zone directory includes live `playerCount`, configured `capacity`, and `availableSlots` for each registered zone; these are process-local prototype counts, not global/sharded population totals. The browser client refreshes the zone selector every five seconds and displays current occupancy; a zone at its configured limit is disabled for new selections.
+Set `PORT` to change the listening port. The browser test client is served at `/`, health is available at `/health`, the registered public-zone directory is available at `/world/zones`, and WebSocket uses the same port. The zone directory lists the eight agreed public Mineral Town areas (plaza/town hall, restaurant/inn, clinic, library, blacksmith/craftspeople, beach, residents' houses and festival grounds), plus two legacy aliases. It includes live `playerCount`, configured `capacity`, and `availableSlots` for each registered zone; these are process-local prototype counts, not global/sharded population totals. The browser client refreshes the zone selector every five seconds and displays current occupancy; a zone at its configured limit is disabled for new selections.
 
 ## PostgreSQL persistence foundation
 
@@ -42,11 +42,10 @@ All account and farm endpoints require HTTPS in deployment. Send JSON with `Cont
 - `POST /auth/logout`: `Authorization: Bearer <token>`; revokes the persistent session.
 - `GET /api/farm`: returns the authenticated player's private farm and current revision.
 - `PUT /api/farm`: `Authorization: Bearer <token>`, body `{ "expectedRevision":0, "farmState":{...} }`. Save uses compare-and-swap; stale revisions return HTTP 409. Farm state is capped at 256 KiB. Every successful save writes an immutable checksummed row to `player_save_revisions`.
-- `GET /api/farm/<farm-uuid>`: loads a farm only for its owner or a player with active, unexpired access.
-- `GET /api/players/search?q=<prefix>`: authenticated prefix search by display name (minimum two characters, maximum 20 results). Returns only `player_id` and `display_name`, excludes the requesting player, and includes active accounts only. Use the returned `player_id` with the owner's farm-access grant endpoint; the directory does not expose email addresses or account usernames.
-- `GET /api/farm/access`: lists active access grants owned by the authenticated farmer.
-- `POST /api/farm/access`: `{ "playerId":"<uuid>", "role":"visitor" }` or `"editor"`; only the owner can grant access.
-- `DELETE /api/farm/access`: `{ "playerId":"<uuid>" }`; owner revokes access.
+- `GET /api/farm/<farm-uuid>`: deliberately returns `404 FARM_NOT_FOUND`; foreign farm reads are disabled because every player's farm is private.
+- `GET /api/players/search?q=<prefix>`: authenticated prefix search by display name (minimum two characters, maximum 20 results). Returns only `player_id` and `display_name`, excludes the requesting player, and includes active accounts only. This is a player directory only; it does not grant farm access.
+- `GET /api/farm/access`: returns an empty access list.
+- `POST /api/farm/access` and `DELETE /api/farm/access`: return `403 PRIVATE_FARMS_DO_NOT_ALLOW_VISITORS`. No farm visits, visitor grants or editor grants are enabled.
 
 ### Farm snapshot schema v1
 
@@ -84,7 +83,7 @@ The current API treats the owner as the only writer through the private-farm sav
 ## Current WebSocket protocol
 
 1. Server sends `{ "type":"connected", "playerId":"...", "protocol":1 }`.
-2. Every client message must include `protocol: 1`; unversioned or unsupported versions are rejected.\n3. Join accepts only registered public zone IDs (`town/plaza`, `town/beach`, `town/clinic`, `town/blacksmith`, `town/festival`); arbitrary client-created room IDs are rejected. Legacy `town` and `mineral-town` aliases remain for tests.
+2. Every client message must include `protocol: 1`; unversioned or unsupported versions are rejected.\n3. Join accepts only registered public zone IDs: `town/plaza`, `town/restaurant`, `town/clinic`, `town/library`, `town/blacksmith`, `town/beach`, `town/residences`, and `town/festival`. Legacy `town` and `mineral-town` aliases remain for compatibility. Arbitrary client-created room IDs and private-farm zones are rejected.
 4. Join: `{ "protocol":1, "type":"join", "zoneId":"town/plaza", "name":"Farmer" }`.
 5. Move: `{ "protocol":1, "type":"move", "inputSequence":1, "x":12, "y":8, "direction":"right" }`. `inputSequence` must increase for each accepted movement update.
 6. Chat: `{ "protocol":1, "type":"chat", "text":"Hello!" }`.
