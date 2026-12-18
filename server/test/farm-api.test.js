@@ -11,6 +11,10 @@ const FARM = "22222222-2222-4222-8222-222222222222";
 async function start(t, overrides = {}) {
   const calls = [];
   const store = {
+    async searchPlayers(query, excludePlayerId, limit) {
+      calls.push(["searchPlayers", query, excludePlayerId, limit]);
+      return [{ player_id: "33333333-3333-4333-8333-333333333333", display_name: "Farmer Two" }];
+    },
     async loadPrivateFarm(playerId) {
       calls.push(["loadPrivateFarm", playerId]);
       return { farm_id: FARM, owner_player_id: playerId, farm_state: { schemaVersion: 1, calendar: { year: 1, season: 0, day: 2 }, farmName: "Test", money: 0, buildings: { coop: false, kitchen: false, barn: false, big_house: false, greenhouse: false }, fields: [], animals: [], inventory: [] }, revision: 0 };
@@ -107,4 +111,28 @@ test("owner access grants and revocations use authenticated owner identity", asy
     body: JSON.stringify({ playerId: "visitor-id" })
   });
   assert.equal(revoke.status, 200);
+});
+
+
+test("player directory requires authentication", async (t) => {
+  const { base } = await start(t);
+  const response = await fetch(base + "/api/players/search?q=Fa");
+  assert.equal(response.status, 401);
+});
+
+test("authenticated player search returns minimal profile data and excludes caller", async (t) => {
+  const { base, calls } = await start(t);
+  const response = await fetch(base + "/api/players/search?q=Fa", { headers });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), {
+    players: [{ player_id: "33333333-3333-4333-8333-333333333333", display_name: "Farmer Two" }]
+  });
+  assert.deepEqual(calls[0], ["searchPlayers", "Fa", PLAYER, 20]);
+});
+
+test("player search rejects queries shorter than two characters", async (t) => {
+  const { base } = await start(t);
+  const response = await fetch(base + "/api/players/search?q=F", { headers });
+  assert.equal(response.status, 400);
+  assert.equal((await response.json()).error, "SEARCH_QUERY_TOO_SHORT");
 });
