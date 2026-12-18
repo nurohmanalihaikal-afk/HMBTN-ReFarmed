@@ -485,7 +485,8 @@ function createAppServer(options = {}) {
 
       if (msg.type === "chat") {
         const room = rooms.get(ws.roomId);
-        if (!room || !room.has(ws.playerId)) {
+        const player = room && room.get(ws.playerId);
+        if (!player) {
           return send(ws, { type: "error", code: "NOT_IN_ROOM" });
         }
         const now = Date.now();
