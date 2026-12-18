@@ -269,6 +269,14 @@ function createPostgresStore(pool) {
           Array.isArray(nextCalendarState) || Object.getPrototypeOf(nextCalendarState) !== Object.prototype) {
         throw new TypeError("nextCalendarState must be a plain object");
       }
+      for (const [field, min, max] of [
+        ["year", 1, 9999], ["season", 0, 3], ["day", 1, 30], ["minuteOfDay", 0, 1439]
+      ]) {
+        if (!Number.isSafeInteger(nextCalendarState[field]) ||
+            nextCalendarState[field] < min || nextCalendarState[field] > max) {
+          throw new RangeError("World calendar " + field + " is out of range");
+        }
+      }
       const serialized = JSON.stringify(nextCalendarState);
       if (Buffer.byteLength(serialized, "utf8") > 4096) throw new RangeError("World calendar state exceeds 4 KiB");
       const result = await pool.query(
