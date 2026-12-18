@@ -458,6 +458,28 @@ function createAppServer(options = {}) {
           return send(ws, { type: "error", code: "ROOM_FULL" });
         }
 
+        // Load the canonical calendar before changing room membership. A failed
+        // persistence read must not strand a player between zones.
+        let worldClock = null;
+        if (requireSession && options.store &&
+            typeof options.store.getOrCreateWorldClock === "function") {
+          try {
+            const clock = await options.store.getOrCreateWorldClock(
+              DEFAULT_WORLD_ID, INITIAL_WORLD_CALENDAR
+            );
+            if (!clock) throw new Error("WORLD_CLOCK_UNAVAILABLE");
+            worldClock = {
+              worldId: clock.world_id,
+              calendar: clock.calendar_state,
+              revision: Number(clock.revision),
+              updatedAt: clock.updated_at
+            };
+          } catch (error) {
+            console.error("World clock join snapshot failed:", error.message);
+            return send(ws, { type: "error", code: "WORLD_CLOCK_UNAVAILABLE" });
+          }
+        }
+
         leave(ws);
         if (!rooms.has(roomId)) {
           rooms.set(roomId, new Map());
@@ -473,7 +495,8 @@ function createAppServer(options = {}) {
         spatialAdd(spatial, player, interestRadius);
         activePlayers.set(ws.playerId, ws);
         send(ws, { type: "joined", room: roomId, zoneId: roomId, zone: PUBLIC_ZONES[roomId], playerId: ws.playerId,
-          players: roomSnapshot(room, player, interestRadius, spatial, interestRadius) });
+          players: roomSnapshot(room, player, interestRadius, spatial, interestRadius),
+          ...(worldClock ? { worldClock } : {}) });
         for (const id of spatialNearby(spatial, player, interestRadius)) {
           if (id === ws.playerId) continue;
           const peer = room.get(id);
