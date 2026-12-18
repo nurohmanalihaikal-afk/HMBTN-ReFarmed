@@ -26,10 +26,13 @@ const INITIAL_WORLD_CALENDAR = Object.freeze({
 const PUBLIC_ZONES = Object.freeze({
   town: { label: "Mineral Town (legacy test zone)", kind: "public" },
   "mineral-town": { label: "Mineral Town (legacy test zone)", kind: "public" },
-  "town/plaza": { label: "Town Plaza", kind: "public" },
-  "town/beach": { label: "Beach", kind: "public" },
+  "town/plaza": { label: "Town Plaza and Town Hall", kind: "public" },
+  "town/restaurant": { label: "Restaurant and Inn", kind: "public" },
   "town/clinic": { label: "Clinic", kind: "public" },
-  "town/blacksmith": { label: "Blacksmith", kind: "public" },
+  "town/library": { label: "Library", kind: "public" },
+  "town/blacksmith": { label: "Blacksmith and Craftspeople", kind: "public" },
+  "town/beach": { label: "Beach", kind: "public" },
+  "town/residences": { label: "Residents' Houses", kind: "public" },
   "town/festival": { label: "Festival Grounds", kind: "public" }
 });
 
