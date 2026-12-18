@@ -55,6 +55,20 @@ async function start(t, overrides = {}) {
 
 const headers = { authorization: "Bearer " + TOKEN };
 
+test("shared world clock requires authentication and returns one canonical persisted calendar", async (t) => {
+  const { base, calls } = await start(t);
+  const denied = await fetch(base + "/api/world/clock");
+  assert.equal(denied.status, 401);
+
+  const response = await fetch(base + "/api/world/clock", { headers });
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.worldId, "00000000-0000-4000-8000-000000000001");
+  assert.deepEqual(body.calendar, { year: 1, season: 0, day: 1, minuteOfDay: 360 });
+  assert.equal(body.revision, 0);
+  assert.equal(calls[0][0], "getOrCreateWorldClock");
+});
+
 test("private farm endpoint requires a valid bearer session", async (t) => {
   const { base } = await start(t);
   const response = await fetch(base + "/api/farm");
