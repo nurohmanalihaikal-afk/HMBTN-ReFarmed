@@ -71,7 +71,10 @@ test("two clients share presence, movement and chat in a room", async (t) => {
   const peerJoined = nextMessage(a, "player_joined");
   const joinedB = await join(b, "mineral-town", "Farmer B");
   assert.equal(joinedB.players.length, 2);
-  assert.equal((await peerJoined).player.name, "Farmer B");
+  const joinedEvent = await peerJoined;
+  assert.equal(joinedEvent.player.name, "Farmer B");
+  assert.equal(Object.hasOwn(joinedEvent, "players"), false,
+    "incremental presence events must not resend the full room roster");
 
   const moved = nextMessage(b, "player_moved");
   a.send(JSON.stringify({ protocol: 1, type: "move", inputSequence: 1, x: 12, y: 8, direction: "right" }));
@@ -218,8 +221,12 @@ test("movement updates are limited to nearby players and visibility changes are 
   const leftA = nextMessage(a, "player_left");
   const leftB = nextMessage(b, "player_left");
   c.send(JSON.stringify({ protocol: 1, type: "move", inputSequence: 1, x: 1000, y: 0, direction: "right" }));
-  assert.equal((await leftA).reason, "out_of_range");
-  assert.equal((await leftB).reason, "out_of_range");
+  const leftEventA = await leftA;
+  const leftEventB = await leftB;
+  assert.equal(leftEventA.reason, "out_of_range");
+  assert.equal(leftEventB.reason, "out_of_range");
+  assert.equal(Object.hasOwn(leftEventA, "players"), false);
+  assert.equal(Object.hasOwn(leftEventB, "players"), false);
 
   const movedB = nextMessage(b, "player_moved");
   const distantReceivedMovement = new Promise((resolve) => {
