@@ -209,7 +209,7 @@ public class HMBTNActivity extends SDLActivity {
                     displayName == null ? "Farmer" : displayName,
                     new HMBTNNetwork.Listener() {
                         @Override public void onConnected() { Log.i(TAG, "Joined MMO zone town/plaza; movement awaits verified map calibration."); }
-                        @Override public void onMessage(String message) { if (message.contains("\\"type\\":\\"error\\"")) Log.w(TAG, "MMO server event: " + message); }
+                        @Override public void onMessage(String message) { if (message.contains("\"type\":\"error\"")) Log.w(TAG, "MMO server event: " + message); }
                         @Override public void onFailure(String reason) { Log.e(TAG, "MMO connection failed: " + reason); }
                         @Override public void onClosed() { Log.i(TAG, "MMO connection closed."); }
                     });
