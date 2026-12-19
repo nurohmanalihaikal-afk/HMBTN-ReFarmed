@@ -766,3 +766,96 @@ test("owner receives the fixed OWNER GM nameplate while regular players keep the
   assert.equal(regularPresence.player.nameplate, "Farmer Two");
   assert.equal(regularPresence.player.isOwner, false);
 });
+
+
+test("player report is accepted and only Owner can confirm a permanent ban", async (t) => {
+  const identities = new Map([
+    ["reporter-token", {
+      sessionId: "reporter-session", accountId: "reporter-account",
+      playerId: "reporter-player", displayName: "Reporter", isOwner: false
+    }],
+    ["target-token", {
+      sessionId: "target-session", accountId: "target-account",
+      playerId: "target-player", displayName: "Target", isOwner: false
+    }],
+    ["owner-token", {
+      sessionId: "owner-session", accountId: "owner-account",
+      playerId: "owner-player", displayName: "Owner", isOwner: true
+    }]
+  ]);
+  let reportDecision = null;
+  const store = {
+    async createPlayerReport(reporterPlayerId, targetPlayerId, reason, details) {
+      assert.equal(reporterPlayerId, "reporter-player");
+      assert.equal(targetPlayerId, "target-player");
+      return {
+        report_id: "123e4567-e89b-42d3-a456-426614174000",
+        reporter_player_id: reporterPlayerId, target_player_id: targetPlayerId,
+        reason, details, status: "open"
+      };
+    },
+    async listModerationReports(status) {
+      assert.equal(status, "open");
+      return [{ report_id: "123e4567-e89b-42d3-a456-426614174000", status }];
+    },
+    async resolveModerationReport(reportId, decision, ownerAccountId) {
+      assert.equal(reportId, "123e4567-e89b-42d3-a456-426614174000");
+      assert.equal(ownerAccountId, "owner-account");
+      reportDecision = decision;
+      return { reportId, targetPlayerId: "target-player", decision, banned: decision === "confirmed" };
+    }
+  };
+  const { app, url, http } = await startServer({
+    requireSession: true,
+    authService: { async authenticate(token) { return identities.get(token) || null; } },
+    store
+  });
+  t.after(() => app.close());
+
+  const target = await connect(url);
+  t.after(() => target.terminate());
+  const joined = nextMessage(target, "joined");
+  target.send(JSON.stringify({
+    protocol: 1, type: "join", zoneId: "town/plaza", sessionToken: "target-token"
+  }));
+  await joined;
+
+  const reportResponse = await fetch(`${http}/api/player/reports`, {
+    method: "POST",
+    headers: {
+      authorization: "Bearer reporter-token",
+      "content-type": "application/json"
+    },
+    body: JSON.stringify({
+      targetPlayerId: "target-player", reason: "cheating", details: "Unusual movement"
+    })
+  });
+  assert.equal(reportResponse.status, 201);
+
+  const denied = await fetch(`${http}/api/owner/reports`, {
+    headers: { authorization: "Bearer reporter-token" }
+  });
+  assert.equal(denied.status, 403);
+
+  const ownerReports = await fetch(`${http}/api/owner/reports?status=open`, {
+    headers: { authorization: "Bearer owner-token" }
+  });
+  assert.equal(ownerReports.status, 200);
+  assert.equal((await ownerReports.json()).reports.length, 1);
+
+  const closed = new Promise((resolve) => target.once("close", resolve));
+  const banResponse = await fetch(
+    `${http}/api/owner/reports/123e4567-e89b-42d3-a456-426614174000/resolve`,
+    {
+      method: "POST",
+      headers: {
+        authorization: "Bearer owner-token",
+        "content-type": "application/json"
+      },
+      body: JSON.stringify({ decision: "confirmed" })
+    }
+  );
+  assert.equal(banResponse.status, 200);
+  assert.equal(reportDecision, "confirmed");
+  await closed;
+});
