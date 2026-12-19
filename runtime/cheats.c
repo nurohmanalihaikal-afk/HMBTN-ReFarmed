@@ -108,7 +108,6 @@ void cheats_tick(void) {
 
 void cheats_machine(MachineAdd add) {
     add("money_done", &money_done, sizeof money_done);
-    add("owner_gm_enabled", &owner_gm_enabled, sizeof owner_gm_enabled);
     add("frozen", &frozen, sizeof frozen);
     add("frozen_day", &frozen_day, sizeof frozen_day);
     add("frozen_hour", &frozen_hour, sizeof frozen_hour);
