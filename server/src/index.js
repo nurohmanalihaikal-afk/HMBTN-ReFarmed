@@ -203,6 +203,84 @@ function createAppServer(options = {}) {
       }
     }
 
+    if (pathname === "/api/player/reports" && req.method === "POST") {
+      if (!authService || !options.store ||
+          typeof options.store.createPlayerReport !== "function")
+        return json(503, { error: "REPORTING_NOT_CONFIGURED" });
+      const bearer = /^Bearer ([A-Za-z0-9_-]{40,128})$/.exec(req.headers.authorization || "");
+      if (!bearer) return json(401, { error: "INVALID_SESSION" });
+      let identity;
+      try { identity = await authService.authenticate(bearer[1]); }
+      catch { return json(503, { error: "AUTH_SERVICE_ERROR" }); }
+      if (!identity) return json(401, { error: "INVALID_SESSION" });
+      if (req.headers["content-type"]?.split(";")[0].trim() !== "application/json")
+        return json(415, { error: "JSON_REQUIRED" });
+      try {
+        const body = await readJsonBody(req, 4096);
+        const report = await options.store.createPlayerReport(
+          identity.playerId, body.targetPlayerId, body.reason, body.details || ""
+        );
+        return json(201, { report });
+      } catch (error) {
+        if (error.code === "REPORT_PLAYER_NOT_FOUND" || error instanceof TypeError)
+          return json(400, { error: error.code || "INVALID_REPORT" });
+        console.error("Player report failed:", error.message);
+        return json(503, { error: "REPORT_SERVICE_UNAVAILABLE" });
+      }
+    }
+
+    if (pathname.startsWith("/api/owner/reports")) {
+      if (!authService || !options.store ||
+          typeof options.store.listModerationReports !== "function" ||
+          typeof options.store.resolveModerationReport !== "function")
+        return json(503, { error: "MODERATION_NOT_CONFIGURED" });
+      const bearer = /^Bearer ([A-Za-z0-9_-]{40,128})$/.exec(req.headers.authorization || "");
+      if (!bearer) return json(401, { error: "INVALID_SESSION" });
+      let identity;
+      try { identity = await authService.authenticate(bearer[1]); }
+      catch { return json(503, { error: "AUTH_SERVICE_ERROR" }); }
+      if (!identity) return json(401, { error: "INVALID_SESSION" });
+      if (identity.isOwner !== true) return json(403, { error: "OWNER_ONLY" });
+
+      if (pathname === "/api/owner/reports" && req.method === "GET") {
+        const status = new URL(req.url, "http://localhost").searchParams.get("status") || "open";
+        try {
+          const reports = await options.store.listModerationReports(status, 100);
+          return json(200, { reports });
+        } catch (error) {
+          return json(400, { error: "INVALID_REPORT_FILTER" });
+        }
+      }
+
+      const match = /^\/api\/owner\/reports\/([0-9a-f-]{36})\/resolve$/.exec(pathname);
+      if (match && req.method === "POST") {
+        if (req.headers["content-type"]?.split(";")[0].trim() !== "application/json")
+          return json(415, { error: "JSON_REQUIRED" });
+        try {
+          const body = await readJsonBody(req, 2048);
+          if (!["confirmed", "rejected"].includes(body.decision))
+            return json(400, { error: "INVALID_MODERATION_DECISION" });
+          const result = await options.store.resolveModerationReport(
+            match[1], body.decision, identity.accountId
+          );
+          if (result.banned) {
+            const targetSocket = activePlayers.get(result.targetPlayerId);
+            if (targetSocket) {
+              leave(targetSocket);
+              targetSocket.close(1008, "Permanent account ban");
+            }
+          }
+          return json(200, { result });
+        } catch (error) {
+          if (error.code === "REPORT_NOT_OPEN")
+            return json(409, { error: "REPORT_NOT_OPEN" });
+          console.error("Moderation decision failed:", error.message);
+          return json(503, { error: "MODERATION_ACTION_FAILED" });
+        }
+      }
+      return json(404, { error: "NOT_FOUND" });
+    }
+
     if (pathname === "/api/players/search" && req.method === "GET") {
       if (!authService || !options.store) return json(503, { error: "PLAYER_DIRECTORY_NOT_CONFIGURED" });
       const bearer = /^Bearer ([A-Za-z0-9_-]{40,128})$/.exec(req.headers.authorization || "");
