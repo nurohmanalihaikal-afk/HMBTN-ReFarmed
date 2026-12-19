@@ -36,6 +36,7 @@ public class HMBTNActivity extends SDLActivity {
     private LinearLayout chatMessages;
     private EditText chatInput;
     private TextView chatStatus;
+    private TextView chatPreview;
     private LinearLayout chatPanel;
     private boolean chatConnected;
 
@@ -306,6 +307,17 @@ public class HMBTNActivity extends SDLActivity {
         header.addView(collapse, new LinearLayout.LayoutParams(dp(30), dp(25)));
         chatPanel.addView(header);
 
+        chatPreview = new TextView(this);
+        chatPreview.setText("Belum ada pesan baru");
+        chatPreview.setTextColor(0xFFE8E4D4);
+        chatPreview.setTextSize(10);
+        chatPreview.setSingleLine(true);
+        chatPreview.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        chatPreview.setVisibility(View.GONE);
+        LinearLayout.LayoutParams previewParams = new LinearLayout.LayoutParams(-1, dp(22));
+        previewParams.topMargin = dp(2);
+        chatPanel.addView(chatPreview, previewParams);
+
         ScrollView history = new ScrollView(this);
         chatMessages = new LinearLayout(this); chatMessages.setOrientation(LinearLayout.VERTICAL);
         history.addView(chatMessages);
@@ -334,6 +346,8 @@ public class HMBTNActivity extends SDLActivity {
             boolean show = history.getVisibility() != View.GONE;
             history.setVisibility(show ? View.GONE : View.VISIBLE);
             composer.setVisibility(show ? View.GONE : View.VISIBLE);
+            chatPreview.setVisibility(show ? View.VISIBLE : View.GONE);
+            chatPanel.setPadding(dp(7), show ? dp(4) : dp(5), dp(7), show ? dp(4) : dp(5));
             collapse.setText(show ? "+" : "—");
         });
 
@@ -379,6 +393,11 @@ public class HMBTNActivity extends SDLActivity {
         if (chatMessages == null) return;
         TextView line = new TextView(this);
         line.setText(name + ": " + text);
+        if (chatPreview != null) {
+            chatPreview.setText(name + ": " + text);
+            chatPreview.setVisibility(View.VISIBLE == chatPreview.getVisibility()
+                ? View.VISIBLE : chatPreview.getVisibility());
+        }
         line.setTextColor(0xFFF5F0DC); line.setTextSize(11);
         line.setPadding(dp(2), dp(3), dp(2), dp(3));
         chatMessages.addView(line);
