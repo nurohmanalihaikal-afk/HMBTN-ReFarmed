@@ -153,9 +153,6 @@ function createAppServer(options = {}) {
   const roomSpatial = new Map();
   // One authenticated farmer may own only one live world connection at a time.
   const activePlayers = new Map();
-  // Owner kicks impose a short server-side reconnect cooldown; client-side flags are not security.
-  const ownerKickCooldowns = new Map();
-  const OWNER_KICK_COOLDOWN_MS = 30_000;
   const sessionRegistry = options.sessionRegistry || null;
   const authService = options.authService || null;
   const requireSession = options.requireSession === true;
@@ -495,11 +492,6 @@ function createAppServer(options = {}) {
             console.warn("[ws] join rejected", ws.connectionId, "INVALID_SESSION");
             return send(ws, { type: "error", code: "INVALID_SESSION" });
           }
-          const kickUntil = ownerKickCooldowns.get(session.playerId) || 0;
-          if (kickUntil > Date.now()) {
-            return send(ws, { type: "error", code: "OWNER_KICK_COOLDOWN", retryAfterMs: kickUntil - Date.now() });
-          }
-          if (kickUntil) ownerKickCooldowns.delete(session.playerId);
           if (ws.playerId && ws.playerId !== session.playerId) {
             return send(ws, { type: "error", code: "SESSION_IDENTITY_CHANGED" });
           }
@@ -601,26 +593,6 @@ function createAppServer(options = {}) {
             });
           }
         }
-        return;
-      }
-
-      if (msg.type === "owner_kick") {
-        if (!requireSession || ws.session?.isOwner !== true)
-          return send(ws, { type: "error", code: "OWNER_ONLY" });
-        const targetId = typeof msg.playerId === "string" ? msg.playerId.trim() : "";
-        if (!targetId || targetId.length > 64 || targetId === ws.playerId)
-          return send(ws, { type: "error", code: "INVALID_KICK_TARGET" });
-        const targetSocket = activePlayers.get(targetId);
-        if (!targetSocket || !targetSocket.roomId)
-          return send(ws, { type: "error", code: "PLAYER_NOT_ONLINE" });
-        if (targetSocket.session?.isOwner === true)
-          return send(ws, { type: "error", code: "CANNOT_KICK_OWNER" });
-        const targetName = targetSocket.name || "Farmer";
-        ownerKickCooldowns.set(targetId, Date.now() + OWNER_KICK_COOLDOWN_MS);
-        send(targetSocket, { type: "owner_kicked", reason: "Removed by Owner GM", cooldownMs: OWNER_KICK_COOLDOWN_MS });
-        leave(targetSocket);
-        targetSocket.close(4001, "Removed by Owner GM");
-        send(ws, { type: "owner_kick_result", ok: true, playerId: targetId, name: targetName });
         return;
       }
 
