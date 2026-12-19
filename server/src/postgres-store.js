@@ -123,6 +123,44 @@ function createPostgresStore(pool) {
       return result.rowCount === 1;
     },
 
+    async getPlayerCosmetics(playerId) {
+      await pool.query(
+        "INSERT INTO player_cosmetics (player_id) VALUES ($1) ON CONFLICT (player_id) DO NOTHING",
+        [playerId]
+      );
+      const result = await pool.query(
+        `SELECT owned_outfits, owned_hats, equipped_outfit, equipped_hat, revision, updated_at
+         FROM player_cosmetics WHERE player_id = $1`,
+        [playerId]
+      );
+      return result.rows[0] || null;
+    },
+
+    async equipPlayerCosmetics(playerId, outfit, hat) {
+      return transaction(async (client) => {
+        await client.query(
+          "INSERT INTO player_cosmetics (player_id) VALUES ($1) ON CONFLICT (player_id) DO NOTHING",
+          [playerId]
+        );
+        const result = await client.query(
+          `UPDATE player_cosmetics
+           SET equipped_outfit = $2, equipped_hat = $3,
+               revision = revision + 1, updated_at = now()
+           WHERE player_id = $1
+             AND $2 = ANY(owned_outfits)
+             AND $3 = ANY(owned_hats)
+           RETURNING owned_outfits, owned_hats, equipped_outfit, equipped_hat, revision, updated_at`,
+          [playerId, outfit, hat]
+        );
+        if (!result.rows[0]) {
+          const error = new Error("COSMETIC_NOT_OWNED");
+          error.code = "COSMETIC_NOT_OWNED";
+          throw error;
+        }
+        return result.rows[0];
+      });
+    },
+
     async searchPlayers(query, excludePlayerId, limit = 20) {
       if (typeof query !== "string" || query.trim().length < 2) return [];
       const safeLimit = Math.max(1, Math.min(20, Number.isSafeInteger(limit) ? limit : 20));
