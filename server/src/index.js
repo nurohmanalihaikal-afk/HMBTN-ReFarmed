@@ -55,7 +55,8 @@ function isWithinInterest(a, b, radius) {
 function publicPlayer(p) {
   return { id: p.id, name: p.name, x: p.x, y: p.y, direction: p.direction,
     outfit: Number.isInteger(p.outfit) ? p.outfit : 0,
-    hat: typeof p.hat === "string" ? p.hat : "none" };
+    hat: typeof p.hat === "string" ? p.hat : "none",
+    isOwner: p.isOwner === true };
 }
 
 function roomSnapshot(room, center, radius, spatial, cellSize) {
@@ -492,7 +493,8 @@ function createAppServer(options = {}) {
             return send(ws, { type: "error", code: "SESSION_IDENTITY_CHANGED" });
           }
           ws.playerId = session.playerId;
-          ws.session = { sessionId: session.sessionId, accountId: session.accountId, displayName: session.displayName };
+          ws.session = { sessionId: session.sessionId, accountId: session.accountId,
+            displayName: session.displayName, isOwner: session.isOwner === true };
           ws.sessionToken = msg.sessionToken;
           ws.lastSessionCheckAt = Date.now();
         }
@@ -570,7 +572,8 @@ function createAppServer(options = {}) {
         ws.roomId = roomId;
         ws.name = name;
         const player = { id: ws.playerId, name, x: 0, y: 0, direction: "down",
-          outfit: cosmetics.equipped_outfit, hat: cosmetics.equipped_hat, ws };
+          outfit: cosmetics.equipped_outfit, hat: cosmetics.equipped_hat,
+          isOwner: ws.session?.isOwner === true, ws };
         room.set(ws.playerId, player);
         spatialAdd(spatial, player, interestRadius);
         activePlayers.set(ws.playerId, ws);
