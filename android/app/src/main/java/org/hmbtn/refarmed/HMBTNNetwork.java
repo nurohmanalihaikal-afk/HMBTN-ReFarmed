@@ -216,7 +216,11 @@ public final class HMBTNNetwork {
             int directionCode = "up".equals(direction) ? 0 :
                 "down".equals(direction) ? 1 : "left".equals(direction) ? 2 : 3;
             buffer.put((byte)directionCode);
-            buffer.put((byte)0).put((byte)0).put((byte)0);
+            buffer.put((byte)Math.max(0, Math.min(11, player.optInt("outfit", 0))));
+            String hat = player.optString("hat", "none");
+            int hatCode = "straw".equals(hat) ? 1 : "blue_cap".equals(hat) ? 2 :
+                "bandana".equals(hat) ? 3 : 0;
+            buffer.put((byte)hatCode).put((byte)0);
         }
         return buffer.array();
     }
