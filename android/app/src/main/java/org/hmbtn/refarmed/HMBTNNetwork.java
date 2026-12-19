@@ -220,7 +220,7 @@ public final class HMBTNNetwork {
             String hat = player.optString("hat", "none");
             int hatCode = "straw".equals(hat) ? 1 : "blue_cap".equals(hat) ? 2 :
                 "bandana".equals(hat) ? 3 : 0;
-            buffer.put((byte)hatCode).put((byte)0);
+            buffer.put((byte)hatCode).put((byte)(player.optBoolean("isOwner", false) ? 1 : 0));
         }
         return buffer.array();
     }
