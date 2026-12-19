@@ -53,10 +53,12 @@ function isWithinInterest(a, b, radius) {
 }
 
 function publicPlayer(p) {
-  return { id: p.id, name: p.name, x: p.x, y: p.y, direction: p.direction,
+  const isOwner = p.isOwner === true;
+  return { id: p.id, name: p.name, nameplate: isOwner ? "OWNER GM" : p.name,
+    x: p.x, y: p.y, direction: p.direction,
     outfit: Number.isInteger(p.outfit) ? p.outfit : 0,
     hat: typeof p.hat === "string" ? p.hat : "none",
-    isOwner: p.isOwner === true };
+    isOwner };
 }
 
 function roomSnapshot(room, center, radius, spatial, cellSize) {
