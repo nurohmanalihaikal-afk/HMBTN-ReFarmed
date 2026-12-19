@@ -34,6 +34,7 @@ size_t btn_remote_players_publish(const uint8_t *data, size_t size) {
         next[i].direction = record[ID_SIZE + NAME_SIZE + 8u];
         next[i].outfit = record[ID_SIZE + NAME_SIZE + 9u];
         next[i].hat = record[ID_SIZE + NAME_SIZE + 10u];
+        next[i].is_owner = record[ID_SIZE + NAME_SIZE + 11u] ? 1 : 0;
         if (!next[i].id[0] || next[i].direction > 3 ||
             next[i].outfit > 11 || next[i].hat > 3 ||
             next[i].x < -1000000 || next[i].x > 1000000 ||
