@@ -596,6 +596,25 @@ function createAppServer(options = {}) {
         return;
       }
 
+      if (msg.type === "owner_kick") {
+        if (!requireSession || ws.session?.isOwner !== true)
+          return send(ws, { type: "error", code: "OWNER_ONLY" });
+        const targetId = typeof msg.playerId === "string" ? msg.playerId.trim() : "";
+        if (!targetId || targetId.length > 64 || targetId === ws.playerId)
+          return send(ws, { type: "error", code: "INVALID_KICK_TARGET" });
+        const targetSocket = activePlayers.get(targetId);
+        if (!targetSocket || !targetSocket.roomId)
+          return send(ws, { type: "error", code: "PLAYER_NOT_ONLINE" });
+        if (targetSocket.session?.isOwner === true)
+          return send(ws, { type: "error", code: "CANNOT_KICK_OWNER" });
+        const targetName = targetSocket.name || "Farmer";
+        send(targetSocket, { type: "owner_kicked", reason: "Removed by Owner GM" });
+        leave(targetSocket);
+        targetSocket.close(4001, "Removed by Owner GM");
+        send(ws, { type: "owner_kick_result", ok: true, playerId: targetId, name: targetName });
+        return;
+      }
+
       if (msg.type === "cosmetics_refresh") {
         const room = rooms.get(ws.roomId);
         const player = room && room.get(ws.playerId);
