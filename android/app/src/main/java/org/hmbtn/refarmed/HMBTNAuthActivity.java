@@ -62,7 +62,7 @@ public final class HMBTNAuthActivity extends Activity {
 
   server=new EditText(this);
   server.setText(getSharedPreferences("hmbtn_online",0).getString("server",
-    "https://automatic-halibut-7r5xr5gx9xvhr5rg-8080.app.github.dev"));
+    "https://hmbtn-refarmed-production.up.railway.app"));
   server.setVisibility(View.GONE); // Endpoint is internal configuration, not a login field.
 
   username=field("Username");
