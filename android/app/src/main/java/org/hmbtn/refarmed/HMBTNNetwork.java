@@ -147,6 +147,9 @@ public final class HMBTNNetwork {
             }
             JSONObject player = event.optJSONObject("player");
             if (player != null) putVisiblePlayer(player);
+        } else if ("player_cosmetics".equals(type)) {
+            JSONObject player = event.optJSONObject("player");
+            if (player != null) putVisiblePlayer(player);
         } else if ("player_moved".equals(type)) {
             JSONObject player = event.optJSONObject("player");
             if (player != null) putVisiblePlayer(player);
@@ -224,6 +227,17 @@ public final class HMBTNNetwork {
         int length = Math.min(width, encoded.length);
         buffer.put(encoded, 0, length);
         for (int i = length; i < width; i++) buffer.put((byte)0);
+    }
+
+    /** Notifies the server to reload canonical cosmetics after a wardrobe change. */
+    public synchronized boolean refreshCosmetics() {
+        if (socket == null) return false;
+        JSONObject message = new JSONObject();
+        try {
+            message.put("protocol", 1);
+            message.put("type", "cosmetics_refresh");
+        } catch (Exception ignored) { return false; }
+        return socket.send(message.toString());
     }
 
     public synchronized boolean sendMove(int x, int y, String direction) {
