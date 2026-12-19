@@ -6,6 +6,8 @@
 #include "player_snapshot.h"
 #include "remote_players.h"
 
+extern void outfit_set_local(int outfit);
+
 #define SNAPSHOT_HEADER_BYTES 12u
 #define SNAPSHOT_RECORD_BYTES 11u
 
@@ -87,4 +89,12 @@ Java_org_hmbtn_refarmed_HMBTNActivity_nativeSetRemotePlayers(JNIEnv *env, jclass
     if (!bytes) return;
     btn_remote_players_publish((const uint8_t *)bytes, (size_t)size);
     (*env)->ReleaseByteArrayElements(env, data, bytes, JNI_ABORT);
+}
+
+JNIEXPORT void JNICALL
+Java_org_hmbtn_refarmed_HMBTNActivity_nativeSetLocalOutfit(JNIEnv *env, jclass clazz, jint outfit) {
+    (void)env;
+    (void)clazz;
+    if (outfit < 0 || outfit > 11 || outfit == 7) return;
+    outfit_set_local((int)outfit);
 }
