@@ -217,6 +217,46 @@ function createAppServer(options = {}) {
       }
     }
 
+    if (pathname === "/api/player/cosmetics") {
+      if (!authService || !options.store ||
+          typeof options.store.getPlayerCosmetics !== "function" ||
+          typeof options.store.equipPlayerCosmetics !== "function") {
+        return json(503, { error: "COSMETICS_NOT_CONFIGURED" });
+      }
+      const bearer = /^Bearer ([A-Za-z0-9_-]{40,128})$/.exec(req.headers.authorization || "");
+      if (!bearer) return json(401, { error: "INVALID_SESSION" });
+      let identity;
+      try { identity = await authService.authenticate(bearer[1]); }
+      catch { return json(503, { error: "AUTH_SERVICE_ERROR" }); }
+      if (!identity) return json(401, { error: "INVALID_SESSION" });
+      try {
+        if (req.method === "GET") {
+          const cosmetics = await options.store.getPlayerCosmetics(identity.playerId);
+          return json(200, cosmetics);
+        }
+        if (req.method === "PUT") {
+          if (req.headers["content-type"]?.split(";")[0].trim() !== "application/json")
+            return json(415, { error: "JSON_REQUIRED" });
+          const body = await readJsonBody(req, 2048);
+          const outfit = body.outfit;
+          const hat = body.hat;
+          const allowedOutfits = new Set([0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11]);
+          const allowedHats = new Set(["none", "straw", "blue_cap", "bandana"]);
+          if (!Number.isInteger(outfit) || !allowedOutfits.has(outfit) ||
+              typeof hat !== "string" || !allowedHats.has(hat))
+            return json(400, { error: "INVALID_COSMETIC_SELECTION" });
+          const cosmetics = await options.store.equipPlayerCosmetics(identity.playerId, outfit, hat);
+          return json(200, cosmetics);
+        }
+        res.setHeader("allow", "GET, PUT");
+        return json(405, { error: "METHOD_NOT_ALLOWED" });
+      } catch (error) {
+        if (error.code === "COSMETIC_NOT_OWNED")
+          return json(403, { error: "COSMETIC_NOT_OWNED" });
+        console.error("Player cosmetics request failed:", error.message);
+        return json(503, { error: "COSMETICS_UNAVAILABLE" });
+      }
+    }
     if (pathname.startsWith("/api/farm")) {
       if (!authService || !options.store) return json(503, { error: "FARM_SERVICE_NOT_CONFIGURED" });
       const bearer = /^Bearer ([A-Za-z0-9_-]{40,128})$/.exec(req.headers.authorization || "");
