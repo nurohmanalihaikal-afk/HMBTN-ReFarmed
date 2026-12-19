@@ -668,3 +668,48 @@ test("public zone directory exposes the agreed Mineral Town areas only", async (
   assert.ok(!ids.some((id) => id.startsWith("farm/")),
     "private farms must not be published as public town zones");
 });
+
+
+test("authenticated player cosmetics are included on join and refresh to nearby peers", async (t) => {
+  const sessions = createSessionRegistry();
+  const tokenA = sessions.issue({ accountId: "cosmetic-a", playerId: "cosmetic-player-a" });
+  const tokenB = sessions.issue({ accountId: "cosmetic-b", playerId: "cosmetic-player-b" });
+  const profiles = new Map([
+    ["cosmetic-player-a", { equipped_outfit: 3, equipped_hat: "straw" }],
+    ["cosmetic-player-b", { equipped_outfit: 0, equipped_hat: "none" }]
+  ]);
+  const store = {
+    async getOrCreateWorldClock(worldId, calendar) {
+      return { world_id: worldId, calendar_state: calendar, revision: 0, updated_at: new Date().toISOString() };
+    },
+    async getPlayerCosmetics(playerId) { return profiles.get(playerId); }
+  };
+  const { app, url } = await startServer({ requireSession: true, sessionRegistry: sessions, store });
+  t.after(() => app.close());
+  const a = await connect(url);
+  const b = await connect(url);
+  t.after(() => { a.terminate(); b.terminate(); });
+
+  const joinedA = nextMessage(a, "joined");
+  a.send(JSON.stringify({ protocol: 1, type: "join", zoneId: "town/plaza", sessionToken: tokenA.token }));
+  const initial = await joinedA;
+  assert.equal(initial.players[0].outfit, 3);
+  assert.equal(initial.players[0].hat, "straw");
+
+  const joinedB = nextMessage(b, "joined");
+  b.send(JSON.stringify({ protocol: 1, type: "join", zoneId: "town/plaza", sessionToken: tokenB.token }));
+  const snapshotB = await joinedB;
+  assert.equal(snapshotB.players.find((p) => p.id === "cosmetic-player-a").outfit, 3);
+  assert.equal(snapshotB.players.find((p) => p.id === "cosmetic-player-a").hat, "straw");
+
+  profiles.set("cosmetic-player-a", { equipped_outfit: 5, equipped_hat: "bandana" });
+  const updateAtPeer = nextMessage(b, "player_cosmetics");
+  const updatedAtSelf = nextMessage(a, "cosmetics_updated");
+  a.send(JSON.stringify({ protocol: 1, type: "cosmetics_refresh" }));
+  const peerEvent = await updateAtPeer;
+  const selfEvent = await updatedAtSelf;
+  assert.equal(peerEvent.player.outfit, 5);
+  assert.equal(peerEvent.player.hat, "bandana");
+  assert.equal(selfEvent.outfit, 5);
+  assert.equal(selfEvent.hat, "bandana");
+});
