@@ -129,8 +129,11 @@ function createPostgresStore(pool) {
         [playerId]
       );
       const result = await pool.query(
-        `SELECT owned_outfits, owned_hats, equipped_outfit, equipped_hat, revision, updated_at
-         FROM player_cosmetics WHERE player_id = $1`,
+        `SELECT c.owned_outfits, c.owned_hats, c.equipped_outfit, c.equipped_hat,
+                c.revision, c.updated_at, w.balance
+         FROM player_cosmetics c
+         JOIN player_wallets w ON w.player_id = c.player_id
+         WHERE c.player_id = $1`,
         [playerId]
       );
       return result.rows[0] || null;
