@@ -60,7 +60,17 @@ function createPostgresStore(pool) {
           "INSERT INTO player_wallets (player_id, balance) VALUES ($1, 0)",
           [playerId]
         );
-        return { ...account.rows[0], player_id: playerId, display_name: displayName };
+        // The unique singleton row serializes concurrent registrations: only one
+        // account can ever claim first-registration ownership.
+        await client.query(
+          "INSERT INTO game_owner (singleton, account_id) VALUES (TRUE, $1) ON CONFLICT (singleton) DO NOTHING",
+          [accountId]
+        );
+        const owner = await client.query(
+          "SELECT account_id FROM game_owner WHERE singleton = TRUE"
+        );
+        return { ...account.rows[0], player_id: playerId, display_name: displayName,
+          is_owner: owner.rows[0]?.account_id === accountId };
       });
     },
 
@@ -68,7 +78,8 @@ function createPostgresStore(pool) {
       if (typeof login !== "string" || !login.trim()) return null;
       const result = await pool.query(
         `SELECT a.account_id, a.username, a.email, a.password_hash, a.status,
-                p.player_id, p.display_name
+                p.player_id, p.display_name,
+                EXISTS (SELECT 1 FROM game_owner go WHERE go.account_id = a.account_id) AS is_owner
          FROM accounts a
          JOIN player_profiles p ON p.account_id = a.account_id
          WHERE lower(a.username) = lower($1)
@@ -93,7 +104,8 @@ function createPostgresStore(pool) {
     async resolveSession(tokenHash) {
       const result = await pool.query(
         `SELECT s.session_id, s.account_id, s.player_id, s.expires_at,
-                p.display_name
+                p.display_name,
+                EXISTS (SELECT 1 FROM game_owner go WHERE go.account_id = s.account_id) AS is_owner
          FROM player_sessions s
          JOIN player_profiles p
            ON p.player_id = s.player_id AND p.account_id = s.account_id
