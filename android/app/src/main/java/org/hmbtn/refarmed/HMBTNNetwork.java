@@ -209,7 +209,7 @@ public final class HMBTNNetwork {
         for (int i = 0; i < count; i++) {
             JSONObject player = ordered.get(i);
             putFixed(buffer, player.optString("id", ""), 36, StandardCharsets.US_ASCII);
-            putFixed(buffer, player.optString("name", "Farmer"), 20, StandardCharsets.UTF_8);
+            putFixed(buffer, player.optString("nameplate", player.optString("name", "Farmer")), 20, StandardCharsets.UTF_8);
             buffer.putInt(player.optInt("x", 0));
             buffer.putInt(player.optInt("y", 0));
             String direction = player.optString("direction", "down");
