@@ -394,7 +394,9 @@ public class HMBTNActivity extends SDLActivity {
         try {
             JSONObject event = new JSONObject(raw);
             String type = event.optString("type");
-            if ("owner_kick_result".equals(type) && event.optBoolean("ok")) {
+            if ("owner_kicked".equals(type)) {
+                Toast.makeText(this, "Sesi Anda dihentikan oleh Owner GM.", Toast.LENGTH_LONG).show();
+            } else if ("owner_kick_result".equals(type) && event.optBoolean("ok")) {
                 Toast.makeText(this, "Pemain berhasil dikeluarkan: " +
                     event.optString("name", "Farmer"), Toast.LENGTH_SHORT).show();
             } else if ("error".equals(type) &&
