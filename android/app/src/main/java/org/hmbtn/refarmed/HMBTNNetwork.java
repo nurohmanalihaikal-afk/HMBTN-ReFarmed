@@ -95,12 +95,6 @@ public final class HMBTNNetwork {
                 try {
                     JSONObject event = new JSONObject(text);
                     updateVisiblePlayers(event);
-                    if ("owner_kicked".equals(event.optString("type"))) {
-                        synchronized (HMBTNNetwork.this) {
-                            reconnectEnabled = false;
-                            main.removeCallbacks(reconnectTask);
-                        }
-                    }
                     if ("joined".equals(event.optString("type"))) {
                         synchronized (HMBTNNetwork.this) { reconnectAttempt = 0; }
                         postConnected();
@@ -240,18 +234,6 @@ public final class HMBTNNetwork {
     }
 
     /** Notifies the server to reload canonical cosmetics after a wardrobe change. */
-    /** Requests an Owner GM kick; authorization is enforced by the server session. */
-    public synchronized boolean sendOwnerKick(String playerId) {
-        if (socket == null || playerId == null || playerId.trim().isEmpty()) return false;
-        JSONObject message = new JSONObject();
-        try {
-            message.put("protocol", 1);
-            message.put("type", "owner_kick");
-            message.put("playerId", playerId.trim());
-        } catch (Exception ignored) { return false; }
-        return socket.send(message.toString());
-    }
-
     public synchronized boolean refreshCosmetics() {
         if (socket == null) return false;
         JSONObject message = new JSONObject();
