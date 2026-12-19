@@ -713,3 +713,56 @@ test("authenticated player cosmetics are included on join and refresh to nearby 
   assert.equal(selfEvent.outfit, 5);
   assert.equal(selfEvent.hat, "bandana");
 });
+
+
+test("owner receives the fixed OWNER GM nameplate while regular players keep their display name", async (t) => {
+  const identities = new Map([
+    ["owner-token", {
+      sessionId: "owner-session", accountId: "owner-account",
+      playerId: "owner-player", displayName: "MyFarmName", isOwner: true
+    }],
+    ["regular-token", {
+      sessionId: "regular-session", accountId: "regular-account",
+      playerId: "regular-player", displayName: "Farmer Two", isOwner: false
+    }]
+  ]);
+  const authService = {
+    async authenticate(token) { return identities.get(token) || null; }
+  };
+  const store = {
+    async getOrCreateWorldClock(worldId, calendar) {
+      return { world_id: worldId, calendar_state: calendar, revision: 0, updated_at: new Date().toISOString() };
+    },
+    async getPlayerCosmetics() {
+      return { equipped_outfit: 0, equipped_hat: "none" };
+    }
+  };
+  const { app, url } = await startServer({ requireSession: true, authService, store });
+  t.after(() => app.close());
+  const owner = await connect(url);
+  const regular = await connect(url);
+  t.after(() => { owner.terminate(); regular.terminate(); });
+
+  const ownerJoined = nextMessage(owner, "joined");
+  owner.send(JSON.stringify({
+    protocol: 1, type: "join", zoneId: "town/plaza", sessionToken: "owner-token"
+  }));
+  const ownerSnapshot = await ownerJoined;
+  assert.equal(ownerSnapshot.players[0].name, "MyFarmName");
+  assert.equal(ownerSnapshot.players[0].nameplate, "OWNER GM");
+  assert.equal(ownerSnapshot.players[0].isOwner, true);
+
+  const regularJoined = nextMessage(regular, "joined");
+  const ownerSeesRegular = nextMessage(owner, "player_joined");
+  regular.send(JSON.stringify({
+    protocol: 1, type: "join", zoneId: "town/plaza", sessionToken: "regular-token"
+  }));
+  const regularSnapshot = await regularJoined;
+  const regularPresence = await ownerSeesRegular;
+  const ownerAtRegular = regularSnapshot.players.find((player) => player.id === "owner-player");
+  assert.equal(ownerAtRegular.nameplate, "OWNER GM");
+  assert.equal(ownerAtRegular.isOwner, true);
+  assert.equal(regularSnapshot.players.find((player) => player.id === "regular-player").nameplate, "Farmer Two");
+  assert.equal(regularPresence.player.nameplate, "Farmer Two");
+  assert.equal(regularPresence.player.isOwner, false);
+});
