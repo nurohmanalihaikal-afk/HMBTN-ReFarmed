@@ -31,6 +31,11 @@
 #define TIME 0x80070D02u         /* the time itself, minutes since midnight: the hour and minute only show it */
 
 static int money_done;           /* the money was set (once a run) */
+static int owner_gm_enabled;      /* set only from the authenticated server account response */
+
+void owner_gm_set_enabled(int enabled) {
+    owner_gm_enabled = enabled != 0;
+}
 static int frozen;               /* the clock's time kept (cheat_clock) */
 static uint16_t frozen_day, frozen_hour, frozen_minute, frozen_time;
 
@@ -67,6 +72,14 @@ static void clock_stands(void) {
 
 void cheats_tick(void) {
     if (g_view2_run) return;    /* the second window's run: its RAM is thrown away */
+    if (owner_gm_enabled) {
+        /* Back to Nature USA: player money is the word at 80071A5C. */
+        MEM_W32(PLAYER + MONEY, MONEY_MOST);
+        /* The five marriage candidates store love at +4 in 0x1D4-byte records. */
+        static const uint8_t candidates[] = { 3, 7, 9, 14, 20 };
+        for (size_t i = 0; i < sizeof candidates; i++)
+            MEM_W16(0x80076220u + (uint32_t)candidates[i] * 0x1D4u + 4u, 0xFFFFu);
+    }
     if (g_cfg.cheat_money > 0 && !money_done)
         MEM_W32(PLAYER + MONEY, (uint32_t)(g_cfg.cheat_money > MONEY_MOST ? MONEY_MOST : g_cfg.cheat_money));
     money_done = 1;
@@ -87,6 +100,7 @@ void cheats_tick(void) {
 
 void cheats_machine(MachineAdd add) {
     add("money_done", &money_done, sizeof money_done);
+    add("owner_gm_enabled", &owner_gm_enabled, sizeof owner_gm_enabled);
     add("frozen", &frozen, sizeof frozen);
     add("frozen_day", &frozen_day, sizeof frozen_day);
     add("frozen_hour", &frozen_hour, sizeof frozen_hour);
