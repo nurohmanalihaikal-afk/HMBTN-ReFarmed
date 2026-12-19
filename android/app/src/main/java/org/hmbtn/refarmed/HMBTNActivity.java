@@ -138,7 +138,6 @@ public class HMBTNActivity extends SDLActivity {
             }
             @Override public void onMessage(String message) {
                 handleGlobalChatEvent(message);
-                handleOwnerAdminEvent(message);
                 if (listener != null) listener.onMessage(message);
             }
             @Override public void onFailure(String reason) {
@@ -320,13 +319,6 @@ public class HMBTNActivity extends SDLActivity {
         chatStatus.setTextColor(0xFFFFD77E); chatStatus.setTextSize(9);
         chatStatus.setTypeface(null, android.graphics.Typeface.BOLD);
         header.addView(chatStatus, new LinearLayout.LayoutParams(0, -2, 1));
-        if (isOwnerAccount) {
-            Button gm = new Button(this);
-            gm.setText("GM"); gm.setTextSize(8);
-            gm.setMinWidth(dp(36)); gm.setPadding(dp(2), 0, dp(2), 0);
-            header.addView(gm, new LinearLayout.LayoutParams(dp(38), dp(25)));
-            gm.setOnClickListener(v -> openOwnerPanel());
-        }
         Button wardrobe = new Button(this);
         wardrobe.setText("PAKAIAN"); wardrobe.setTextSize(8);
         wardrobe.setMinWidth(dp(58)); wardrobe.setPadding(dp(2), 0, dp(2), 0);
@@ -388,70 +380,6 @@ public class HMBTNActivity extends SDLActivity {
         overlay.setMargins(dp(6), dp(8), dp(6), 0);
         addContentView(chatPanel, overlay);
         appendChatLine("SYSTEM", "Menunggu koneksi server...");
-    }
-
-    private void handleOwnerAdminEvent(String raw) {
-        try {
-            JSONObject event = new JSONObject(raw);
-            String type = event.optString("type");
-            if ("owner_kicked".equals(type)) {
-                Toast.makeText(this, "Sesi Anda dihentikan oleh Owner GM.", Toast.LENGTH_LONG).show();
-            } else if ("owner_kick_result".equals(type) && event.optBoolean("ok")) {
-                Toast.makeText(this, "Pemain berhasil dikeluarkan: " +
-                    event.optString("name", "Farmer"), Toast.LENGTH_SHORT).show();
-            } else if ("error".equals(type) &&
-                    ("OWNER_ONLY".equals(event.optString("code")) ||
-                     "PLAYER_NOT_ONLINE".equals(event.optString("code")) ||
-                     "CANNOT_KICK_OWNER".equals(event.optString("code")) ||
-                     "INVALID_KICK_TARGET".equals(event.optString("code")))) {
-                Toast.makeText(this, "Perintah GM ditolak: " +
-                    event.optString("code"), Toast.LENGTH_SHORT).show();
-            }
-        } catch (Exception ignored) { }
-    }
-
-    /** Owner tools only show players in the current server visibility roster. */
-    private void openOwnerPanel() {
-        if (!isOwnerAccount || multiplayer == null) {
-            Toast.makeText(this, "Akses Owner GM tidak tersedia.", Toast.LENGTH_SHORT).show();
-            return;
-        }
-        JSONArray players = multiplayer.getVisiblePlayers();
-        java.util.ArrayList<String> ids = new java.util.ArrayList<>();
-        java.util.ArrayList<String> labels = new java.util.ArrayList<>();
-        for (int i = 0; i < players.length(); i++) {
-            JSONObject player = players.optJSONObject(i);
-            if (player == null || player.optBoolean("isOwner", false)) continue;
-            String id = player.optString("id", "");
-            if (id.isEmpty()) continue;
-            ids.add(id);
-            labels.add(player.optString("name", "Farmer") + " • " + id.substring(0, Math.min(8, id.length())));
-        }
-        if (ids.isEmpty()) {
-            new AlertDialog.Builder(this)
-                .setTitle("OWNER GM")
-                .setMessage("Belum ada pemain biasa yang terlihat di area ini.")
-                .setPositiveButton("TUTUP", null)
-                .show();
-            return;
-        }
-        String[] choices = labels.toArray(new String[0]);
-        new AlertDialog.Builder(this)
-            .setTitle("OWNER GM • KELUARKAN PEMAIN")
-            .setItems(choices, (dialog, which) -> {
-                String targetId = ids.get(which);
-                new AlertDialog.Builder(this)
-                    .setTitle("Konfirmasi Kick")
-                    .setMessage("Keluarkan " + choices[which] + " dari sesi online?")
-                    .setNegativeButton("BATAL", null)
-                    .setPositiveButton("KELUARKAN", (confirm, selected) -> {
-                        boolean sent = multiplayer != null && multiplayer.sendOwnerKick(targetId);
-                        if (!sent) Toast.makeText(this, "Perintah gagal dikirim.", Toast.LENGTH_SHORT).show();
-                    })
-                    .show();
-            })
-            .setNegativeButton("TUTUP", null)
-            .show();
     }
 
     private void openWardrobe() {
