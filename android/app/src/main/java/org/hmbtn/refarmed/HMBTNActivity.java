@@ -55,6 +55,7 @@ public class HMBTNActivity extends SDLActivity {
     public static native int[] nativeReadPlayerPosition();
     public static native void nativeSetRemotePlayers(byte[] snapshot);
     public static native void nativeSetLocalOutfit(int outfit);
+    public static native void nativeSetOwnerPrivileges(boolean enabled);
     private HMBTNNetwork multiplayer;
     private final Handler multiplayerHandler = new Handler(Looper.getMainLooper());
     private boolean positionSyncRunning;
@@ -256,6 +257,7 @@ public class HMBTNActivity extends SDLActivity {
         cosmeticsServerBase = serverBase;
         cosmeticsSessionToken = sessionToken;
         String displayName = getIntent().getStringExtra("displayName");
+        nativeSetOwnerPrivileges(getIntent().getBooleanExtra("isOwner", false));
         if (serverBase != null && sessionToken != null) {
             String wssUrl = "wss://" + serverBase.substring("https://".length()) + "/";
             try {
