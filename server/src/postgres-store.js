@@ -136,6 +136,64 @@ function createPostgresStore(pool) {
       return result.rows[0] || null;
     },
 
+    async purchasePlayerCosmetic(playerId, kind, itemId, price, idempotencyKey) {
+      return transaction(async (client) => {
+        const wallet = await client.query(
+          "SELECT balance FROM player_wallets WHERE player_id = $1 FOR UPDATE",
+          [playerId]
+        );
+        if (!wallet.rows[0]) {
+          const error = new Error("WALLET_NOT_FOUND");
+          error.code = "WALLET_NOT_FOUND";
+          throw error;
+        }
+        const balance = Number(wallet.rows[0].balance);
+        if (balance < price) {
+          const error = new Error("INSUFFICIENT_FUNDS");
+          error.code = "INSUFFICIENT_FUNDS";
+          throw error;
+        }
+        await client.query(
+          "INSERT INTO player_cosmetics (player_id) VALUES ($1) ON CONFLICT (player_id) DO NOTHING",
+          [playerId]
+        );
+        const column = kind === "outfit" ? "owned_outfits" : "owned_hats";
+        const value = kind === "outfit" ? Number(itemId) : String(itemId);
+        const exists = await client.query(
+          `SELECT 1 FROM player_cosmetics WHERE player_id = $1 AND $2 = ANY(${column})`,
+          [playerId, value]
+        );
+        if (exists.rows[0]) {
+          const error = new Error("COSMETIC_ALREADY_OWNED");
+          error.code = "COSMETIC_ALREADY_OWNED";
+          throw error;
+        }
+        const next = await client.query(
+          `UPDATE player_wallets SET balance = balance - $2,
+             revision = revision + 1, updated_at = now()
+           WHERE player_id = $1 RETURNING balance`,
+          [playerId, price]
+        );
+        const transactionId = crypto.randomUUID();
+        await client.query(
+          `INSERT INTO wallet_ledger
+           (transaction_id, player_id, delta, balance_after, reason, idempotency_key)
+           VALUES ($1, $2, $3, $4, $5, $6)`,
+          [transactionId, playerId, -price, next.rows[0].balance,
+           "cosmetic_purchase:" + kind + ":" + itemId, idempotencyKey]
+        );
+        const updated = await client.query(
+          `UPDATE player_cosmetics
+           SET ${column} = array_append(${column}, $2),
+               revision = revision + 1, updated_at = now()
+           WHERE player_id = $1
+           RETURNING owned_outfits, owned_hats, equipped_outfit, equipped_hat, revision, updated_at`,
+          [playerId, value]
+        );
+        return { cosmetics: updated.rows[0], balance: Number(next.rows[0].balance) };
+      });
+    },
+
     async equipPlayerCosmetics(playerId, outfit, hat) {
       return transaction(async (client) => {
         await client.query(
