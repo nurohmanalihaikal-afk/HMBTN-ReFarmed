@@ -7,6 +7,7 @@
 #include "remote_players.h"
 
 extern void outfit_set_local(int outfit);
+extern void owner_gm_set_enabled(int enabled);
 
 #define SNAPSHOT_HEADER_BYTES 12u
 #define SNAPSHOT_RECORD_BYTES 11u
@@ -97,4 +98,11 @@ Java_org_hmbtn_refarmed_HMBTNActivity_nativeSetLocalOutfit(JNIEnv *env, jclass c
     (void)clazz;
     if (outfit < 0 || outfit > 11 || outfit == 7) return;
     outfit_set_local((int)outfit);
+}
+
+JNIEXPORT void JNICALL
+Java_org_hmbtn_refarmed_HMBTNActivity_nativeSetOwnerPrivileges(JNIEnv *env, jclass clazz, jboolean enabled) {
+    (void)env;
+    (void)clazz;
+    owner_gm_set_enabled(enabled == JNI_TRUE);
 }
