@@ -54,6 +54,7 @@ public class HMBTNActivity extends SDLActivity {
     public static native byte[] nativeReadFarmSnapshot();
     public static native int[] nativeReadPlayerPosition();
     public static native void nativeSetRemotePlayers(byte[] snapshot);
+    public static native void nativeSetLocalOutfit(int outfit);
     private HMBTNNetwork multiplayer;
     private final Handler multiplayerHandler = new Handler(Looper.getMainLooper());
     private boolean positionSyncRunning;
@@ -455,6 +456,7 @@ public class HMBTNActivity extends SDLActivity {
         if (hats != null) for (int i = 0; i < hats.length(); i++) ownedHats.add(hats.optString(i));
         int equippedOutfit = profile.optInt("equipped_outfit", 0);
         String equippedHat = profile.optString("equipped_hat", "none");
+        nativeSetLocalOutfit(equippedOutfit);
 
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
@@ -464,8 +466,8 @@ public class HMBTNActivity extends SDLActivity {
         wallet.setTextColor(Color.WHITE); wallet.setTextSize(14);
         content.addView(wallet);
 
-        String[] outfitNames = {"Default", "Navy", "Red", "Green", "Yellow", "Brown",
-            "Black", "White", "Purple", "Orange", "Teal"};
+        String[] outfitNames = {"Overalls", "Red", "Green", "Purple", "Black", "Aqua",
+            "Pink", "Yellow", "Emerald", "Teal", "Dark Blue"};
         int[] outfitIds = {0,1,2,3,4,5,6,8,9,10,11};
         for (int i = 0; i < outfitIds.length; i++) {
             final int item = outfitIds[i];
@@ -487,27 +489,12 @@ public class HMBTNActivity extends SDLActivity {
                 }, has);
         }
 
-        String[] hatIds = {"none", "straw", "blue_cap", "bandana"};
-        String[] hatNames = {"Tanpa Topi", "Topi Jerami", "Topi Biru", "Bandana"};
-        for (int i = 0; i < hatIds.length; i++) {
-            final String item = hatIds[i];
-            boolean has = ownedHats.contains(item);
-            addWardrobeItem(content, hatNames[i],
-                has ? (equippedHat.equals(item) ? "DIPAKAI" : "MILIK") : "1.500 G",
-                has ? "PAKAI" : "BELI", () -> {
-                    JSONObject payload = new JSONObject();
-                    try { payload.put("outfit", equippedOutfit); payload.put("hat", item); }
-                    catch (Exception ignored) { }
-                    wardrobeAction(dialog, "PUT", payload);
-                }, () -> {
-                    JSONObject payload = new JSONObject();
-                    try {
-                        payload.put("kind", "hat"); payload.put("itemId", item);
-                        payload.put("idempotencyKey", java.util.UUID.randomUUID().toString());
-                    } catch (Exception ignored) { }
-                    wardrobeAction(dialog, "POST", payload);
-                }, has);
-        }
+        TextView accessories = new TextView(this);
+        accessories.setText("\\nAKSESORI\\nTopi jerami, topi biru, dan bandana akan dibuka setelah renderer aksesori selesai.");
+        accessories.setTextColor(0xFFFFD77E);
+        accessories.setTextSize(12);
+        accessories.setPadding(0, dp(10), 0, dp(8));
+        content.addView(accessories);
 
         ScrollView scroll = new ScrollView(this);
         scroll.addView(content);
@@ -550,6 +537,7 @@ public class HMBTNActivity extends SDLActivity {
                 if (profile == null) {
                     Toast.makeText(this, "Aksi gagal. Cek saldo dan koneksi.", Toast.LENGTH_SHORT).show();
                 } else {
+                    nativeSetLocalOutfit(profile.optInt("equipped_outfit", 0));
                     if (multiplayer != null) multiplayer.refreshCosmetics();
                     showWardrobeContents(dialog, profile);
                     Toast.makeText(this, "Wardrobe diperbarui.", Toast.LENGTH_SHORT).show();
