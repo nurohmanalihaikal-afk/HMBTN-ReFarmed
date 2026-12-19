@@ -53,7 +53,9 @@ function isWithinInterest(a, b, radius) {
 }
 
 function publicPlayer(p) {
-  return { id: p.id, name: p.name, x: p.x, y: p.y, direction: p.direction };
+  return { id: p.id, name: p.name, x: p.x, y: p.y, direction: p.direction,
+    outfit: Number.isInteger(p.outfit) ? p.outfit : 0,
+    hat: typeof p.hat === "string" ? p.hat : "none" };
 }
 
 function roomSnapshot(room, center, radius, spatial, cellSize) {
@@ -546,6 +548,17 @@ function createAppServer(options = {}) {
           }
         }
 
+        let cosmetics = { equipped_outfit: 0, equipped_hat: "none" };
+        if (requireSession && options.store &&
+            typeof options.store.getPlayerCosmetics === "function") {
+          try {
+            cosmetics = await options.store.getPlayerCosmetics(ws.playerId) || cosmetics;
+          } catch (error) {
+            console.error("Player cosmetics join snapshot failed:", error.message);
+            return send(ws, { type: "error", code: "COSMETICS_UNAVAILABLE" });
+          }
+        }
+
         leave(ws);
         if (!rooms.has(roomId)) {
           rooms.set(roomId, new Map());
@@ -556,7 +569,8 @@ function createAppServer(options = {}) {
 
         ws.roomId = roomId;
         ws.name = name;
-        const player = { id: ws.playerId, name, x: 0, y: 0, direction: "down", ws };
+        const player = { id: ws.playerId, name, x: 0, y: 0, direction: "down",
+          outfit: cosmetics.equipped_outfit, hat: cosmetics.equipped_hat, ws };
         room.set(ws.playerId, player);
         spatialAdd(spatial, player, interestRadius);
         activePlayers.set(ws.playerId, ws);
@@ -574,6 +588,32 @@ function createAppServer(options = {}) {
           }
         }
         return;
+      }
+
+      if (msg.type === "cosmetics_refresh") {
+        const room = rooms.get(ws.roomId);
+        const player = room && room.get(ws.playerId);
+        if (!player) return send(ws, { type: "error", code: "NOT_IN_ROOM" });
+        if (!requireSession || !options.store ||
+            typeof options.store.getPlayerCosmetics !== "function")
+          return send(ws, { type: "error", code: "COSMETICS_NOT_CONFIGURED" });
+        try {
+          const cosmetics = await options.store.getPlayerCosmetics(ws.playerId);
+          if (!cosmetics) return send(ws, { type: "error", code: "COSMETICS_UNAVAILABLE" });
+          player.outfit = cosmetics.equipped_outfit;
+          player.hat = cosmetics.equipped_hat;
+          const spatial = roomSpatial.get(ws.roomId);
+          for (const id of spatialNearby(spatial, player, interestRadius)) {
+            if (id === ws.playerId) continue;
+            const peer = room.get(id);
+            if (peer && isWithinInterest(peer, player, interestRadius))
+              send(peer.ws, { type: "player_cosmetics", player: publicPlayer(player) });
+          }
+          return send(ws, { type: "cosmetics_updated", outfit: player.outfit, hat: player.hat });
+        } catch (error) {
+          console.error("Cosmetics refresh failed:", error.message);
+          return send(ws, { type: "error", code: "COSMETICS_UNAVAILABLE" });
+        }
       }
 
       if (msg.type === "move") {
