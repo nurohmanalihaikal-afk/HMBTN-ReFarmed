@@ -78,7 +78,8 @@ function createAuthService(store, options = {}) {
     });
     return {
       token, expiresAt: expiresAt.toISOString(),
-      player: { id: account.player_id, displayName: account.display_name }
+      player: { id: account.player_id, displayName: account.display_name,
+        isOwner: account.is_owner === true }
     };
   }
 
@@ -103,7 +104,8 @@ function createAuthService(store, options = {}) {
         player_id: account.player_id,
         display_name: displayName
       });
-      return { account: { id: account.account_id, username: account.username }, ...session };
+      return { account: { id: account.account_id, username: account.username,
+        isOwner: account.is_owner === true }, ...session };
     },
 
     async login(input = {}) {
@@ -126,7 +128,8 @@ function createAuthService(store, options = {}) {
         sessionId: session.session_id,
         accountId: session.account_id,
         playerId: session.player_id,
-        displayName: session.display_name
+        displayName: session.display_name,
+        isOwner: session.is_owner === true
       };
     },
 
