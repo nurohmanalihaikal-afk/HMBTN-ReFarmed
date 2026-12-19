@@ -747,6 +747,17 @@ test("only Owner GM can kick a regular online player and the target is disconnec
   assert.equal((await result).ok, true);
   await new Promise((resolve) => farmer.once("close", resolve));
   assert.equal(app.rooms.get("town/plaza").has("farmer-player"), false);
+
+  const reconnect = await connect(url);
+  t.after(() => reconnect.terminate());
+  const cooldownError = nextMessage(reconnect, "error");
+  reconnect.send(JSON.stringify({
+    protocol: 1, type: "join", zoneId: "town/plaza", sessionToken: "farmer-token"
+  }));
+  const rejected = await cooldownError;
+  assert.equal(rejected.code, "OWNER_KICK_COOLDOWN");
+  assert.ok(rejected.retryAfterMs > 0 && rejected.retryAfterMs <= 30_000);
+  assert.equal(app.rooms.get("town/plaza").has("farmer-player"), false);
 });
 
 test("regular players cannot use Owner GM kick and Owner cannot kick itself", async (t) => {
