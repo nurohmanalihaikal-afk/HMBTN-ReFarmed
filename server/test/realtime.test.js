@@ -715,6 +715,75 @@ test("authenticated player cosmetics are included on join and refresh to nearby 
 });
 
 
+test("only Owner GM can kick a regular online player and the target is disconnected", async (t) => {
+  const identities = new Map([
+    ["gm-token", { sessionId: "gm-session", accountId: "gm-account", playerId: "gm-player", displayName: "GM", isOwner: true }],
+    ["farmer-token", { sessionId: "farmer-session", accountId: "farmer-account", playerId: "farmer-player", displayName: "Farmer", isOwner: false }]
+  ]);
+  const authService = { async authenticate(token) { return identities.get(token) || null; } };
+  const store = {
+    async getOrCreateWorldClock(worldId, calendar) {
+      return { world_id: worldId, calendar_state: calendar, revision: 0, updated_at: new Date().toISOString() };
+    },
+    async getPlayerCosmetics() { return { equipped_outfit: 0, equipped_hat: "none" }; }
+  };
+  const { app, url } = await startServer({ requireSession: true, authService, store });
+  t.after(() => app.close());
+  const gm = await connect(url);
+  const farmer = await connect(url);
+  t.after(() => { gm.terminate(); farmer.terminate(); });
+
+  const gmJoined = nextMessage(gm, "joined");
+  gm.send(JSON.stringify({ protocol: 1, type: "join", zoneId: "town/plaza", sessionToken: "gm-token" }));
+  await gmJoined;
+  const farmerJoined = nextMessage(farmer, "joined");
+  farmer.send(JSON.stringify({ protocol: 1, type: "join", zoneId: "town/plaza", sessionToken: "farmer-token" }));
+  await farmerJoined;
+
+  const kicked = nextMessage(farmer, "owner_kicked");
+  const result = nextMessage(gm, "owner_kick_result");
+  gm.send(JSON.stringify({ protocol: 1, type: "owner_kick", playerId: "farmer-player" }));
+  assert.equal((await kicked).reason, "Removed by Owner GM");
+  assert.equal((await result).ok, true);
+  await new Promise((resolve) => farmer.once("close", resolve));
+  assert.equal(app.rooms.get("town/plaza").has("farmer-player"), false);
+});
+
+test("regular players cannot use Owner GM kick and Owner cannot kick itself", async (t) => {
+  const identities = new Map([
+    ["gm-token", { sessionId: "gm-session", accountId: "gm-account", playerId: "gm-player", displayName: "GM", isOwner: true }],
+    ["farmer-token", { sessionId: "farmer-session", accountId: "farmer-account", playerId: "farmer-player", displayName: "Farmer", isOwner: false }]
+  ]);
+  const authService = { async authenticate(token) { return identities.get(token) || null; } };
+  const store = {
+    async getOrCreateWorldClock(worldId, calendar) {
+      return { world_id: worldId, calendar_state: calendar, revision: 0, updated_at: new Date().toISOString() };
+    },
+    async getPlayerCosmetics() { return { equipped_outfit: 0, equipped_hat: "none" }; }
+  };
+  const { app, url } = await startServer({ requireSession: true, authService, store });
+  t.after(() => app.close());
+  const gm = await connect(url);
+  const farmer = await connect(url);
+  t.after(() => { gm.terminate(); farmer.terminate(); });
+
+  const gmJoined = nextMessage(gm, "joined");
+  gm.send(JSON.stringify({ protocol: 1, type: "join", zoneId: "town/plaza", sessionToken: "gm-token" }));
+  await gmJoined;
+  const farmerJoined = nextMessage(farmer, "joined");
+  farmer.send(JSON.stringify({ protocol: 1, type: "join", zoneId: "town/plaza", sessionToken: "farmer-token" }));
+  await farmerJoined;
+
+  const denied = nextMessage(farmer, "error");
+  farmer.send(JSON.stringify({ protocol: 1, type: "owner_kick", playerId: "gm-player" }));
+  assert.equal((await denied).code, "OWNER_ONLY");
+
+  const selfKick = nextMessage(gm, "error");
+  gm.send(JSON.stringify({ protocol: 1, type: "owner_kick", playerId: "gm-player" }));
+  assert.equal((await selfKick).code, "INVALID_KICK_TARGET");
+  assert.equal(app.rooms.get("town/plaza").size, 2);
+});
+
 test("owner receives the fixed OWNER GM nameplate while regular players keep their display name", async (t) => {
   const identities = new Map([
     ["owner-token", {
