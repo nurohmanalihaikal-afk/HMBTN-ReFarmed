@@ -167,10 +167,11 @@ public final class HMBTNAuthActivity extends Activity {
    if(code<200||code>=300)throw new Exception(result.optString("error","HTTP "+code));
    String token=result.optString("token","");JSONObject player=result.optJSONObject("player");
    String name=player==null?user:player.optString("displayName",user);
+   boolean isOwner=player!=null && player.optBoolean("isOwner",false);
    if(token.length()<40)throw new Exception("Token sesi tidak valid dari server.");
    // Railway endpoint is fixed in this build; do not persist stale Codespaces URLs.
    runOnUiThread(()->{Intent i=new Intent(this,HMBTNActivity.class);
-    i.putExtra("serverBase",base);i.putExtra("sessionToken",token);i.putExtra("displayName",name);
+    i.putExtra("serverBase",base);i.putExtra("sessionToken",token);i.putExtra("displayName",name);i.putExtra("isOwner",isOwner);
     startActivity(i);password.setText("");login.setEnabled(true);register.setEnabled(true);});
   }catch(Exception ex){String msg=ex.getMessage()==null?"Koneksi gagal":ex.getMessage();
    runOnUiThread(()->{status.setText("Gagal: "+msg);login.setEnabled(true);register.setEnabled(true);});
