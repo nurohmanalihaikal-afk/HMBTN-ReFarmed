@@ -95,6 +95,12 @@ public final class HMBTNNetwork {
                 try {
                     JSONObject event = new JSONObject(text);
                     updateVisiblePlayers(event);
+                    if ("owner_kicked".equals(event.optString("type"))) {
+                        synchronized (HMBTNNetwork.this) {
+                            reconnectEnabled = false;
+                            main.removeCallbacks(reconnectTask);
+                        }
+                    }
                     if ("joined".equals(event.optString("type"))) {
                         synchronized (HMBTNNetwork.this) { reconnectAttempt = 0; }
                         postConnected();
