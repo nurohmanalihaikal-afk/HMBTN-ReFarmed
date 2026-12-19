@@ -354,6 +354,92 @@ function createPostgresStore(pool) {
       return result.rows;
     },
 
+    async createPlayerReport(reporterPlayerId, targetPlayerId, reason, details = "") {
+      if (typeof reporterPlayerId !== "string" || typeof targetPlayerId !== "string" ||
+          reporterPlayerId === targetPlayerId) throw new TypeError("Invalid report target");
+      const allowedReasons = new Set(["cheating", "harassment", "exploiting", "impersonation", "spam", "other"]);
+      if (!allowedReasons.has(reason)) throw new TypeError("Invalid report reason");
+      if (typeof details !== "string" || details.length > 1000) throw new TypeError("Invalid report details");
+      const reportId = crypto.randomUUID();
+      const result = await pool.query(
+        `INSERT INTO moderation_reports
+           (report_id, reporter_player_id, target_player_id, reason, details)
+         SELECT $1, reporter.player_id, target.player_id, $4, $5
+         FROM player_profiles reporter
+         JOIN player_profiles target ON target.player_id = $3
+         WHERE reporter.player_id = $2
+         RETURNING report_id, reporter_player_id, target_player_id, reason, details, status, created_at`,
+        [reportId, reporterPlayerId, targetPlayerId, reason, details.trim()]
+      );
+      if (!result.rows[0]) {
+        const error = new Error("REPORT_PLAYER_NOT_FOUND");
+        error.code = "REPORT_PLAYER_NOT_FOUND";
+        throw error;
+      }
+      return result.rows[0];
+    },
+
+    async listModerationReports(status = "open", limit = 100) {
+      if (!["open", "confirmed", "rejected", "all"].includes(status))
+        throw new TypeError("Invalid moderation report status");
+      const safeLimit = Math.max(1, Math.min(200, Number.isSafeInteger(limit) ? limit : 100));
+      const result = await pool.query(
+        `SELECT r.report_id, r.reporter_player_id, reporter.display_name AS reporter_name,
+                r.target_player_id, target.display_name AS target_name,
+                r.reason, r.details, r.status, r.created_at, r.reviewed_at,
+                r.reviewed_by_account_id
+         FROM moderation_reports r
+         JOIN player_profiles reporter ON reporter.player_id = r.reporter_player_id
+         JOIN player_profiles target ON target.player_id = r.target_player_id
+         WHERE ($1 = 'all' OR r.status = $1)
+         ORDER BY CASE WHEN r.status = 'open' THEN 0 ELSE 1 END, r.created_at ASC
+         LIMIT $2`,
+        [status, safeLimit]
+      );
+      return result.rows;
+    },
+
+    async resolveModerationReport(reportId, decision, ownerAccountId) {
+      if (typeof reportId !== "string" || !["confirmed", "rejected"].includes(decision) ||
+          typeof ownerAccountId !== "string") throw new TypeError("Invalid moderation decision");
+      return transaction(async (client) => {
+        const report = await client.query(
+          `SELECT report_id, target_player_id FROM moderation_reports
+           WHERE report_id = $1 AND status = 'open' FOR UPDATE`,
+          [reportId]
+        );
+        if (!report.rows[0]) {
+          const error = new Error("REPORT_NOT_OPEN");
+          error.code = "REPORT_NOT_OPEN";
+          throw error;
+        }
+        const targetPlayerId = report.rows[0].target_player_id;
+        await client.query(
+          `UPDATE moderation_reports
+           SET status = $2, reviewed_at = now(), reviewed_by_account_id = $3
+           WHERE report_id = $1`,
+          [reportId, decision, ownerAccountId]
+        );
+        let banned = false;
+        if (decision === "confirmed") {
+          const account = await client.query(
+            `UPDATE accounts a SET status = 'banned', updated_at = now()
+             FROM player_profiles p
+             WHERE p.player_id = $1 AND p.account_id = a.account_id
+             RETURNING a.account_id`,
+            [targetPlayerId]
+          );
+          if (!account.rows[0]) throw new Error("TARGET_ACCOUNT_NOT_FOUND");
+          await client.query(
+            "UPDATE player_sessions SET revoked_at = now() WHERE account_id = $1 AND revoked_at IS NULL",
+            [account.rows[0].account_id]
+          );
+          banned = true;
+        }
+        return { reportId, targetPlayerId, decision, banned };
+      });
+    },
+
     async getOrCreateWorldClock(worldId, initialCalendarState) {
       if (typeof worldId !== "string" || !worldId.trim()) throw new TypeError("worldId is required");
       if (!initialCalendarState || typeof initialCalendarState !== "object" ||
