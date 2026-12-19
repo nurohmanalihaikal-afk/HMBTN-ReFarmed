@@ -42,6 +42,14 @@ public final class HMBTNNetwork {
     private final AtomicLong inputSequence = new AtomicLong();
     private WebSocket socket;
     private Listener listener;
+    private String reconnectUrl, reconnectToken, reconnectZone, reconnectName;
+    private boolean reconnectEnabled;
+    private int reconnectAttempt;
+    private final Runnable reconnectTask = () -> {
+        synchronized (HMBTNNetwork.this) {
+            if (reconnectEnabled && socket == null) openSocket();
+        }
+    };
     private volatile String localPlayerId = "";
     private volatile JSONObject sharedWorldClock;
     private final ConcurrentHashMap<String, JSONObject> visiblePlayers = new ConcurrentHashMap<>();
@@ -50,50 +58,76 @@ public final class HMBTNNetwork {
                                      String zoneId, String displayName,
                                      Listener callback) {
         disconnect();
-        if (url == null || !url.startsWith("wss://") ||
-            sessionToken == null || sessionToken.isEmpty() ||
-            zoneId == null || zoneId.isEmpty()) {
+        if (url == null || !url.startsWith("wss://") || sessionToken == null ||
+            sessionToken.isEmpty() || zoneId == null || zoneId.isEmpty()) {
             throw new IllegalArgumentException("WSS URL, session token, and zone are required");
         }
+        reconnectUrl = url;
+        reconnectToken = sessionToken;
+        reconnectZone = zoneId;
+        reconnectName = displayName == null ? "Farmer" : displayName;
         listener = callback;
+        reconnectEnabled = true;
+        reconnectAttempt = 0;
         inputSequence.set(0);
         visiblePlayers.clear();
         sharedWorldClock = null;
         localPlayerId = "";
-        Request request = new Request.Builder().url(url).build();
+        openSocket();
+    }
+
+    private synchronized void openSocket() {
+        if (!reconnectEnabled || socket != null) return;
+        Request request = new Request.Builder().url(reconnectUrl).build();
         socket = client.newWebSocket(request, new WebSocketListener() {
             @Override public void onOpen(WebSocket webSocket, Response response) {
                 JSONObject join = new JSONObject();
                 try {
                     join.put("protocol", 1);
                     join.put("type", "join");
-                    join.put("sessionToken", sessionToken);
-                    join.put("zoneId", zoneId);
-                    join.put("name", displayName == null ? "Farmer" : displayName);
+                    join.put("sessionToken", reconnectToken);
+                    join.put("zoneId", reconnectZone);
+                    join.put("name", reconnectName);
                 } catch (Exception ignored) { return; }
                 webSocket.send(join.toString());
             }
-
             @Override public void onMessage(WebSocket webSocket, String text) {
                 try {
                     JSONObject event = new JSONObject(text);
                     updateVisiblePlayers(event);
-                    if ("joined".equals(event.optString("type"))) postConnected();
+                    if ("joined".equals(event.optString("type"))) {
+                        synchronized (HMBTNNetwork.this) { reconnectAttempt = 0; }
+                        postConnected();
+                    }
                 } catch (Exception ignored) { }
                 postMessage(text);
             }
-
             @Override public void onFailure(WebSocket webSocket, Throwable error, Response response) {
+                synchronized (HMBTNNetwork.this) {
+                    if (socket == webSocket) socket = null;
+                    scheduleReconnect();
+                }
                 postFailure(error == null ? "WebSocket failure" : error.getMessage());
             }
-
             @Override public void onClosed(WebSocket webSocket, int code, String reason) {
+                synchronized (HMBTNNetwork.this) {
+                    if (socket == webSocket) socket = null;
+                    scheduleReconnect();
+                }
                 postClosed();
             }
         });
     }
 
-    private void updateVisiblePlayers(JSONObject event) {
+    private synchronized void scheduleReconnect() {
+        if (!reconnectEnabled) return;
+        main.removeCallbacks(reconnectTask);
+        long delay = Math.min(15000L, 1500L << Math.min(reconnectAttempt, 3));
+        reconnectAttempt++;
+        main.postDelayed(reconnectTask, delay);
+    }
+
+        private void updateVisiblePlayers(JSONObject event) {
         String type = event.optString("type");
         if ("joined".equals(type)) {
             visiblePlayers.clear();
@@ -230,11 +264,16 @@ public final class HMBTNNetwork {
     }
 
     public synchronized void disconnect() {
+        reconnectEnabled = false;
+        main.removeCallbacks(reconnectTask);
         if (socket != null) {
-            socket.close(1000, "Client disconnect");
+            WebSocket current = socket;
             socket = null;
+            current.close(1000, "Client disconnect");
         }
         sharedWorldClock = null;
+        visiblePlayers.clear();
+        localPlayerId = "";
     }
 
     private void postConnected() {
