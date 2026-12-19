@@ -50,7 +50,6 @@ public class HMBTNActivity extends SDLActivity {
     private String cosmeticsServerBase;
     private String cosmeticsSessionToken;
     private TextView wardrobeStatus;
-    private boolean isOwnerAccount;
 
     /* Returns a stable binary snapshot: count (u32 LE), generation (u64 LE), then 11-byte field records. */
     public static native byte[] nativeReadFarmSnapshot();
@@ -224,6 +223,7 @@ public class HMBTNActivity extends SDLActivity {
 
     @Override
     protected void onDestroy() {
+        nativeSetOwnerPrivileges(false);
         disconnectMultiplayer();
         super.onDestroy();
     }
@@ -253,7 +253,6 @@ public class HMBTNActivity extends SDLActivity {
 
         setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
         hideSystemUi();
-        isOwnerAccount = getIntent().getBooleanExtra("isOwner", false);
         installGlobalChatOverlay();
         String serverBase = getIntent().getStringExtra("serverBase");
         String sessionToken = getIntent().getStringExtra("sessionToken");
