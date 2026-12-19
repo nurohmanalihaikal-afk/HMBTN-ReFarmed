@@ -39,6 +39,14 @@ static const int16_t MATRIX[OUTFITS][11] = {
 
 int outfit_valid(int n) { return n >= 1 && n < OUTFITS && n != 7; }
 
+/* Apply the account's canonical outfit to the local farmer's live game RAM.
+ * The caller only invokes this after the game activity is running. */
+void outfit_set_local(int outfit) {
+    if (outfit == 0 || outfit_valid(outfit))
+        MEM_W16(WORN, outfit);
+}
+
+
 static int clamp31(int v) { return v < 0 ? 0 : v > 31 ? 31 : v; }
 
 static uint16_t recolour(uint16_t c, const int16_t *m) {
