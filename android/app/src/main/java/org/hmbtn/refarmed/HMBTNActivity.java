@@ -39,6 +39,7 @@ public class HMBTNActivity extends SDLActivity {
     private TextView chatPreview;
     private LinearLayout chatPanel;
     private boolean chatConnected;
+    private boolean chatMinimized;
 
     /* Returns a stable binary snapshot: count (u32 LE), generation (u64 LE), then 11-byte field records. */
     public static native byte[] nativeReadFarmSnapshot();
@@ -344,6 +345,7 @@ public class HMBTNActivity extends SDLActivity {
         });
         collapse.setOnClickListener(v -> {
             boolean show = history.getVisibility() != View.GONE;
+            chatMinimized = show;
             history.setVisibility(show ? View.GONE : View.VISIBLE);
             composer.setVisibility(show ? View.GONE : View.VISIBLE);
             chatPreview.setVisibility(show ? View.VISIBLE : View.GONE);
@@ -395,8 +397,7 @@ public class HMBTNActivity extends SDLActivity {
         line.setText(name + ": " + text);
         if (chatPreview != null) {
             chatPreview.setText(name + ": " + text);
-            chatPreview.setVisibility(View.VISIBLE == chatPreview.getVisibility()
-                ? View.VISIBLE : chatPreview.getVisibility());
+            chatPreview.setVisibility(chatMinimized ? View.VISIBLE : View.GONE);
         }
         line.setTextColor(0xFFF5F0DC); line.setTextSize(11);
         line.setPadding(dp(2), dp(3), dp(2), dp(3));
