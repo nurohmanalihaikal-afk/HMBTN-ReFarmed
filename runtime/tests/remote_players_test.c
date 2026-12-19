@@ -22,6 +22,7 @@ int main(void) {
     packet[HEADER + 64] = 3;
     packet[HEADER + 65] = 5; /* outfit */
     packet[HEADER + 66] = 1; /* straw hat */
+    packet[HEADER + 67] = 1; /* owner */
     memcpy(packet + HEADER + RECORD, "abcdefab-cdef-abcd-efab-cdefabcdefab", 36);
     memcpy(packet + HEADER + RECORD + 36, "Farmer Two", 10);
     put_i32(packet + HEADER + RECORD + 56, -20);
@@ -29,6 +30,7 @@ int main(void) {
     packet[HEADER + RECORD + 64] = 1;
     packet[HEADER + RECORD + 65] = 2;
     packet[HEADER + RECORD + 66] = 3;
+    packet[HEADER + RECORD + 67] = 0;
 
     CHECK(btn_remote_players_publish(packet, sizeof packet) == 2);
     BtnRemotePlayer out[2];
@@ -38,9 +40,9 @@ int main(void) {
     CHECK(strcmp(out[0].id, "12345678-1234-1234-1234-123456789012") == 0);
     CHECK(strcmp(out[0].name, "Farmer One") == 0);
     CHECK(out[0].x == 1200 && out[0].z == -450 && out[0].direction == 3);
-    CHECK(out[0].outfit == 5 && out[0].hat == 1);
+    CHECK(out[0].outfit == 5 && out[0].hat == 1 && out[0].is_owner == 1);
     CHECK(strcmp(out[1].name, "Farmer Two") == 0);
-    CHECK(out[1].outfit == 2 && out[1].hat == 3);
+    CHECK(out[1].outfit == 2 && out[1].hat == 3 && out[1].is_owner == 0);
     CHECK(btn_remote_players_publish(packet, sizeof packet - 1) == 0);
     CHECK(btn_remote_players_read(out, 2, &generation) == 2 && generation == 1);
     packet[0] = 65;
