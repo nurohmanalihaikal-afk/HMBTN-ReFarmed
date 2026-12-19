@@ -115,7 +115,10 @@ public class HMBTNActivity extends SDLActivity {
                 startRemoteRosterSync();
                 startMultiplayerPositionSync();
                 chatConnected = true;
-                runOnUiThread(() -> { if (chatStatus != null) chatStatus.setText("GLOBAL CHAT • ONLINE"); });
+                runOnUiThread(() -> {
+                    if (chatStatus != null) chatStatus.setText("GLOBAL CHAT • ONLINE");
+                    appendChatLine("SYSTEM", "Terhubung ke server. Chat global siap.");
+                });
                 if (listener != null) listener.onConnected();
             }
             @Override public void onMessage(String message) {
@@ -124,14 +127,20 @@ public class HMBTNActivity extends SDLActivity {
             }
             @Override public void onFailure(String reason) {
                 chatConnected = false;
-                runOnUiThread(() -> { if (chatStatus != null) chatStatus.setText("CHAT • TERPUTUS"); });
+                runOnUiThread(() -> {
+                    if (chatStatus != null) chatStatus.setText("CHAT • TERPUTUS");
+                    appendChatLine("SYSTEM", "Koneksi gagal: " + reason);
+                });
                 stopRemoteRosterSync();
                 stopMultiplayerPositionSync();
                 if (listener != null) listener.onFailure(reason);
             }
             @Override public void onClosed() {
                 chatConnected = false;
-                runOnUiThread(() -> { if (chatStatus != null) chatStatus.setText("CHAT • TERPUTUS"); });
+                runOnUiThread(() -> {
+                    if (chatStatus != null) chatStatus.setText("CHAT • TERPUTUS");
+                    appendChatLine("SYSTEM", "Koneksi server ditutup.");
+                });
                 stopRemoteRosterSync();
                 stopMultiplayerPositionSync();
                 if (listener != null) listener.onClosed();
