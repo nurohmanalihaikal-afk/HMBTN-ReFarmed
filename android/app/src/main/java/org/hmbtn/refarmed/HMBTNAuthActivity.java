@@ -61,8 +61,7 @@ public final class HMBTNAuthActivity extends Activity {
   help.setTextColor(MUTED); help.setTextSize(12); add(form,help,0,0,0,dp(15));
 
   server=new EditText(this);
-  server.setText(getSharedPreferences("hmbtn_online",0).getString("server",
-    "https://hmbtn-refarmed-production.up.railway.app"));
+  server.setText("https://hmbtn-refarmed-production.up.railway.app");
   server.setVisibility(View.GONE); // Endpoint is internal configuration, not a login field.
 
   username=field("Username");
@@ -169,7 +168,7 @@ public final class HMBTNAuthActivity extends Activity {
    String token=result.optString("token","");JSONObject player=result.optJSONObject("player");
    String name=player==null?user:player.optString("displayName",user);
    if(token.length()<40)throw new Exception("Token sesi tidak valid dari server.");
-   getSharedPreferences("hmbtn_online",0).edit().putString("server",base).apply();
+   // Railway endpoint is fixed in this build; do not persist stale Codespaces URLs.
    runOnUiThread(()->{Intent i=new Intent(this,HMBTNActivity.class);
     i.putExtra("serverBase",base);i.putExtra("sessionToken",token);i.putExtra("displayName",name);
     startActivity(i);password.setText("");login.setEnabled(true);register.setEnabled(true);});
