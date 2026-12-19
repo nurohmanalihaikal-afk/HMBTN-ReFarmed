@@ -116,7 +116,8 @@ function createAuthService(store, options = {}) {
         throw new Error("INVALID_CREDENTIALS");
       }
       const session = await createSession(account);
-      return { account: { id: account.account_id, username: account.username }, ...session };
+      return { account: { id: account.account_id, username: account.username,
+        isOwner: account.is_owner === true }, ...session };
     },
 
     async authenticate(token) {
