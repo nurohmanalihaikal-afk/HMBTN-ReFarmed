@@ -511,8 +511,12 @@ public class HMBTNActivity extends SDLActivity {
 
         ScrollView scroll = new ScrollView(this);
         scroll.addView(content);
-        dialog.setView(scroll);
-        dialog.setMessage("Pilih pakaian atau aksesori. Outfit 3.000 G • Topi 1.500 G.");
+        dialog.dismiss();
+        new AlertDialog.Builder(this)
+            .setTitle("WARDROBE • MINERAL TOWN")
+            .setView(scroll)
+            .setNegativeButton("TUTUP", null)
+            .show();
     }
 
     private void addWardrobeItem(LinearLayout parent, String name, String state,
