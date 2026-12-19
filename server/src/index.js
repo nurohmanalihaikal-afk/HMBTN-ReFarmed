@@ -234,6 +234,27 @@ function createAppServer(options = {}) {
           const cosmetics = await options.store.getPlayerCosmetics(identity.playerId);
           return json(200, cosmetics);
         }
+        if (req.method === "POST") {
+          if (req.headers["content-type"]?.split(";")[0].trim() !== "application/json")
+            return json(415, { error: "JSON_REQUIRED" });
+          const body = await readJsonBody(req, 2048);
+          const outfits = new Set([1, 2, 3, 4, 5, 6, 8, 9, 10, 11]);
+          const hats = new Set(["straw", "blue_cap", "bandana"]);
+          const kind = body.kind;
+          const itemId = body.itemId;
+          const valid = kind === "outfit" ? Number.isInteger(itemId) && outfits.has(itemId)
+            : kind === "hat" && typeof itemId === "string" && hats.has(itemId);
+          if (!valid) return json(400, { error: "INVALID_COSMETIC_ITEM" });
+          const price = kind === "outfit" ? 3000 : 1500;
+          const key = typeof body.idempotencyKey === "string" &&
+            /^[a-zA-Z0-9_-]{8,80}$/.test(body.idempotencyKey)
+            ? body.idempotencyKey : null;
+          if (!key) return json(400, { error: "IDEMPOTENCY_KEY_REQUIRED" });
+          const result = await options.store.purchasePlayerCosmetic(
+            identity.playerId, kind, itemId, price, key
+          );
+          return json(200, result);
+        }
         if (req.method === "PUT") {
           if (req.headers["content-type"]?.split(";")[0].trim() !== "application/json")
             return json(415, { error: "JSON_REQUIRED" });
