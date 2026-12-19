@@ -361,13 +361,14 @@ function createAppServer(options = {}) {
     if (activePlayers.get(ws.playerId) === ws) activePlayers.delete(ws.playerId);
   }
 
-  wss.on("connection", (ws) => {
+  wss.on("connection", (ws, request) => {
     if (wss.clients.size > maxConnections) {
       send(ws, { type: "error", code: "SERVER_BUSY" });
       ws.close(1013, "Server busy");
       return;
     }
     ws.connectionId = crypto.randomUUID();
+    console.info("[ws] connected", ws.connectionId, request.socket.remoteAddress || "unknown");
     ws.playerId = requireSession ? null : ws.connectionId;
     ws.session = null;
     ws.sessionToken = null;
@@ -377,6 +378,10 @@ function createAppServer(options = {}) {
     ws.lastInputSequence = -1;
     ws.chatTimes = [];
     ws.on("pong", () => { ws.isAlive = true; });
+    ws.on("close", (code, reason) => {
+      console.info("[ws] closed", ws.connectionId, "code=" + code, reason.toString().slice(0, 120));
+    });
+    ws.on("error", (error) => console.error("[ws] error", ws.connectionId, error.message));
     send(ws, requireSession
       ? { type: "connected", connectionId: ws.connectionId, protocol: 1, authenticationRequired: true }
       : { type: "connected", playerId: ws.playerId, connectionId: ws.connectionId, protocol: 1 });
@@ -416,7 +421,10 @@ function createAppServer(options = {}) {
           const session = authService
             ? await authService.authenticate(msg.sessionToken)
             : sessionRegistry.resolve(msg.sessionToken);
-          if (!session) return send(ws, { type: "error", code: "INVALID_SESSION" });
+          if (!session) {
+            console.warn("[ws] join rejected", ws.connectionId, "INVALID_SESSION");
+            return send(ws, { type: "error", code: "INVALID_SESSION" });
+          }
           if (ws.playerId && ws.playerId !== session.playerId) {
             return send(ws, { type: "error", code: "SESSION_IDENTITY_CHANGED" });
           }
@@ -491,6 +499,7 @@ function createAppServer(options = {}) {
         room.set(ws.playerId, player);
         spatialAdd(spatial, player, interestRadius);
         activePlayers.set(ws.playerId, ws);
+        console.info("[ws] player joined", ws.connectionId, ws.playerId, roomId, name, "players=" + room.size);
         send(ws, { type: "joined", room: roomId, zoneId: roomId, zone: PUBLIC_ZONES[roomId], playerId: ws.playerId,
           players: roomSnapshot(room, player, interestRadius, spatial, interestRadius),
           ...(worldClock ? { worldClock } : {}) });
