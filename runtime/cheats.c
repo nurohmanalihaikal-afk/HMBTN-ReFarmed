@@ -73,8 +73,16 @@ static void clock_stands(void) {
 void cheats_tick(void) {
     if (g_view2_run) return;    /* the second window's run: its RAM is thrown away */
     if (owner_gm_enabled) {
-        /* Back to Nature USA: player money is the word at 80071A5C. */
+        /* Full Owner GM privileges: money, stamina, inventory, tools and affection. */
         MEM_W32(PLAYER + MONEY, MONEY_MOST);
+        MEM_W16(PLAYER + STAMINA, MEM_R16(PLAYER + STAMINA_MAX));
+        MEM_W16(PLAYER + TIRED, 0);
+        MEM_W16(PLAYER + RUCKSACK, BIGGEST_RUCKSACK);
+        static const uint32_t material_offsets[] = { 0, 2, 6, 8 };
+        for (size_t i = 0; i < sizeof material_offsets / sizeof material_offsets[0]; i++)
+            MEM_W16(MATERIALS + material_offsets[i], MATERIALS_MOST);
+        for (uint32_t i = 0; i < TOOLS; i++)
+            MEM_W16(PLAYER + TOOL_LEVELS + i * 2u, 0xFFFFu);
         /* The five marriage candidates store love at +4 in 0x1D4-byte records. */
         static const uint8_t candidates[] = { 3, 7, 9, 14, 20 };
         for (size_t i = 0; i < sizeof candidates; i++)
