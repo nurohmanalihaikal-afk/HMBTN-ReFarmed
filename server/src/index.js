@@ -250,7 +250,8 @@ function createAppServer(options = {}) {
           const valid = kind === "outfit" ? Number.isInteger(itemId) && outfits.has(itemId)
             : kind === "hat" && typeof itemId === "string" && hats.has(itemId);
           if (!valid) return json(400, { error: "INVALID_COSMETIC_ITEM" });
-          const price = kind === "outfit" ? 3000 : 1500;
+          /* Owner GM purchases are free; ownership is derived from the authenticated account. */
+          const price = identity.isOwner === true ? 0 : (kind === "outfit" ? 3000 : 1500);
           const key = typeof body.idempotencyKey === "string" &&
             /^[a-zA-Z0-9_-]{8,80}$/.test(body.idempotencyKey)
             ? body.idempotencyKey : null;
