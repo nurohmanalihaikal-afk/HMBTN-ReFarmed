@@ -1,19 +1,6 @@
 # HMBTN ReFarmed Android — Locked Project Status
 
-Last updated: 2026-12-19
-
-## MMO moderation implementation update (2026-12-19)
-
-- Added migration `005_player_moderation.sql`: accounts can now have a permanent `banned` status; player reports are stored durably with open/confirmed/rejected review states and reviewer audit fields.
-- Added PostgreSQL store operations to submit a report, list reports for Owner review, and resolve a report transactionally. Confirming a report changes the target account to `banned` and revokes all active sessions.
-- Added authenticated API routes: players submit reports at `POST /api/player/reports`; Owner lists reports at `GET /api/owner/reports` and resolves them at `POST /api/owner/reports/:id/resolve`.
-- Owner authorization is checked server-side from the authenticated account identity. Non-Owner requests receive `OWNER_ONLY`.
-- A confirmed permanent ban immediately disconnects the target's currently active realtime socket. Subsequent authentication is rejected because the account is no longer active.
-- Added PostgreSQL-store tests for report creation, confirmed bans/session revocation, and rejected reports; added realtime API coverage for player reporting, Owner-only review, and immediate disconnect.
-- Commits on `android-port-from-main`: `b5552a4`, `8c777d7`, `66e3f8d`, `081b64f`, `eba9e4d`.
-- CI result has not yet been observed for this change set. Do not claim these tests passed until GitHub Actions confirms them. Migration has not been applied to a production database; no production deployment is configured.
-- This is the first moderation slice, not a completed Owner control panel. Player search/management, sanction audit UI, abuse-report rate limiting, appeals policy, and Android report UI remain outstanding.
-
+Last updated: 2026-12-17
 
 Latest verified build update (CI, 2026-12-17): commit `1b5aeabb164876b49edbc85d6bb5390365d983e4` passed Runtime Tests (run `50069682370`) and Android NDK compile smoke test (run `50069682349`). The NDK job successfully built both `arm64-v8a` and `armeabi-v7a` native targets and completed Java compilation (`BUILD SUCCESSFUL`). This workflow uses non-game link stubs and is a compile/link smoke test only; it does not produce a playable APK. Separately, the user previously built and ran a local debug APK in Codespaces and on the POCO X7 Pro. The R1/R2 HUD placement and touch response still need confirmation on the device after rebuilding with the HUD correction.
 
