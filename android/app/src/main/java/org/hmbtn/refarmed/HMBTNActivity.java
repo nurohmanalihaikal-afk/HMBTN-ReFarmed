@@ -20,6 +20,12 @@ import android.widget.Button;
 import android.text.InputType;
 import org.json.JSONObject;
 import android.widget.Toast;
+import android.app.AlertDialog;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.io.OutputStream;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
 
 import org.libsdl.app.SDLActivity;
 
@@ -40,6 +46,9 @@ public class HMBTNActivity extends SDLActivity {
     private LinearLayout chatPanel;
     private boolean chatConnected;
     private boolean chatMinimized;
+    private String cosmeticsServerBase;
+    private String cosmeticsSessionToken;
+    private TextView wardrobeStatus;
 
     /* Returns a stable binary snapshot: count (u32 LE), generation (u64 LE), then 11-byte field records. */
     public static native byte[] nativeReadFarmSnapshot();
@@ -243,6 +252,8 @@ public class HMBTNActivity extends SDLActivity {
         installGlobalChatOverlay();
         String serverBase = getIntent().getStringExtra("serverBase");
         String sessionToken = getIntent().getStringExtra("sessionToken");
+        cosmeticsServerBase = serverBase;
+        cosmeticsSessionToken = sessionToken;
         String displayName = getIntent().getStringExtra("displayName");
         if (serverBase != null && sessionToken != null) {
             String wssUrl = "wss://" + serverBase.substring("https://".length()) + "/";
@@ -302,6 +313,10 @@ public class HMBTNActivity extends SDLActivity {
         chatStatus.setTextColor(0xFFFFD77E); chatStatus.setTextSize(9);
         chatStatus.setTypeface(null, android.graphics.Typeface.BOLD);
         header.addView(chatStatus, new LinearLayout.LayoutParams(0, -2, 1));
+        Button wardrobe = new Button(this);
+        wardrobe.setText("PAKAIAN"); wardrobe.setTextSize(8);
+        wardrobe.setMinWidth(dp(58)); wardrobe.setPadding(dp(2), 0, dp(2), 0);
+        header.addView(wardrobe, new LinearLayout.LayoutParams(dp(62), dp(25)));
         Button collapse = new Button(this);
         collapse.setText("—"); collapse.setTextSize(12); collapse.setMinWidth(dp(36));
         collapse.setPadding(0, 0, 0, 0);
@@ -339,6 +354,7 @@ public class HMBTNActivity extends SDLActivity {
         LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1, -2);
         cp.topMargin = dp(4); chatPanel.addView(composer, cp);
 
+        wardrobe.setOnClickListener(v -> openWardrobe());
         send.setOnClickListener(v -> sendGlobalChatFromOverlay());
         chatInput.setOnEditorActionListener((v, action, event) -> {
             sendGlobalChatFromOverlay(); return true;
@@ -358,6 +374,184 @@ public class HMBTNActivity extends SDLActivity {
         overlay.setMargins(dp(6), dp(8), dp(6), 0);
         addContentView(chatPanel, overlay);
         appendChatLine("SYSTEM", "Menunggu koneksi server...");
+    }
+
+    private void openWardrobe() {
+        if (cosmeticsServerBase == null || cosmeticsSessionToken == null) {
+            Toast.makeText(this, "Login MMO diperlukan untuk membuka wardrobe.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        AlertDialog dialog = new AlertDialog.Builder(this)
+            .setTitle("WARDROBE • MINERAL TOWN")
+            .setMessage("Memuat data pakaian...")
+            .setNegativeButton("TUTUP", null)
+            .create();
+        dialog.show();
+        loadWardrobe(dialog);
+    }
+
+    private void loadWardrobe(AlertDialog dialog) {
+        new Thread(() -> {
+            JSONObject profile = cosmeticsRequest("GET", "/api/player/cosmetics", null);
+            runOnUiThread(() -> {
+                if (isFinishing() || !dialog.isShowing()) return;
+                if (profile == null) {
+                    dialog.setMessage("Wardrobe tidak dapat dimuat. Periksa koneksi server.");
+                    return;
+                }
+                showWardrobeContents(dialog, profile);
+            });
+        }).start();
+    }
+
+    private JSONObject cosmeticsRequest(String method, String path, JSONObject body) {
+        HttpURLConnection connection = null;
+        try {
+            URL url = new URL(cosmeticsServerBase.replaceAll("/+$", "") + path);
+            connection = (HttpURLConnection)url.openConnection();
+            connection.setRequestMethod(method);
+            connection.setConnectTimeout(8000);
+            connection.setReadTimeout(8000);
+            connection.setRequestProperty("Authorization", "Bearer " + cosmeticsSessionToken);
+            connection.setRequestProperty("Accept", "application/json");
+            if (body != null) {
+                connection.setDoOutput(true);
+                connection.setRequestProperty("Content-Type", "application/json");
+                try (OutputStream out = connection.getOutputStream()) {
+                    out.write(body.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                }
+            }
+            int status = connection.getResponseCode();
+            java.io.InputStream stream = status >= 200 && status < 300
+                ? connection.getInputStream() : connection.getErrorStream();
+            if (stream == null) return null;
+            StringBuilder response = new StringBuilder();
+            try (BufferedReader reader = new BufferedReader(new InputStreamReader(
+                    stream, java.nio.charset.StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = reader.readLine()) != null) response.append(line);
+            }
+            JSONObject result = new JSONObject(response.toString());
+            if (status < 200 || status >= 300) {
+                Log.w(TAG, "Wardrobe API returned " + status + ": " + result.optString("error"));
+                return null;
+            }
+            return result;
+        } catch (Exception error) {
+            Log.w(TAG, "Wardrobe request failed", error);
+            return null;
+        } finally {
+            if (connection != null) connection.disconnect();
+        }
+    }
+
+    private void showWardrobeContents(AlertDialog dialog, JSONObject profile) {
+        int balance = profile.optInt("balance", 0);
+        org.json.JSONArray outfits = profile.optJSONArray("owned_outfits");
+        org.json.JSONArray hats = profile.optJSONArray("owned_hats");
+        java.util.Set<Integer> ownedOutfits = new java.util.HashSet<>();
+        java.util.Set<String> ownedHats = new java.util.HashSet<>();
+        if (outfits != null) for (int i = 0; i < outfits.length(); i++) ownedOutfits.add(outfits.optInt(i));
+        if (hats != null) for (int i = 0; i < hats.length(); i++) ownedHats.add(hats.optString(i));
+        int equippedOutfit = profile.optInt("equipped_outfit", 0);
+        String equippedHat = profile.optString("equipped_hat", "none");
+
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(16), dp(8), dp(16), dp(8));
+        TextView wallet = new TextView(this);
+        wallet.setText("Saldo: " + balance + " G");
+        wallet.setTextColor(Color.WHITE); wallet.setTextSize(14);
+        content.addView(wallet);
+
+        String[] outfitNames = {"Default", "Navy", "Red", "Green", "Yellow", "Brown",
+            "Black", "White", "Purple", "Orange", "Teal"};
+        int[] outfitIds = {0,1,2,3,4,5,6,8,9,10,11};
+        for (int i = 0; i < outfitIds.length; i++) {
+            final int item = outfitIds[i];
+            boolean has = ownedOutfits.contains(item);
+            addWardrobeItem(content, outfitNames[i] + " Outfit",
+                has ? (equippedOutfit == item ? "DIPAKAI" : "MILIK") : "3.000 G",
+                has ? "PAKAI" : "BELI", () -> {
+                    JSONObject payload = new JSONObject();
+                    try { payload.put("outfit", item); payload.put("hat", equippedHat); }
+                    catch (Exception ignored) { }
+                    wardrobeAction(dialog, "PUT", payload);
+                }, () -> {
+                    JSONObject payload = new JSONObject();
+                    try {
+                        payload.put("kind", "outfit"); payload.put("itemId", item);
+                        payload.put("idempotencyKey", java.util.UUID.randomUUID().toString());
+                    } catch (Exception ignored) { }
+                    wardrobeAction(dialog, "POST", payload);
+                }, has);
+        }
+
+        String[] hatIds = {"none", "straw", "blue_cap", "bandana"};
+        String[] hatNames = {"Tanpa Topi", "Topi Jerami", "Topi Biru", "Bandana"};
+        for (int i = 0; i < hatIds.length; i++) {
+            final String item = hatIds[i];
+            boolean has = ownedHats.contains(item);
+            addWardrobeItem(content, hatNames[i],
+                has ? (equippedHat.equals(item) ? "DIPAKAI" : "MILIK") : "1.500 G",
+                has ? "PAKAI" : "BELI", () -> {
+                    JSONObject payload = new JSONObject();
+                    try { payload.put("outfit", equippedOutfit); payload.put("hat", item); }
+                    catch (Exception ignored) { }
+                    wardrobeAction(dialog, "PUT", payload);
+                }, () -> {
+                    JSONObject payload = new JSONObject();
+                    try {
+                        payload.put("kind", "hat"); payload.put("itemId", item);
+                        payload.put("idempotencyKey", java.util.UUID.randomUUID().toString());
+                    } catch (Exception ignored) { }
+                    wardrobeAction(dialog, "POST", payload);
+                }, has);
+        }
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(content);
+        dialog.setView(scroll);
+        dialog.setMessage("Pilih pakaian atau aksesori. Outfit 3.000 G • Topi 1.500 G.");
+    }
+
+    private void addWardrobeItem(LinearLayout parent, String name, String state,
+                                 String action, Runnable equip, Runnable buy, boolean owned) {
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        TextView label = new TextView(this);
+        label.setText(name + "\\n" + state);
+        label.setTextColor(Color.WHITE); label.setTextSize(12);
+        row.addView(label, new LinearLayout.LayoutParams(0, -2, 1));
+        Button button = new Button(this);
+        button.setText(action); button.setTextSize(9);
+        button.setOnClickListener(v -> { if (owned) equip.run(); else buy.run(); });
+        row.addView(button, new LinearLayout.LayoutParams(dp(76), dp(38)));
+        parent.addView(row);
+    }
+
+    private void wardrobeAction(AlertDialog dialog, String method, JSONObject payload) {
+        new Thread(() -> {
+            String path = "/api/player/cosmetics";
+            JSONObject result = cosmeticsRequest(method, path, payload);
+            if (result != null && "POST".equals(method)) {
+                // A purchase response wraps the refreshed cosmetics profile.
+                JSONObject updated = result.optJSONObject("cosmetics");
+                if (updated != null) result = cosmeticsRequest("GET", path, null);
+            } else if (result != null) {
+                result = cosmeticsRequest("GET", path, null);
+            }
+            final JSONObject profile = result;
+            runOnUiThread(() -> {
+                if (profile == null) {
+                    Toast.makeText(this, "Aksi gagal. Cek saldo dan koneksi.", Toast.LENGTH_SHORT).show();
+                } else {
+                    if (multiplayer != null) multiplayer.refreshCosmetics();
+                    showWardrobeContents(dialog, profile);
+                    Toast.makeText(this, "Wardrobe diperbarui.", Toast.LENGTH_SHORT).show();
+                }
+            });
+        }).start();
     }
 
     private void sendGlobalChatFromOverlay() {
