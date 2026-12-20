@@ -20,6 +20,13 @@ static void stop_worker(void) {
     if (!pthread_equal(pthread_self(), worker))
         pthread_join(worker, NULL);
     created = 0;
+    finished = 1;
+}
+
+void machine_thread_shutdown(void) { stop_worker(); }
+
+int machine_thread_is_worker(void) {
+    return created && pthread_equal(pthread_self(), worker);
 }
 
 static void *worker_main(void *arg) {
@@ -81,4 +88,6 @@ int machine_thread_finished(void) {
 int machine_thread_start(void (*entry)(void)) { (void)entry; return 0; }
 void machine_thread_switch(int second_machine) { (void)second_machine; }
 int machine_thread_finished(void) { return 0; }
+void machine_thread_shutdown(void) {}
+int machine_thread_is_worker(void) { return 0; }
 #endif
