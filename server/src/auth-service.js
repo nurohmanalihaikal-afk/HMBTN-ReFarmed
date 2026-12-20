@@ -28,7 +28,7 @@ function validEmail(value) {
 }
 
 async function hashPassword(password) {
-  if (typeof password !== "string" || password.length < 12 || password.length > 128) {
+  if (typeof password !== "string" || password.length < 8 || password.length > 128) {
     throw new Error("PASSWORD_POLICY");
   }
   const salt = crypto.randomBytes(16);
