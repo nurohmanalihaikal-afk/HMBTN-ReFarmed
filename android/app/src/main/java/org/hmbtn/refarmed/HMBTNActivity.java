@@ -61,6 +61,9 @@ public class HMBTNActivity extends SDLActivity {
     private final Handler multiplayerHandler = new Handler(Looper.getMainLooper());
     private boolean positionSyncRunning;
     private boolean remoteRosterSyncRunning;
+    private int lastDiagnosticRosterCount = -1;
+    private int lastDiagnosticMapId = Integer.MIN_VALUE;
+    private boolean lastDiagnosticPositionAvailable;
     private int trackedMapId = Integer.MIN_VALUE;
     private int expectedMultiplayerMapId = Integer.MIN_VALUE;
     private int lastPlayerX;
@@ -70,9 +73,28 @@ public class HMBTNActivity extends SDLActivity {
             if (!remoteRosterSyncRunning) return;
             if (multiplayer != null) {
                 int[] position = nativeReadPlayerPosition();
-                int localX = position != null && position.length == 3 ? position[1] : 0;
-                int localZ = position != null && position.length == 3 ? position[2] : 0;
-                nativeSetRemotePlayers(multiplayer.getVisiblePlayersBinary(localX, localZ));
+                boolean positionAvailable = position != null && position.length == 3;
+                int mapId = positionAvailable ? position[0] : Integer.MIN_VALUE;
+                int localX = positionAvailable ? position[1] : 0;
+                int localZ = positionAvailable ? position[2] : 0;
+                byte[] snapshot = multiplayer.getVisiblePlayersBinary(localX, localZ);
+                nativeSetRemotePlayers(snapshot);
+                int remoteCount = snapshot.length >= 2
+                    ? (snapshot[0] & 0xFF) | ((snapshot[1] & 0xFF) << 8) : 0;
+                if (remoteCount != lastDiagnosticRosterCount ||
+                    mapId != lastDiagnosticMapId ||
+                    positionAvailable != lastDiagnosticPositionAvailable) {
+                    String mapText = positionAvailable ? Integer.toString(mapId) : "PENDING";
+                    String movementText = expectedMultiplayerMapId == Integer.MIN_VALUE
+                        ? "MOVE OFF" : "MOVE ON";
+                    String diagnostic = "ONLINE • " + remoteCount + " REMOTE • MAP " +
+                        mapText + " • X " + localX + " Z " + localZ + " • " + movementText;
+                    Log.i(TAG, "MMO_DIAGNOSTIC " + diagnostic);
+                    if (chatStatus != null) chatStatus.setText(diagnostic);
+                    lastDiagnosticRosterCount = remoteCount;
+                    lastDiagnosticMapId = mapId;
+                    lastDiagnosticPositionAvailable = positionAvailable;
+                }
             }
             if (remoteRosterSyncRunning) multiplayerHandler.postDelayed(this, REMOTE_ROSTER_SYNC_INTERVAL_MS);
         }
@@ -189,6 +211,9 @@ public class HMBTNActivity extends SDLActivity {
 
     private void startRemoteRosterSync() {
         stopRemoteRosterSync();
+        lastDiagnosticRosterCount = -1;
+        lastDiagnosticMapId = Integer.MIN_VALUE;
+        lastDiagnosticPositionAvailable = false;
         remoteRosterSyncRunning = true;
         multiplayerHandler.post(multiplayerRosterPoll);
     }
