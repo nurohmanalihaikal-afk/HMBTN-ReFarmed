@@ -1024,7 +1024,7 @@ void p2_draw(CPU *c) {
 static uint8_t remote_saved_player[PLAYER_SIZE];
 static uint8_t remote_saved_anims[ANIMS_SIZE];
 static int remote_drawing;
-static int remote_anchor_valid, remote_anchor_x, remote_anchor_y;
+static int remote_anchor_valid, remote_anchor_x, remote_anchor_y, remote_anchor_depth;
 
 #define REMOTE_GFX 0x8005E3C0u
 #define REMOTE_ALLOC_AT 0x80011F5Cu
@@ -1068,7 +1068,10 @@ static void remote_project_anchor(CPU *c, uint32_t sp, int32_t x, int32_t y, int
     memcpy(c->r, regs, sizeof regs);
     c->hi = hi;
     c->lo = lo;
-    if (depth > 0) p2_remote_anchor(sx, sy);
+    if (depth > 0) {
+        p2_remote_anchor(sx, sy);
+        remote_anchor_depth = depth;
+    }
 }
 
 /* Decode names with the same language-aware font mapping as the port's own text.
@@ -1133,15 +1136,21 @@ static uint32_t remote_draw_text(CPU *c, uint32_t ot, uint32_t packet, const cha
 }
 
 static void remote_nameplate(CPU *c, const BtnRemotePlayer *player, uint32_t sp) {
-    if (!remote_anchor_valid || remote_anchor_y < -64 || remote_anchor_y > 300) return;
+    if (!remote_anchor_valid || remote_anchor_depth <= 0 ||
+        remote_anchor_y < -64 || remote_anchor_y > 300) return;
     int name_n = remote_text_length(player->name);
     int owner_n = player->is_owner ? 8 : 0;
     int glyphs = name_n + owner_n;
     if (!glyphs) return;
 
+    /* World-space sprites and markers use the world's depth-sorted ordering table.
+     * The friends-page table at GFX+216 is a UI table and can bury/misorder these glyphs. */
     uint32_t gfx = MEM_R32(REMOTE_GFX);
-    uint32_t base = MEM_R32(gfx + 216u);
-    uint32_t ot = base + 84u;
+    uint32_t ot_base = MEM_R32(gfx + 288u);
+    int ot_index = remote_anchor_depth / 4 - 1;
+    if (ot_index < 0) ot_index = 0;
+    if (ot_index >= 2048) ot_index = 2047;
+    uint32_t ot = ot_base + (uint32_t)ot_index * 4u;
     uint32_t packet = remote_call4(c, REMOTE_ALLOC_AT,
                                    (uint32_t)glyphs * REMOTE_GLYPH_SIZE, 0, 0, 0, sp);
     if (!packet) return;
