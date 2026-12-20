@@ -1222,6 +1222,7 @@ void remote_players_draw(CPU *c) {
         c->r[4] = a;
         inside = 1;
         remote_anchor_valid = 0;
+        remote_anchor_depth = 0;
         remote_project_anchor(c, sp, x, y, z);
         outfit_remote_begin(remote[i].outfit);
         call_addr(c, PLAYER_DRAW);
