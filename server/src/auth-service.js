@@ -107,7 +107,7 @@ function createAuthService(store, options = {}) {
     async completePasswordReset(email, code, password) {
       const normalized = normalizeEmail(email);
       if (!validEmail(normalized) || !normalized) throw new Error("INVALID_EMAIL");
-      if (typeof code !== "string" || !/^\\d{6}$/.test(code)) throw new Error("INVALID_RESET_CODE");
+      if (typeof code !== "string" || !/^\d{6}$/.test(code)) throw new Error("INVALID_RESET_CODE");
       const passwordHash = await hashPassword(password);
       const changed = await store.completePasswordReset(normalized, resetCodeHash(code), passwordHash);
       if (!changed) throw new Error("INVALID_OR_EXPIRED_RESET_CODE");
