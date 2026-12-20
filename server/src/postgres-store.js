@@ -135,6 +135,33 @@ function createPostgresStore(pool) {
       return result.rowCount === 1;
     },
 
+    async createPasswordReset(accountId, codeHash, expiresAt) {
+      await pool.query("UPDATE password_reset_tokens SET used_at = now() WHERE account_id = $1 AND used_at IS NULL", [accountId]);
+      await pool.query(
+        `INSERT INTO password_reset_tokens (account_id, code_hash, expires_at)
+         VALUES ($1, $2, $3)`, [accountId, codeHash, expiresAt]
+      );
+    },
+
+    async completePasswordReset(email, codeHash, passwordHash) {
+      return transaction(async (client) => {
+        const found = await client.query(
+          `SELECT t.token_id, t.account_id
+           FROM password_reset_tokens t JOIN accounts a ON a.account_id = t.account_id
+           WHERE lower(a.email) = lower($1) AND t.code_hash = $2
+             AND t.used_at IS NULL AND t.expires_at > now()
+           ORDER BY t.created_at DESC LIMIT 1 FOR UPDATE OF t`,
+          [email, codeHash]
+        );
+        if (!found.rows[0]) return false;
+        const token = found.rows[0];
+        await client.query("UPDATE password_reset_tokens SET used_at = now() WHERE token_id = $1", [token.token_id]);
+        await client.query("UPDATE accounts SET password_hash = $2, updated_at = now() WHERE account_id = $1", [token.account_id, passwordHash]);
+        await client.query("UPDATE player_sessions SET revoked_at = now() WHERE account_id = $1 AND revoked_at IS NULL", [token.account_id]);
+        await client.query("UPDATE password_reset_tokens SET used_at = now() WHERE account_id = $1 AND used_at IS NULL", [token.account_id]);
+        return true;
+      });
+    },
     async getPlayerCosmetics(playerId) {
       await pool.query(
         "INSERT INTO player_cosmetics (player_id) VALUES ($1) ON CONFLICT (player_id) DO NOTHING",
