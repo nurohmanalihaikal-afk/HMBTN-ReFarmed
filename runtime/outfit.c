@@ -46,6 +46,17 @@ void outfit_set_local(int outfit) {
         MEM_W16(WORN, outfit);
 }
 
+/* Remote avatars reuse the game's palette hook, but must not inherit the local farmer's outfit. */
+static int remote_outfit_override = -1;
+
+void outfit_remote_begin(int outfit) {
+    remote_outfit_override = outfit == 0 || outfit_valid(outfit) ? outfit : 0;
+}
+
+void outfit_remote_end(void) {
+    remote_outfit_override = -1;
+}
+
 
 static int clamp31(int v) { return v < 0 ? 0 : v > 31 ? 31 : v; }
 
@@ -102,7 +113,8 @@ static void send_row(int x, int y, const uint16_t *pal) {
 }
 
 void outfit_player_built(CPU *c) {
-    int outfit = p2_drawing() ? 0 : (int16_t)MEM_R16(WORN);
+    int outfit = remote_outfit_override >= 0 ? remote_outfit_override :
+        (p2_drawing() ? 0 : (int16_t)MEM_R16(WORN));
     if (!outfit_valid(outfit)) outfit = 0;
     int tool = tool_shown(c);
     uint32_t places = MEM_R32(c->r[29] + 28);
