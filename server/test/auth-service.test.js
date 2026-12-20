@@ -55,10 +55,12 @@ test("registration creates a durable account session without returning password 
   assert.match([...store.accounts.values()][0].password_hash, /^scrypt\$16384\$8\$1\$/);
 });
 
-test("registration rejects weak credentials and invalid profile fields", async () => {
+test("registration rejects passwords shorter than 8 characters and invalid profile fields", async () => {
   const auth = createAuthService(makeStore());
   await assert.rejects(auth.register({ username: "ab", password: "short" }), /INVALID_USERNAME/);
-  await assert.rejects(auth.register({ username: "farmer", password: "short" }), /PASSWORD_POLICY/);
+  await assert.rejects(auth.register({ username: "farmer", password: "short7!" }), /PASSWORD_POLICY/);
+  const accepted = await auth.register({ username: "farmer8", password: "pass1234" });
+  assert.ok(accepted.token.length >= 40);
   await assert.rejects(auth.register({
     username: "farmer", email: "not-an-email", password: "long-strong-password"
   }), /INVALID_EMAIL/);
