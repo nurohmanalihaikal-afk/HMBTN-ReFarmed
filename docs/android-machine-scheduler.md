@@ -1,67 +1,65 @@
-# Android second-machine scheduler design
+# Android second-machine scheduler
 
-Status: design only. The current second-machine scheduler is Windows-only; do not enable split mode on Android until the implementation and runtime tests exist.
+Status: the POSIX worker implementation is compiled into Android, but runtime activation remains gated pending device validation. Do not enable `HMBTN_POSIX_MACHINE_WORKER_EXPERIMENTAL` in a production build yet.
 
-## Why a direct API substitution is unsafe
+## Corrected SDL ownership audit
 
-`runtime/machine.c` does more than switch at vertical blank:
+The earlier explanation that the second-machine worker necessarily calls `platform_frame()` was incorrect.
 
-- The second machine is booted lazily, on the first handoff from the first machine.
-- It yields at both `machine_vblank()` and `machine_farm_frame()`.
-- In split mode, the second machine can park at its farm-frame hook while the first continues alone.
-- A later door transition can resume the parked second machine from the saved native call stack.
-- The two machines share process globals and exchange their emulated machine state through `save()` and `load()`.
+The actual VBlank sequence in `runtime/sched.c` is:
 
-Replacing `SwitchToFiber` with a single mutex/condition wait at vblank would break the farm-frame park/resume path. Running both game loops concurrently would race on shared globals and corrupt the emulated state.
+1. Run `gpu_vblank()`, `bios_vblank()`, and `spu_catch_up()` for the active machine.
+2. Call `machine_vblank()`.
+3. Call `platform_frame()` only when `machine_vblank()` returns zero.
 
-## Implementation status (2026-12-17)
+When machine 1 reaches VBlank, `runtime/machine.c` saves its state, restores machine 0, switches back to the first thread, and returns 1. Therefore the second-machine worker does not run the normal SDL event, input, window-rendering, or presentation path. Those operations remain on the application thread.
 
-A POSIX worker-thread prototype exists in `runtime/machine_thread.c` and is exercised by a dedicated cooperative-handoff unit test. The code is compiled into the Android native target, and the build retains unwind tables for stack inspection.
+There is one worker-side audio path to account for:
 
-**Runtime activation is intentionally gated off on non-Windows platforms.** The game calls `platform_frame()` from its emulation path; that function polls SDL events, reads controllers, updates audio/UI state, renders and presents windows. Running the second machine on a pthread would execute those SDL operations from the worker thread. Windows Fibers do not have this problem because both machines share the UI thread. The POSIX worker must remain experimental until a main-thread platform-frame bridge is implemented and tested. Do not enable `HMBTN_POSIX_MACHINE_WORKER_EXPERIMENTAL` in production builds.
+- `spu_catch_up()` can call `platform_audio_push()` when `g_machine == g_heard`.
+- In the netplay guest configuration, `g_heard` selects machine 1, so the worker may queue the guest's farmer-two audio.
+- In the host configuration, machine 0 owns audio output. In local split mode, the second machine's effects are mixed through the internal ring instead of being queued directly.
+- The Android target uses SDL2 and does not define `HMBTN_VULKAN`. SDL2 documents `SDL_QueueAudio()` as thread-safe ([SDL2 API reference](https://wiki.libsdl.org/SDL2/SDL_QueueAudio)). The audio producer selection also prevents both machine threads from pushing through the shared resampler state in the same emulated frame.
 
-The Android Java build is not proof of native scheduler correctness. Required gates remain: native NDK build, SDL main-thread ownership tests, deterministic park/resume and state-hash parity, Android device tests, and only then runtime activation. The server prototype is also separate from the local two-machine scheduler and is not an MMO deployment.
+The fatal-error path was also adjusted: a POSIX worker no longer attempts to show an SDL video message box. The main thread explicitly stops and joins the machine worker before netplay, audio, and SDL teardown.
 
-## Proposed Android backend
+## Renderer and shared-state boundaries
 
-Use a dedicated POSIX worker thread as the second machine's persistent native stack. Keep the existing Windows Fiber backend unchanged.
+- Android's current native target uses the CPU GPU renderer; Vulkan queue ownership is not part of this build.
+- GPU save/load paths call `BAND_SYNC()` before copying renderer state, so outstanding GPU band jobs must finish at machine-state boundaries.
+- Frame interpolation uses copied `InterpJob` data and separate replay GPU instances; it must remain covered by runtime tests because interpolation workers can overlap normal emulation.
+- Exactly one machine may execute emulated game code at a time. The condition-variable handoff must publish the complete state swap before waking the other thread.
+- The parked machine's native stack is its continuation. It must not be detached, recreated, or restarted when a door transition resumes it.
 
-The worker must be cooperative: exactly one machine may execute game code at a time. A mutex/condition-variable handoff must establish the state-swap boundary and provide the required happens-before relationship.
+## POSIX worker lifecycle
 
-### Handoff states
+`runtime/machine_thread.c` uses a persistent 16 MiB pthread stack and predicate-loop condition waits. The public lifecycle now includes:
 
-1. **Unstarted**: no worker is running. The first machine runs normally.
-2. **Start requested**: the first machine reaches the same first handoff point currently used to enter the second fiber. Create the worker and let it call `boot_fn()` exactly once.
-3. **Second running**: the first machine has saved its state and loaded the second machine's state. The worker owns execution.
-4. **Yield to first**: at the second machine's vblank, save the second state, load the first state, set `g_machine = 0`, signal the first thread, and wait.
-5. **First running**: the first thread has resumed with its own state restored. At its next vblank it saves its state, restores the second state, and signals the worker.
-6. **Farm-frame parked**: when the second machine reaches the park hook, it saves its state, restores the first state, signals the first thread, and waits on its own stack. The first machine must be allowed to continue without waking the worker on ordinary vblanks.
-7. **Farm-frame resume**: only the existing split/door transition that currently switches back into the second fiber may wake the parked worker. It must resume at the exact suspended call site.
-8. **Shutdown**: signal the worker's shutdown condition and join it before destroying shared scheduler state. Do not detach the worker.
+- `machine_thread_start()`: create the worker once.
+- `machine_thread_switch()`: cooperatively yield between the two machine stacks.
+- `machine_thread_shutdown()`: wake and join the worker before platform teardown.
+- `machine_thread_is_worker()`: identify the worker for paths that must not call SDL video APIs.
 
-### Required invariants
+The unit test covers repeated VBlank handoffs, parking and resuming the same native stack, normal worker completion, and shutdown while the worker is parked.
 
-- No two threads execute emulated game code simultaneously.
-- Every state swap is completed before the other thread is signalled.
-- Every condition wait is in a predicate loop; spurious wakeups must not advance a machine.
-- The worker must never call SDL window/event APIs or perform first-window rendering.
-- The second GPU route and audio ownership rules must remain unchanged.
-- Quit, connection loss, failed thread creation, and fatal errors must not leave the first thread waiting forever.
-- The second worker must not be restarted after a parked-stack suspension; its native stack is the continuation.
-- Keep the existing Windows Fiber path intact until the POSIX backend has equivalent behavioral coverage.
+## Why activation is still gated
 
-## Implementation sequence
+The source audit removes the assumed need for a general SDL main-thread bridge, but it does not prove the full game runtime is safe. The remaining gates are:
 
-1. Introduce a small internal scheduler interface with explicit `start`, `yield_to_first`, `resume_second`, and `shutdown` operations. Keep platform APIs out of the game-state logic.
-2. Implement the POSIX worker backend behind a platform guard. Initially compile it without enabling Android split mode.
-3. Add deterministic scheduler tests for first boot, repeated vblank handoffs, farm-frame park, door resume, join, and shutdown.
-4. Add instrumentation that fails fast if both machine identities enter game execution simultaneously.
-5. Run Android compile and device tests, then compare state hashes against the Windows Fiber implementation on the same deterministic input sequence.
-6. Only after parity, remove the non-Windows split-mode disable guard.
+1. Run the runtime unit tests and SDL frontend compile in CI.
+2. Run the Android NDK build for both configured ABIs.
+3. Test `--mirror` on an Android device and verify deterministic state parity.
+4. Test split/door park-resume and rejoin on-device, including app backgrounding and shutdown.
+5. Verify the guest audio path and confirm that no two machine identities execute game code simultaneously.
 
-## Explicit non-goals for this step
+Only after those checks should the non-Windows activation guard be removed. A successful compile or unit test is not proof that the second machine works in live gameplay.
 
-- Do not replace the existing TCP netplay protocol.
+## Architecture constraints
+
+The two machines share process globals and exchange emulated state through `save()` and `load()`. Replacing the Windows Fiber path with concurrent game loops would race those globals and corrupt emulated state. The POSIX implementation must preserve the existing cooperative schedule and the Windows Fiber implementation must remain unchanged.
+
+Explicit non-goals:
+
+- Do not replace the TCP netplay protocol.
 - Do not claim MMO shard support from this local two-machine scheduler.
-- Do not enable split mode on Android based only on successful compilation.
-- Do not alter `main` while this work is on `android-port-from-main`.
+- Do not change the `main` branch while working on `android-port-from-main`.
