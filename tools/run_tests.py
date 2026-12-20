@@ -504,7 +504,7 @@ def posix_machine_scheduler():
         return 'worker-side audio ownership must remain selected by g_machine and g_heard'
 
     if 'machine_thread_shutdown();' not in main_src or not (
-        main_src.find('machine_thread_shutdown();') < main_src.find('platform_shutdown();')
+        main_src.find('machine_thread_shutdown();') < main_src.rfind('platform_shutdown();')
     ):
         return 'the POSIX worker must be joined before SDL teardown'
     if 'if (!machine_thread_is_worker())' not in main_src:
