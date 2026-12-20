@@ -156,7 +156,7 @@ function createPostgresStore(pool) {
         if (!found.rows[0]) return false;
         const token = found.rows[0];
         await client.query("UPDATE password_reset_tokens SET used_at = now() WHERE token_id = $1", [token.token_id]);
-        await client.query("UPDATE accounts SET password_hash = $2, updated_at = now() WHERE account_id = $1", [token.account_id, passwordHash]);
+        await client.query("UPDATE accounts SET password_hash = $2 WHERE account_id = $1", [token.account_id, passwordHash]);
         await client.query("UPDATE player_sessions SET revoked_at = now() WHERE account_id = $1 AND revoked_at IS NULL", [token.account_id]);
         await client.query("UPDATE password_reset_tokens SET used_at = now() WHERE account_id = $1 AND used_at IS NULL", [token.account_id]);
         return true;
