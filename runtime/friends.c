@@ -252,6 +252,14 @@ static uint32_t glyph(CPU *c, uint32_t ot, uint32_t p, int letter, int x, int y,
     return next;
 }
 
+/* Shared glyph path for remote nameplates: preserve the stamina window's colour state and
+ * the Spanish font's remapped red/light palettes exactly as the friends page does. */
+uint32_t friends_remote_glyph(CPU *c, uint32_t ot, uint32_t p, int letter,
+                              int x, int y, uint32_t pal, uint32_t rgb, uint32_t sp) {
+    c->r[29] = sp;
+    return glyph(c, ot, p, letter, x, y, pal, rgb);
+}
+
 #define RGB(r, g, b) ((uint32_t)(b) << 16 | (uint32_t)(g) << 8 | (uint32_t)(r))
 
 /* a bachelorette's love: the heart's colour (black, purple, blue, green, yellow, orange, red), the
