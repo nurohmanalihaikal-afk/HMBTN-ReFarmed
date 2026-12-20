@@ -84,12 +84,12 @@ public class HMBTNActivity extends SDLActivity {
                 if (remoteCount != lastDiagnosticRosterCount ||
                     mapId != lastDiagnosticMapId ||
                     positionAvailable != lastDiagnosticPositionAvailable) {
-                    String mapText = positionAvailable ? Integer.toString(mapId) : "PENDING";
-                    String movementText = expectedMultiplayerMapId == Integer.MIN_VALUE
-                        ? "MOVE OFF" : "MOVE ON";
-                    String diagnostic = "ONLINE • " + remoteCount + " REMOTE • MAP " +
-                        mapText + " • X " + localX + " Z " + localZ + " • " + movementText;
-                    Log.i(TAG, "MMO_DIAGNOSTIC " + diagnostic);
+                    String mapText = positionAvailable ? Integer.toString(mapId) : "?";
+                    String movementText = positionSyncRunning ? "MOVE ON" : "MOVE OFF";
+                    String diagnostic = "ONLINE • R:" + remoteCount + " • MAP:" +
+                        mapText + " • " + movementText;
+                    Log.i(TAG, "MMO_DIAGNOSTIC " + diagnostic +
+                        " • X:" + localX + " Z:" + localZ);
                     if (chatStatus != null) chatStatus.setText(diagnostic);
                     lastDiagnosticRosterCount = remoteCount;
                     lastDiagnosticMapId = mapId;
