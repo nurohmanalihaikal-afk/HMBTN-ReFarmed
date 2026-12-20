@@ -456,12 +456,16 @@ def android_indonesian_pack_pipeline():
 
 
 def posix_machine_scheduler():
-    """Keep the cooperative POSIX worker wired into the native game and Android build."""
+    """Audit POSIX handoffs, SDL ownership, worker audio and explicit teardown."""
     machine = open(os.path.join(RT, 'machine.c'), encoding='utf-8').read()
     worker = open(os.path.join(RT, 'machine_thread.c'), encoding='utf-8').read()
+    worker_h = open(os.path.join(RT, 'machine_thread.h'), encoding='utf-8').read()
+    sched = open(os.path.join(RT, 'sched.c'), encoding='utf-8').read()
+    main_src = open(os.path.join(RT, 'main.c'), encoding='utf-8').read()
     android_mk = open(os.path.join(ROOT, 'android', 'app', 'src', 'main', 'jni', 'Android.mk'),
                       encoding='utf-8').read()
-    compile_py = open(os.path.join(ROOT, 'tools', 'compile.py'), encoding='utf-8').read()
+    test = open(os.path.join(RT, 'tests', 'machine_thread_test.c'), encoding='utf-8').read()
+
     required_machine = (
         '#include "machine_thread.h"',
         'machine_thread_start(second_main)',
@@ -470,22 +474,52 @@ def posix_machine_scheduler():
         'machine_thread_finished()',
         'chain_matches = n > chain_n',
         'HMBTN_POSIX_MACHINE_WORKER_EXPERIMENTAL',
-        'POSIX backend disabled until SDL main-thread handoff is implemented',
+        'POSIX backend disabled pending Android runtime validation',
     )
     if any(token not in machine for token in required_machine):
-        return 'machine.c must retain the POSIX prototype but gate activation until SDL is main-thread safe'
+        return 'machine.c must retain the experimental gate and cooperative POSIX stack handoffs'
+
     required_worker = (
         'pthread_create(&worker, &attr, worker_main, NULL)',
         'pthread_cond_wait(&changed, &lock)',
         'pthread_join(worker, NULL)',
         'pthread_attr_setstacksize(&attr, 16u * 1024u * 1024u)',
+        'void machine_thread_shutdown(void)',
+        'int machine_thread_is_worker(void)',
     )
     if any(token not in worker for token in required_worker):
-        return 'POSIX worker must preserve its stack and serialize cooperative handoffs'
+        return 'POSIX worker must preserve its stack, predicate waits, join and worker identity'
+    if any(token not in worker_h for token in ('machine_thread_shutdown', 'machine_thread_is_worker')):
+        return 'worker lifecycle functions must be declared'
+
+    # platform_frame is reached only after machine_vblank returns zero. The
+    # second-machine branch must switch to machine zero and return one first.
+    if 'if (!machine_vblank()) platform_frame();' not in sched:
+        return 'SDL platform_frame must remain conditional on the active machine handoff'
+    second = machine[machine.find('int machine_vblank(void)'):]
+    if not ('g_machine = 0;' in second and 'switch_to_first();' in second and 'return 1;' in second):
+        return 'the second machine must restore machine zero before returning past the SDL frame gate'
+    audio = sched[sched.find('void spu_catch_up(void)'):sched.find('void spu_irq_callback')]
+    if 'g_machine == g_heard' not in audio or 'platform_audio_push(spu_buf, chunk)' not in audio:
+        return 'worker-side audio ownership must remain selected by g_machine and g_heard'
+
+    if 'machine_thread_shutdown();' not in main_src or not (
+        main_src.find('machine_thread_shutdown();') < main_src.find('platform_shutdown();')
+    ):
+        return 'the POSIX worker must be joined before SDL teardown'
+    if 'if (!machine_thread_is_worker())' not in main_src:
+        return 'fatal worker errors must not show an SDL video message box from the worker'
     if '$(wildcard $(RUNTIME_PATH)/*.c)' not in android_mk or '-funwind-tables' not in android_mk:
         return 'Android NDK build must include the scheduler and retain unwind tables'
-    if "if f == 'machine.c':" not in compile_py or "'-funwind-tables'" not in compile_py:
-        return 'desktop POSIX builds must retain unwind tables for stack matching'
+    if 'HMBTN_VULKAN' in android_mk:
+        return 'the Android scheduler audit assumes the current CPU renderer target'
+
+    for token in ('first VBlank yield', 'repeated VBlank yield', 'farm-frame park',
+                  'door transition resumes', 'machine_thread_shutdown()'):
+        if token not in test:
+            return 'machine-thread unit test must cover repeated handoff, park/resume and shutdown'
+    if 'machine_thread_finished()' not in test or 'machine_thread_is_worker()' not in test:
+        return 'machine-thread test must check worker completion and identity'
     return ''
 
 def main():
