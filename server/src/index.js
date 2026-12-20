@@ -797,7 +797,23 @@ if (require.main === module) {
       });
       await runMigrations(pool);
       options.store = createPostgresStore(pool);
-      options.authService = createAuthService(options.store);
+      const sendPasswordResetEmail = async (to, code) => {
+        if (!process.env.RESEND_API_KEY || !process.env.EMAIL_FROM) throw new Error("PASSWORD_RESET_EMAIL_NOT_CONFIGURED");
+        const response = await fetch("https://api.resend.com/emails", {
+          method: "POST",
+          headers: { authorization: "Bearer " + process.env.RESEND_API_KEY, "content-type": "application/json" },
+          body: JSON.stringify({
+            from: process.env.EMAIL_FROM, to: [to],
+            subject: "Kode pemulihan akun Harvest Moon ReFarmed",
+            text: "Kode pemulihan akun Anda: " + code + "\nKode berlaku 30 menit. Jika Anda tidak meminta pemulihan, abaikan email ini."
+          })
+        });
+        if (!response.ok) throw new Error("EMAIL_PROVIDER_HTTP_" + response.status);
+      };
+      options.authService = createAuthService(options.store, {
+        resetSecret: process.env.PASSWORD_RESET_SECRET,
+        sendPasswordResetEmail
+      });
       options.requireSession = true;
     } else {
       console.warn("DATABASE_URL is not configured: running unauthenticated browser prototype only.");
