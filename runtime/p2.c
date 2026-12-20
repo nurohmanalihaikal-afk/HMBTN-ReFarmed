@@ -33,6 +33,7 @@
 #include "psx.h"
 #include "psx_recomp.h"
 #include "remote_players.h"
+#include "text_pt.h"
 
 extern void outfit_remote_begin(int outfit);
 extern void outfit_remote_end(void);
@@ -1050,7 +1051,12 @@ static uint32_t remote_call4(CPU *c, uint32_t at, uint32_t a0, uint32_t a1,
     return c->r[2];
 }
 
-static int remote_glyph_code(unsigned char ch) {
+/* Decode names with the same language-aware font mapping as the port's own text.
+ * The wire name is at most 20 bytes; padding keeps UTF-8 lookahead inside this local buffer. */
+static int remote_glyph_code(const char **cursor) {
+    int glyph = pt_glyph(cursor);
+    if (glyph >= 0) return glyph;
+    unsigned char ch = (unsigned char)**cursor;
     if (ch >= 'A' && ch <= 'Z') return ch - 'A';
     if (ch >= 'a' && ch <= 'z') return 0x20 + ch - 'a';
     if (ch >= '0' && ch <= '9') return 0x40 + ch - '0';
@@ -1061,11 +1067,24 @@ static int remote_glyph_code(unsigned char ch) {
     return -1;
 }
 
+static void remote_name_copy(char out[24], const char *name) {
+    memset(out, 0, 24);
+    if (name) {
+        size_t n = 0;
+        while (n < 20 && name[n]) n++;
+        memcpy(out, name, n);
+    }
+}
+
 static int remote_text_length(const char *s) {
-    int n = 0, count = 0;
-    while (s[n] && n < 20) {
-        if (remote_glyph_code((unsigned char)s[n]) >= 0) count++;
-        n++;
+    char text[24];
+    remote_name_copy(text, s);
+    const char *p = text;
+    int count = 0;
+    while (*p && p < text + 20) {
+        int glyph = remote_glyph_code(&p);
+        if (glyph >= 0) count++;
+        p++;
     }
     return count;
 }
@@ -1079,11 +1098,16 @@ static uint32_t remote_draw_glyph(CPU *c, uint32_t ot, uint32_t packet, int lett
 
 static uint32_t remote_draw_text(CPU *c, uint32_t ot, uint32_t packet, const char *s,
                                  int x, int y, uint32_t palette, uint32_t rgb, uint32_t sp) {
-    for (int i = 0; s[i] && i < 20; i++) {
-        int glyph = remote_glyph_code((unsigned char)s[i]);
-        if (glyph < 0) continue;
-        packet = remote_draw_glyph(c, ot, packet, glyph, x, y, palette, rgb, sp);
-        x += 8;
+    char text[24];
+    remote_name_copy(text, s);
+    const char *p = text;
+    while (*p && p < text + 20) {
+        int glyph = remote_glyph_code(&p);
+        if (glyph >= 0) {
+            packet = remote_draw_glyph(c, ot, packet, glyph, x, y, palette, rgb, sp);
+            x += 8;
+        }
+        p++;
     }
     return packet;
 }
