@@ -115,7 +115,7 @@ test("password reset revokes sessions and allows login with the new password", a
     sendPasswordResetEmail: async (_email, code) => { delivered = code; } });
   const registered = await auth.register({ username: "reset_farmer", email: "reset@example.test", password: "oldpass123" });
   await auth.requestPasswordReset("RESET@example.test");
-  assert.match(delivered, /^\\d{6}$/);
+  assert.match(delivered, /^\d{6}$/);
   await auth.completePasswordReset("reset@example.test", delivered, "newpass123");
   assert.equal(await auth.authenticate(registered.token), null);
   const login = await auth.login({ login: "reset_farmer", password: "newpass123" });
