@@ -1023,6 +1023,107 @@ void p2_draw(CPU *c) {
 static uint8_t remote_saved_player[PLAYER_SIZE];
 static uint8_t remote_saved_anims[ANIMS_SIZE];
 static int remote_drawing;
+static int remote_anchor_valid, remote_anchor_x, remote_anchor_y;
+
+#define REMOTE_GFX 0x8005E3C0u
+#define REMOTE_ALLOC_AT 0x80011F5Cu
+#define REMOTE_GLYPH_AT 0x80019070u
+#define REMOTE_GLYPH_SIZE 28u
+#define REMOTE_OWNER_RED 4u
+#define REMOTE_NAME_LIGHT 1u
+
+void p2_remote_anchor(int x, int y) {
+    if (!remote_drawing || !inside) return;
+    remote_anchor_x = x;
+    remote_anchor_y = y;
+    remote_anchor_valid = 1;
+}
+
+static uint32_t remote_call4(CPU *c, uint32_t at, uint32_t a0, uint32_t a1,
+                             uint32_t a2, uint32_t a3, uint32_t sp) {
+    c->r[29] = sp;
+    c->r[4] = a0;
+    c->r[5] = a1;
+    c->r[6] = a2;
+    c->r[7] = a3;
+    call_addr(c, at);
+    return c->r[2];
+}
+
+static int remote_glyph_code(unsigned char ch) {
+    if (ch >= 'A' && ch <= 'Z') return ch - 'A';
+    if (ch >= 'a' && ch <= 'z') return 0x20 + ch - 'a';
+    if (ch >= '0' && ch <= '9') return 0x40 + ch - '0';
+    if (ch == '-') return 0x69;
+    if (ch == '+') return 0x68;
+    if (ch == '.') return 0x6C;
+    if (ch == ' ') return 0x0FFD;
+    return -1;
+}
+
+static int remote_text_length(const char *s) {
+    int n = 0;
+    while (s[n] && n < 20) if (remote_glyph_code((unsigned char)s[n++]) >= 0) continue;
+    return n;
+}
+
+static uint32_t remote_draw_glyph(CPU *c, uint32_t ot, uint32_t packet, int letter,
+                                  int x, int y, uint32_t palette, uint32_t rgb, uint32_t sp) {
+    c->r[29] = sp;
+    MEM_W32(sp + 16, (uint32_t)y);
+    MEM_W32(sp + 20, rgb & 0xFFu);
+    MEM_W32(sp + 24, (rgb >> 8) & 0xFFu);
+    MEM_W32(sp + 28, (rgb >> 16) & 0xFFu);
+    MEM_W32(sp + 32, palette);
+    MEM_W32(sp + 36, 0);
+    c->r[4] = ot;
+    c->r[5] = packet;
+    c->r[6] = (uint32_t)letter;
+    c->r[7] = (uint32_t)x;
+    call_addr(c, REMOTE_GLYPH_AT);
+    if (g_sprite_tags) gpu_sprite_tag(packet + 12, MEM_R32(packet + 12));
+    return c->r[2];
+}
+
+static uint32_t remote_draw_text(CPU *c, uint32_t ot, uint32_t packet, const char *s,
+                                 int x, int y, uint32_t palette, uint32_t rgb, uint32_t sp) {
+    for (int i = 0; s[i] && i < 20; i++) {
+        int glyph = remote_glyph_code((unsigned char)s[i]);
+        if (glyph < 0) continue;
+        packet = remote_draw_glyph(c, ot, packet, glyph, x, y, palette, rgb, sp);
+        x += 8;
+    }
+    return packet;
+}
+
+static void remote_nameplate(CPU *c, const BtnRemotePlayer *player, uint32_t sp) {
+    if (!remote_anchor_valid || remote_anchor_y < -64 || remote_anchor_y > 300) return;
+    int name_n = remote_text_length(player->name);
+    int owner_n = player->is_owner ? 8 : 0;
+    int glyphs = name_n + owner_n;
+    if (!glyphs) return;
+
+    uint32_t gfx = MEM_R32(REMOTE_GFX);
+    uint32_t base = MEM_R32(gfx + 216u);
+    uint32_t ot = base + 84u;
+    uint32_t packet = remote_call4(c, REMOTE_ALLOC_AT,
+                                   (uint32_t)glyphs * REMOTE_GLYPH_SIZE, 0, 0, 0, sp);
+    if (!packet) return;
+
+    if (g_sprite_tags) gpu_sprite_begin(remote_anchor_x, remote_anchor_y);
+    if (player->is_owner) {
+        const char *owner = "OWNER GM";
+        remote_draw_text(c, ot, packet, owner,
+                         remote_anchor_x - owner_n * 4, remote_anchor_y - 60,
+                         REMOTE_OWNER_RED, 0x00FFFFFFu, sp);
+        packet = remote_call4(c, REMOTE_ALLOC_AT, (uint32_t)name_n * REMOTE_GLYPH_SIZE,
+                              0, 0, 0, sp);
+        if (!packet || !name_n) return;
+    }
+    remote_draw_text(c, ot, packet, player->name,
+                     remote_anchor_x - name_n * 4, remote_anchor_y - 48,
+                     REMOTE_NAME_LIGHT, 0x00FFFFFFu, sp);
+}
 
 void remote_players_draw(CPU *c) {
     if (!c || inside || remote_drawing || g_view2_run) return;
@@ -1078,9 +1179,11 @@ void remote_players_draw(CPU *c) {
         c->lo = lo;
         c->r[4] = a;
         inside = 1;
+        remote_anchor_valid = 0;
         outfit_remote_begin(remote[i].outfit);
         call_addr(c, PLAYER_DRAW);
         outfit_remote_end();
+        remote_nameplate(c, &remote[i], sp);
         inside = was_inside;
     }
 
