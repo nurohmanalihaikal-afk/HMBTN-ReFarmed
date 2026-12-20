@@ -1051,6 +1051,26 @@ static uint32_t remote_call4(CPU *c, uint32_t at, uint32_t a0, uint32_t a1,
     return c->r[2];
 }
 
+/* Project remote farmers with the game's object projection, matching field markers.
+ * This supplies a nameplate anchor even when the sprite-anchor hook is skipped. */
+static void remote_project_anchor(CPU *c, uint32_t sp, int32_t x, int32_t y, int32_t z) {
+    uint32_t regs[32], hi = c->hi, lo = c->lo;
+    memcpy(regs, c->r, sizeof regs);
+    uint32_t fsp = sp - 0x100u;
+    uint32_t pos = fsp + 0x40u, screen = fsp + 0x48u;
+    MEM_W16(pos, (uint16_t)x);
+    MEM_W16(pos + 2u, (uint16_t)y);
+    MEM_W16(pos + 4u, (uint16_t)z);
+    MEM_W16(pos + 6u, 0);
+    int32_t depth = (int32_t)remote_call4(c, 0x8001DFD4u, screen, pos, 0, 0, fsp);
+    int sx = (int32_t)MEM_R32(screen);
+    int sy = (int32_t)MEM_R32(screen + 4u);
+    memcpy(c->r, regs, sizeof regs);
+    c->hi = hi;
+    c->lo = lo;
+    if (depth > 0) p2_remote_anchor(sx, sy);
+}
+
 /* Decode names with the same language-aware font mapping as the port's own text.
  * The wire name is at most 20 bytes; padding keeps UTF-8 lookahead inside this local buffer. */
 static int remote_glyph_code(const char **cursor) {
@@ -1193,6 +1213,7 @@ void remote_players_draw(CPU *c) {
         c->r[4] = a;
         inside = 1;
         remote_anchor_valid = 0;
+        remote_project_anchor(c, sp, x, y, z);
         outfit_remote_begin(remote[i].outfit);
         call_addr(c, PLAYER_DRAW);
         outfit_remote_end();
