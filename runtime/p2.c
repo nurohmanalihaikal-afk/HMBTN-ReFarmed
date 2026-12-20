@@ -1072,20 +1072,9 @@ static int remote_text_length(const char *s) {
 
 static uint32_t remote_draw_glyph(CPU *c, uint32_t ot, uint32_t packet, int letter,
                                   int x, int y, uint32_t palette, uint32_t rgb, uint32_t sp) {
-    c->r[29] = sp;
-    MEM_W32(sp + 16, (uint32_t)y);
-    MEM_W32(sp + 20, rgb & 0xFFu);
-    MEM_W32(sp + 24, (rgb >> 8) & 0xFFu);
-    MEM_W32(sp + 28, (rgb >> 16) & 0xFFu);
-    MEM_W32(sp + 32, palette);
-    MEM_W32(sp + 36, 0);
-    c->r[4] = ot;
-    c->r[5] = packet;
-    c->r[6] = (uint32_t)letter;
-    c->r[7] = (uint32_t)x;
-    call_addr(c, REMOTE_GLYPH_AT);
+    uint32_t next = friends_remote_glyph(c, ot, packet, letter, x, y, palette, rgb, sp);
     if (g_sprite_tags) gpu_sprite_tag(packet + 12, MEM_R32(packet + 12));
-    return c->r[2];
+    return next;
 }
 
 static uint32_t remote_draw_text(CPU *c, uint32_t ot, uint32_t packet, const char *s,
