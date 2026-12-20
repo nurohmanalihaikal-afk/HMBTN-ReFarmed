@@ -323,6 +323,33 @@ function createAppServer(options = {}) {
         return json(status, { error: status === 500 ? "FARM_SERVICE_ERROR" : error.code || "INVALID_FARM_REQUEST" });
       }
     }
+    if (req.method === "POST" && pathname === "/auth/password-reset/request") {
+      if (!authService || typeof authService.requestPasswordReset !== "function") return json(503, { error: "PASSWORD_RESET_NOT_CONFIGURED" });
+      try {
+        if (req.headers["content-type"]?.split(";")[0].trim() !== "application/json") return json(415, { error: "JSON_REQUIRED" });
+        const input = await readJsonBody(req, 2048);
+        await authService.requestPasswordReset(input.email);
+        return json(200, { ok: true, message: "Jika email terdaftar, kode pemulihan telah dikirim." });
+      } catch (error) {
+        const status = error.message === "INVALID_EMAIL" ? 400 : 503;
+        if (status === 503) console.error("Password reset request failed:", error.message);
+        return json(status, { error: status === 400 ? "INVALID_EMAIL" : "PASSWORD_RESET_UNAVAILABLE" });
+      }
+    }
+    if (req.method === "POST" && pathname === "/auth/password-reset/confirm") {
+      if (!authService || typeof authService.completePasswordReset !== "function") return json(503, { error: "PASSWORD_RESET_NOT_CONFIGURED" });
+      try {
+        if (req.headers["content-type"]?.split(";")[0].trim() !== "application/json") return json(415, { error: "JSON_REQUIRED" });
+        const input = await readJsonBody(req, 2048);
+        await authService.completePasswordReset(input.email, input.code, input.password);
+        return json(200, { ok: true });
+      } catch (error) {
+        const known = ["INVALID_EMAIL", "INVALID_RESET_CODE", "PASSWORD_POLICY", "INVALID_OR_EXPIRED_RESET_CODE"];
+        const status = known.includes(error.message) ? 400 : 503;
+        if (status === 503) console.error("Password reset confirmation failed:", error.message);
+        return json(status, { error: status === 400 ? error.message : "PASSWORD_RESET_UNAVAILABLE" });
+      }
+    }
     if (req.method === "POST" && ["/auth/register", "/auth/login", "/auth/logout"].includes(pathname)) {
       if (!authService) return json(503, { error: "AUTH_NOT_CONFIGURED" });
       const now = Date.now();
