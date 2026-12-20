@@ -1062,9 +1062,12 @@ static int remote_glyph_code(unsigned char ch) {
 }
 
 static int remote_text_length(const char *s) {
-    int n = 0;
-    while (s[n] && n < 20) if (remote_glyph_code((unsigned char)s[n++]) >= 0) continue;
-    return n;
+    int n = 0, count = 0;
+    while (s[n] && n < 20) {
+        if (remote_glyph_code((unsigned char)s[n]) >= 0) count++;
+        n++;
+    }
+    return count;
 }
 
 static uint32_t remote_draw_glyph(CPU *c, uint32_t ot, uint32_t packet, int letter,
@@ -1113,12 +1116,9 @@ static void remote_nameplate(CPU *c, const BtnRemotePlayer *player, uint32_t sp)
     if (g_sprite_tags) gpu_sprite_begin(remote_anchor_x, remote_anchor_y);
     if (player->is_owner) {
         const char *owner = "OWNER GM";
-        remote_draw_text(c, ot, packet, owner,
-                         remote_anchor_x - owner_n * 4, remote_anchor_y - 60,
-                         REMOTE_OWNER_RED, 0x00FFFFFFu, sp);
-        packet = remote_call4(c, REMOTE_ALLOC_AT, (uint32_t)name_n * REMOTE_GLYPH_SIZE,
-                              0, 0, 0, sp);
-        if (!packet || !name_n) return;
+        packet = remote_draw_text(c, ot, packet, owner,
+                                  remote_anchor_x - owner_n * 4, remote_anchor_y - 60,
+                                  REMOTE_OWNER_RED, 0x00FFFFFFu, sp);
     }
     remote_draw_text(c, ot, packet, player->name,
                      remote_anchor_x - name_n * 4, remote_anchor_y - 48,
