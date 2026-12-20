@@ -34,6 +34,9 @@
 #include "psx_recomp.h"
 #include "remote_players.h"
 
+extern void outfit_remote_begin(int outfit);
+extern void outfit_remote_end(void);
+
 int g_p2_enabled;               /* --p2 */
 int g_p2_demo;                  /* --p2demo: farmer 2 walks around by itself (testing) */
 uint16_t g_p2_buttons;          /* farmer 2's pad, set by the frontend each frame */
@@ -1075,7 +1078,9 @@ void remote_players_draw(CPU *c) {
         c->lo = lo;
         c->r[4] = a;
         inside = 1;
+        outfit_remote_begin(remote[i].outfit);
         call_addr(c, PLAYER_DRAW);
+        outfit_remote_end();
         inside = was_inside;
     }
 
