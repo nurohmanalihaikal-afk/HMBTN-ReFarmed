@@ -10,6 +10,7 @@
 #include "spu.h"
 #include "gte.h"
 #include "workers.h"
+#include "machine_thread.h"
 #ifdef __ANDROID__
 #include <SDL.h>
 #endif
@@ -115,7 +116,9 @@ void fatal(const char *fmt, ...) {
     va_end(ap);
     log_msg(LOG_ERR, "FATAL: %s", buf);
     memcard_flush();
-    platform_error_box("Harvest Moon: Back to Nature", buf);
+    /* SDL video/message-box APIs must stay on the application thread. */
+    if (!machine_thread_is_worker())
+        platform_error_box("Harvest Moon: Back to Nature", buf);
     exit(1);
 }
 
@@ -988,6 +991,7 @@ int main(int argc, char **argv) {
 
     machine_init(load_exe);
     load_exe();
+    machine_thread_shutdown();
     netplay_quit();
     memcard_flush();
     platform_shutdown();
