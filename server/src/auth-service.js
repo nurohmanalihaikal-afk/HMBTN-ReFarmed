@@ -6,6 +6,7 @@ const { promisify } = require("node:util");
 const scrypt = promisify(crypto.scrypt);
 const PASSWORD_BYTES = 64;
 const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
+const RESET_TTL_MS = 30 * 60 * 1000;
 const DUMMY_SALT = Buffer.from("hmbtn-auth-timing-equalization", "utf8");
 const DUMMY_HASH = crypto.scryptSync("not-a-real-password", DUMMY_SALT, PASSWORD_BYTES);
 
@@ -63,6 +64,7 @@ function createAuthService(store, options = {}) {
   }
   const now = options.now || Date.now;
   const ttlMs = options.ttlMs ?? SESSION_TTL_MS;
+  const resetSecret = options.resetSecret || process.env.PASSWORD_RESET_SECRET || "";
   if (!Number.isSafeInteger(ttlMs) || ttlMs < 60000 || ttlMs > 30 * 24 * 60 * 60 * 1000) {
     throw new RangeError("Session TTL must be between one minute and 30 days");
   }
@@ -83,7 +85,35 @@ function createAuthService(store, options = {}) {
     };
   }
 
+  function resetCodeHash(code) {
+    if (!resetSecret || resetSecret.length < 32) throw new Error("PASSWORD_RESET_NOT_CONFIGURED");
+    return crypto.createHmac("sha256", resetSecret).update(code).digest();
+  }
+
   return Object.freeze({
+    async requestPasswordReset(email) {
+      const normalized = normalizeEmail(email);
+      if (!validEmail(normalized) || !normalized) throw new Error("INVALID_EMAIL");
+      const account = await store.findAccountByLogin(normalized);
+      if (account && account.status === "active" && account.email) {
+        const code = String(crypto.randomInt(0, 1000000)).padStart(6, "0");
+        await store.createPasswordReset(account.account_id, resetCodeHash(code), new Date(now() + RESET_TTL_MS));
+        if (typeof options.sendPasswordResetEmail !== "function") throw new Error("PASSWORD_RESET_EMAIL_NOT_CONFIGURED");
+        await options.sendPasswordResetEmail(account.email, code);
+      }
+      return { ok: true };
+    },
+
+    async completePasswordReset(email, code, password) {
+      const normalized = normalizeEmail(email);
+      if (!validEmail(normalized) || !normalized) throw new Error("INVALID_EMAIL");
+      if (typeof code !== "string" || !/^\\d{6}$/.test(code)) throw new Error("INVALID_RESET_CODE");
+      const passwordHash = await hashPassword(password);
+      const changed = await store.completePasswordReset(normalized, resetCodeHash(code), passwordHash);
+      if (!changed) throw new Error("INVALID_OR_EXPIRED_RESET_CODE");
+      return { ok: true };
+    },
+
     async register(input = {}) {
       const username = normalizeUsername(input.username);
       const email = normalizeEmail(input.email);
