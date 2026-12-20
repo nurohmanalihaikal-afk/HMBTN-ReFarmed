@@ -136,8 +136,8 @@ public final class HMBTNAuthActivity extends Activity {
   if(!base.matches("^https://[^\\s]+$")||user.isEmpty()||pass.isEmpty()){
    status.setText("Isi username dan password.");return;
   }
-  if(create&&(pass.length()<12||mail.isEmpty())){
-   status.setText("Isi email dan gunakan password minimal 12 karakter.");return;
+  if(create&&(pass.length()<8||mail.isEmpty())){
+   status.setText("Isi email dan gunakan password minimal 8 karakter.");return;
   }
   login.setEnabled(false);register.setEnabled(false);status.setText("Menghubungi server...");
   executor.execute(()->{HttpURLConnection c=null;try{
