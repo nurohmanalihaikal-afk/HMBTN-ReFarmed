@@ -7,8 +7,9 @@ const { createAuthService } = require("../src/auth-service");
 function makeStore() {
   const accounts = new Map();
   const sessions = new Map();
+  const resets = new Map();
   return {
-    accounts, sessions,
+    accounts, sessions, resets,
     async createAccount(input) {
       const key = input.username.toLowerCase();
       if ([...accounts.values()].some((a) => a.username.toLowerCase() === key)) {
@@ -24,6 +25,18 @@ function makeStore() {
       return row;
     },
     async findAccountByLogin(login) { return accounts.get(login.toLowerCase()) || null; },
+    async createPasswordReset(accountId, codeHash, expiresAt) {
+      resets.set(accountId, { codeHash: Buffer.from(codeHash), expiresAt, used: false });
+    },
+    async completePasswordReset(email, codeHash, passwordHash) {
+      const account = accounts.get(email.toLowerCase());
+      if (!account) return false;
+      const reset = resets.get(account.account_id);
+      if (!reset || reset.used || reset.expiresAt <= new Date() || !reset.codeHash.equals(codeHash)) return false;
+      reset.used = true; account.password_hash = passwordHash;
+      for (const [key, session] of sessions) if (session.account_id === account.account_id) sessions.delete(key);
+      return true;
+    },
     async insertSession(session) {
       sessions.set(session.tokenHash.toString("hex"), {
         session_id: session.sessionId, account_id: session.accountId,
@@ -96,6 +109,19 @@ test("logout revokes persistent bearer token", async () => {
   assert.equal(await auth.logout(registered.token), false);
 });
 
+test("password reset revokes sessions and allows login with the new password", async () => {
+  const store = makeStore(); let delivered = "";
+  const auth = createAuthService(store, { resetSecret: "test-reset-secret-that-is-at-least-32-characters",
+    sendPasswordResetEmail: async (_email, code) => { delivered = code; } });
+  const registered = await auth.register({ username: "reset_farmer", email: "reset@example.test", password: "oldpass123" });
+  await auth.requestPasswordReset("RESET@example.test");
+  assert.match(delivered, /^\\d{6}$/);
+  await auth.completePasswordReset("reset@example.test", delivered, "newpass123");
+  assert.equal(await auth.authenticate(registered.token), null);
+  const login = await auth.login({ login: "reset_farmer", password: "newpass123" });
+  assert.ok(login.token.length >= 40);
+  await assert.rejects(auth.completePasswordReset("reset@example.test", delivered, "another123"), /INVALID_OR_EXPIRED_RESET_CODE/);
+});
 test("constructor rejects a partial persistence store", () => {
   assert.throws(() => createAuthService({}), /persistent account store/);
 });
