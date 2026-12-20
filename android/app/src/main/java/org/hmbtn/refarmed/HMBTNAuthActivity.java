@@ -86,6 +86,11 @@ public final class HMBTNAuthActivity extends Activity {
   registrationToggle.setTextColor(GOLD); registrationToggle.setTextSize(13);
   registrationToggle.setGravity(Gravity.CENTER); registrationToggle.setPadding(dp(8),dp(12),dp(8),dp(8));
   add(form,registrationToggle,0,0,0,0);
+  TextView forgotPassword=new TextView(this);
+  forgotPassword.setText("Lupa akun / password?"); forgotPassword.setTextColor(GOLD);
+  forgotPassword.setTextSize(13); forgotPassword.setGravity(Gravity.CENTER);
+  forgotPassword.setPadding(dp(8),dp(10),dp(8),dp(4)); add(form,forgotPassword,0,0,0,0);
+  forgotPassword.setOnClickListener(v->showPasswordRecovery());
 
   add(root,form,0,0,0,0);
   TextView footer=new TextView(this); footer.setText("FARM  •  FRIENDS  •  FOUR SEASONS");
@@ -128,6 +133,59 @@ public final class HMBTNAuthActivity extends Activity {
   register.setVisibility(enabled?View.VISIBLE:View.GONE);
   registrationToggle.setText(enabled?"Sudah punya akun?  Kembali ke masuk":"Belum punya akun?  Buat akun baru");
   status.setText("");
+ }
+ private void showPasswordRecovery(){
+  EditText mail=new EditText(this); mail.setSingleLine(true); mail.setHint("Email terdaftar");
+  mail.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
+  new android.app.AlertDialog.Builder(this).setTitle("Lupa akun / password")
+   .setMessage("Masukkan email akun. Kode pemulihan berlaku 30 menit.")
+   .setView(mail).setNegativeButton("BATAL",null).setPositiveButton("KIRIM KODE",(d,w)->{
+    String emailValue=mail.getText().toString().trim();
+    if(emailValue.isEmpty()){status.setText("Masukkan email terdaftar.");return;}
+    status.setText("Meminta kode pemulihan...");
+    executor.execute(()->{
+     try{
+      JSONObject body=new JSONObject();body.put("email",emailValue);
+      postRecovery("/auth/password-reset/request",body);
+      runOnUiThread(()->showRecoveryCode(emailValue));
+     }catch(Exception ex){String msg=ex.getMessage()==null?"Permintaan gagal":ex.getMessage();runOnUiThread(()->status.setText("Pemulihan gagal: "+msg));}
+    });
+   }).show();
+ }
+ private void showRecoveryCode(String emailValue){
+  LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);box.setPadding(dp(8),dp(4),dp(8),0);
+  EditText code=fieldForDialog("Kode 6 digit");code.setInputType(InputType.TYPE_CLASS_NUMBER);
+  EditText next=fieldForDialog("Password baru (minimal 8 karakter)");next.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
+  box.addView(code);box.addView(next);
+  new android.app.AlertDialog.Builder(this).setTitle("Buat password baru")
+   .setMessage("Periksa email Anda. Kode berlaku 30 menit.")
+   .setView(box).setNegativeButton("BATAL",null).setPositiveButton("SIMPAN",(d,w)->{
+    String pin=code.getText().toString().trim(),pass=next.getText().toString();
+    if(pin.length()!=6||pass.length()<8){status.setText("Kode harus 6 digit dan password minimal 8 karakter.");return;}
+    status.setText("Memperbarui password...");
+    executor.execute(()->{
+     try{JSONObject body=new JSONObject();body.put("email",emailValue);body.put("code",pin);body.put("password",pass);
+      postRecovery("/auth/password-reset/confirm",body);
+      runOnUiThread(()->{status.setText("Password berhasil diganti. Silakan masuk.");username.setText(emailValue);password.setText("");});
+     }catch(Exception ex){String msg=ex.getMessage()==null?"Kode tidak valid":ex.getMessage();runOnUiThread(()->status.setText("Gagal: "+msg));}
+    });
+   }).show();
+ }
+ private EditText fieldForDialog(String hint){
+  EditText e=new EditText(this);e.setSingleLine(true);e.setTextSize(14);e.setHint(hint);
+  e.setTextColor(CREAM);e.setHintTextColor(0xFFD0D8CD);return e;
+ }
+ private void postRecovery(String path,JSONObject body)throws Exception{
+  HttpURLConnection conn=null;
+  try{conn=(HttpURLConnection)new URL(server.getText().toString().trim().replaceAll("/+$","")+path).openConnection();
+   conn.setRequestMethod("POST");conn.setConnectTimeout(12000);conn.setReadTimeout(12000);conn.setDoOutput(true);
+   conn.setRequestProperty("Content-Type","application/json; charset=utf-8");
+   try(OutputStream out=conn.getOutputStream()){out.write(body.toString().getBytes(StandardCharsets.UTF_8));}
+   int statusCode=conn.getResponseCode();InputStream in=statusCode>=200&&statusCode<300?conn.getInputStream():conn.getErrorStream();
+   ByteArrayOutputStream bytes=new ByteArrayOutputStream();if(in!=null){byte[] buf=new byte[1024];int n;while((n=in.read(buf))!=-1)bytes.write(buf,0,n);in.close();}
+   String text=new String(bytes.toByteArray(),StandardCharsets.UTF_8);if(statusCode<200||statusCode>=300){
+    String error=new JSONObject(text).optString("error","HTTP "+statusCode);throw new Exception(error);}
+  }finally{if(conn!=null)conn.disconnect();}
  }
  private void authenticate(boolean create){
   final String base=server.getText().toString().trim().replaceAll("/+$","");
