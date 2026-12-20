@@ -248,10 +248,10 @@ void machine_init(void (*boot)(void)) {
     }
 #ifndef _WIN32
 #ifndef HMBTN_POSIX_MACHINE_WORKER_EXPERIMENTAL
-    /* The worker-thread prototype still needs an SDL main-thread bridge:
-     * platform_frame() polls events and presents windows. Never run that path
-     * from the second machine's worker until the bridge is implemented. */
-    LOGW("the second machine: POSIX backend disabled until SDL main-thread handoff is implemented");
+    /* The second machine returns from machine_vblank() before platform_frame(),
+     * so SDL video/event work remains on the application thread. Keep activation
+     * gated until Android device tests cover real park/resume and state parity. */
+    LOGW("the second machine: POSIX backend disabled pending Android runtime validation");
     g_mirror = g_split = 0;
     return;
 #endif
