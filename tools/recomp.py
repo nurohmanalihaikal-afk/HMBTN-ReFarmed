@@ -411,7 +411,8 @@ def R(n):
 # g_menu_tile is the pattern's period across, 96 (four animals in turn, the next row starting one
 # later, so the stripes run diagonally).
 SITE_HOOKS = {0x8001E02C: '{ int k_ = R[4] == 0x80128B88u ? (p2_drawing() ? 3 : 1) : 0; '
-                          'SPRITE_ANCHOR(R[3], R[2], k_); hud_fade_anchor((int16_t)R[3], (int16_t)R[2], k_); }',
+                          'SPRITE_ANCHOR(R[3], R[2], k_); hud_fade_anchor((int16_t)R[3], (int16_t)R[2], k_); '
+                          'if (k_ == 1) p2_local_nameplate(c, (int16_t)R[3], (int16_t)R[2], (int16_t)gte_read_data(19)); }',
               0x800D9590: 'SPRITE_ALIAS(MEM_R16(R[29] + 48u), MEM_R16(R[29] + 52u), MEM_R32(R[29] + 16u), R[2]);',
               0x8001D45C: 'R[4] = (uint32_t)gte_widescreen_angle((int32_t)R[4]);',
               0x8001D4A4: 'R[4] = (uint32_t)gte_widescreen_angle((int32_t)R[4]);',
