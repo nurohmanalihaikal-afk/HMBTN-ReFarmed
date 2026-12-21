@@ -255,6 +255,7 @@ int quick_music_held(void);
 void quick_bag_filter(void);
 /* p2.c: a second farmer, drawn by the player's drawing routine */
 void p2_draw(CPU *c);
+void p2_local_nameplate(CPU *c, int x, int y, int depth);
 void remote_players_draw(CPU *c);
 void p2_tick(CPU *c);
 void savestate_point(CPU *c);     /* the top of the game's frame loop (80011C80): a save state is made / put back (savestate.c) */
