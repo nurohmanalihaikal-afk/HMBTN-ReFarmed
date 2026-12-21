@@ -8,6 +8,7 @@
 
 extern void outfit_set_local(int outfit);
 extern void owner_gm_set_enabled(int enabled);
+extern void p2_set_local_name(const char *name, int is_owner);
 
 #define SNAPSHOT_HEADER_BYTES 12u
 #define SNAPSHOT_RECORD_BYTES 11u
@@ -105,4 +106,12 @@ Java_org_hmbtn_refarmed_HMBTNActivity_nativeSetOwnerPrivileges(JNIEnv *env, jcla
     (void)env;
     (void)clazz;
     owner_gm_set_enabled(enabled == JNI_TRUE);
+}
+
+JNIEXPORT void JNICALL
+Java_org_hmbtn_refarmed_HMBTNActivity_nativeSetLocalName(JNIEnv *env, jclass clazz, jstring name, jboolean is_owner) {
+    (void)clazz;
+    const char *utf = name ? (*env)->GetStringUTFChars(env, name, NULL) : NULL;
+    p2_set_local_name(utf, is_owner == JNI_TRUE);
+    if (utf) (*env)->ReleaseStringUTFChars(env, name, utf);
 }
