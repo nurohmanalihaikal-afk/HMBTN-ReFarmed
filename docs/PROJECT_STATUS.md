@@ -2,7 +2,7 @@
 
 Last updated: 2026-12-22
 
-Latest verified source/CI checkpoint: branch head `6760608a9a33092e6cc14f7ec7305e5994ca2c87` (2026-12-21). Runtime Tests run `50839779918` and Android NDK compile smoke test run `50839779941` both passed. The NDK smoke test compiles/links native Android targets and Java with non-game CI stubs; it does not create a playable APK. The last user-reported successful local APK build was at commit `9544d2f5546391d9a95484a059d24ef1b8d95da4`; later renderer changes have not yet been confirmed on-device.
+Latest source checkpoint: branch head `661df6d6747ee3a035755eb022b4fb86547816fd` (2026-12-21). Baseline Runtime Tests run `50839779918` and Android NDK compile smoke test run `50839779941` passed on parent `6760608`. New source-guard CI runs `50926235783` (Runtime Tests) and `50926235748` (Android NDK compile smoke test) were triggered for `661df6d`; at this update the runtime run is pending and the Android job is still setting up its SDK. The NDK workflow uses non-game CI stubs and does not create a playable APK. The last user-reported successful local APK build was at commit `9544d2f5546391d9a95484a059d24ef1b8d95da4`; the latest nameplate changes still need an APK rebuild and on-device verification.
 
 ## Final product vision — unchanged
 Android-first Harvest Moon BTN ReFarmed that eventually becomes an MMO-scale shared world for hundreds and ultimately thousands of concurrent real players. Players gather in a lively shared Mineral Town, meet and interact, chat and attend events. Each player owns a persistent private farm; visits require permission. The world has a shared global calendar/time and hybrid NPC + real-player population.
@@ -99,10 +99,10 @@ Next implementation order:
 - Android bundled game-data installation now verifies the PAK by SHA-256, fsyncs the temporary copy, and preserves/restores the previous valid pack around replacement (`ff85cbd`, formatted in `1e25d29`). A follow-up audit found that startup could delete a recovery backup before checking whether the installed PAK was valid. Commit `bf2d856` moves backup cleanup after successful hash verification and restores a backup before retrying a failed installation; commit `7d28a30` adds a source-level regression guard to the runtime test runner. The Android Java sources and SDL2 Java submodule compiled successfully in CI run `50025766868` (commit `85b1a97`); this is Java compilation only, not a full NDK APK build or device test.
 
 ## Immediate next task — local/remote nameplate rendering (2026-12-22)
-- Current branch head is `6760608a9a33092e6cc14f7ec7305e5994ca2c87`; `main` remains untouched.
+- Current branch head is `661df6d6747ee3a035755eb022b4fb86547816fd`; `main` remains untouched.
 - The local account name is already passed from `HMBTNActivity.nativeSetLocalName` through JNI to `p2_set_local_name`. The local renderer `p2_local_nameplate_projected()` projects the main farmer's world position and draws through the same PS1 glyph/order-table path used by remote nameplates.
 - `R:0` means no remote roster entries were received. The local nameplate must still render. Keep the local nameplate call separate from, and before, `remote_players_draw()` in the `GF_FARM` main-player draw hook at `0x800CA24C`.
-- Add a source-level regression guard for this ordering and for the absence of remote-roster dependencies in the local renderer. Then run the runtime tests and Android NDK compile CI.
+- Commit `661df6d` moves `p2_local_nameplate_projected(c)` ahead of `remote_players_draw(c)` in the `0x800CA24C` hook and adds a source-level guard for ordering, local-renderer independence, and JNI name/Owner initialization. CI runs `50926235783` and `50926235748` are triggered; do not call them passed until they finish successfully.
 - After CI, rebuild the playable APK using the user's private game data and verify on the POCO X7 Pro with `R:0`: local display name appears above the main farmer; Owner accounts also show the red `OWNER GM` label. Check that remote avatars still render when another player is present, and that outfit/hat visuals remain unchanged.
 - Do not redo wardrobe, cosmetic purchase/equip, account/server foundations, controller layout, or offline acceptance. Do not claim two-device MMO readiness until two Android devices have passed an actual in-scene test.
 
