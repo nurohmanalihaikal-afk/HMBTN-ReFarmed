@@ -1207,6 +1207,52 @@ void p2_local_nameplate(CPU *c, int x, int y, int depth) {
     remote_anchor_depth = old_depth;
 }
 
+/* Draw the local account plate from the same world-position projection used for remote
+ * farmers. This runs at the player's draw-function entry, where a0 is the player's
+ * world-position vector; it does not depend on the sprite-builder's internal register
+ * classification at 8001E02C. Recursive calls for farmer 2 / remote farmers are skipped. */
+void p2_local_nameplate_projected(CPU *c) {
+    if (!c || !local_player_name[0] || inside || remote_drawing || g_view2_run) return;
+    uint32_t a = c->r[4], sp = c->r[29];
+    if (!a) return;
+
+    int32_t x = (int32_t)MEM_R32(a);
+    int32_t y = (int32_t)MEM_R32(a + 4u);
+    int32_t z = (int32_t)MEM_R32(a + 8u);
+    uint32_t regs[32], hi = c->hi, lo = c->lo;
+    memcpy(regs, c->r, sizeof regs);
+
+    int old_inside = inside, old_drawing = remote_drawing;
+    int old_valid = remote_anchor_valid, old_x = remote_anchor_x;
+    int old_y = remote_anchor_y, old_depth = remote_anchor_depth;
+
+    /* remote_project_anchor publishes through p2_remote_anchor(), whose guards identify
+     * an active projected farmer. Temporarily satisfy those guards for this one projection. */
+    remote_drawing = 1;
+    inside = 1;
+    remote_anchor_valid = 0;
+    remote_anchor_depth = 0;
+    remote_project_anchor(c, sp, x, y, z);
+    inside = old_inside;
+    remote_drawing = old_drawing;
+
+    if (remote_anchor_valid && remote_anchor_depth > 0) {
+        BtnRemotePlayer local;
+        memset(&local, 0, sizeof local);
+        memcpy(local.name, local_player_name, sizeof local.name);
+        local.is_owner = (uint8_t)(local_player_is_owner != 0);
+        remote_nameplate(c, &local, sp);
+    }
+
+    memcpy(c->r, regs, sizeof regs);
+    c->hi = hi;
+    c->lo = lo;
+    remote_anchor_valid = old_valid;
+    remote_anchor_x = old_x;
+    remote_anchor_y = old_y;
+    remote_anchor_depth = old_depth;
+}
+
 void remote_players_draw(CPU *c) {
     if (!c || inside || remote_drawing || g_view2_run) return;
     BtnRemotePlayer remote[BTN_REMOTE_PLAYERS_MAX];
