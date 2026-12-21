@@ -57,6 +57,7 @@ public class HMBTNActivity extends SDLActivity {
     public static native void nativeSetRemotePlayers(byte[] snapshot);
     public static native void nativeSetLocalOutfit(int outfit);
     public static native void nativeSetOwnerPrivileges(boolean enabled);
+    public static native void nativeSetLocalName(String name, boolean isOwner);
     private HMBTNNetwork multiplayer;
     private final Handler multiplayerHandler = new Handler(Looper.getMainLooper());
     private boolean positionSyncRunning;
@@ -284,7 +285,9 @@ public class HMBTNActivity extends SDLActivity {
         cosmeticsServerBase = serverBase;
         cosmeticsSessionToken = sessionToken;
         String displayName = getIntent().getStringExtra("displayName");
-        nativeSetOwnerPrivileges(getIntent().getBooleanExtra("isOwner", false));
+        boolean isOwner = getIntent().getBooleanExtra("isOwner", false);
+        nativeSetOwnerPrivileges(isOwner);
+        nativeSetLocalName(displayName == null ? "Farmer" : displayName, isOwner);
         if (serverBase != null && sessionToken != null) {
             String wssUrl = "wss://" + serverBase.substring("https://".length()) + "/";
             try {
