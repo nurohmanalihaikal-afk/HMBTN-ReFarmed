@@ -649,9 +649,9 @@ MODULE_ENTRY_HOOKS = {'saveload': {0x80136990: 'if (memcard_slot_auto()) { R[2] 
                                    0x80134C48: 'gh_card_save(); build_card_save(); fridge_card_save();',
                                    0x80135380: 'gh_card_load(); build_card_load(); fridge_card_load();'},
                       'GF_TITLE': {0x800B944C: 'g_menu_tile = 320;', 0x800B9324: 'g_menu_tile = -1;'},
-                      # The local account nameplate is deliberately drawn before remote avatars: R:0 means an empty
-# remote roster, not an absent local player. Keep the local label independent of remote rendering.
-# the player's drawing routine (a0 = its position): a second farmer is drawn
+                                            # The local account nameplate is deliberately drawn before remote avatars: R:0 means an empty
+                      # remote roster, not an absent local player. Keep the local label independent of remote rendering.
+                      # the player's drawing routine (a0 = its position): a second farmer is drawn
                       # by it first (runtime/p2.c)
                       # and its turn is taken once more by a second farmer after the player's;
                       # the faint (tiredness 100) is the whole game's, not the second farmer's

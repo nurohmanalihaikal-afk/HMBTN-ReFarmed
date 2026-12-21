@@ -532,16 +532,21 @@ def player_nameplate_path():
     activity = open(os.path.join(ROOT, 'android', 'app', 'src', 'main', 'java', 'org',
                                  'hmbtn', 'refarmed', 'HMBTNActivity.java'), encoding='utf-8').read()
 
-    hook = re.search(r"'GF_FARM':\\s*\\{0x800CA24C:\\s*'([^']+)'", recomp)
-    if not hook:
+    marker = "'GF_FARM': {0x800CA24C: '"
+    hook_start = recomp.find(marker)
+    if hook_start < 0:
         return 'main farmer draw hook is missing'
-    calls = hook.group(1)
+    hook_start += len(marker)
+    hook_end = recomp.find("'", hook_start)
+    if hook_end < 0:
+        return 'main farmer draw hook is malformed'
+    calls = recomp[hook_start:hook_end]
     expected = 'p2_draw(c); p2_local_nameplate_projected(c); remote_players_draw(c);'
     if expected not in calls:
         return 'local nameplate must run independently before remote roster rendering'
 
     start = p2.find('void p2_local_nameplate_projected(CPU *c)')
-    end = p2.find('\\n}', start)
+    end = p2.find('\nvoid remote_players_draw', start)
     if start < 0 or end < 0:
         return 'projected local nameplate renderer is missing'
     local_body = p2[start:end]
