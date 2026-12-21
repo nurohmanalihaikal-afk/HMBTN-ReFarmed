@@ -1179,6 +1179,34 @@ static void remote_nameplate(CPU *c, const BtnRemotePlayer *player, uint32_t sp)
                      REMOTE_NAME_LIGHT, 0x00FFFFFFu, sp);
 }
 
+
+/* Draw the authenticated local account name at the local farmer's real projected sprite anchor.
+ * Reuse the same PS1 glyph allocator/order-table path as remote nameplates. */
+void p2_local_nameplate(CPU *c, int x, int y, int depth) {
+    if (!c || !local_player_name[0] || depth <= 0 || y < -64 || y > 300) return;
+    BtnRemotePlayer local;
+    memset(&local, 0, sizeof local);
+    memcpy(local.name, local_player_name, sizeof local.name);
+    local.is_owner = (uint8_t)(local_player_is_owner != 0);
+
+    uint32_t regs[32], hi = c->hi, lo = c->lo;
+    memcpy(regs, c->r, sizeof regs);
+    int old_valid = remote_anchor_valid, old_x = remote_anchor_x;
+    int old_y = remote_anchor_y, old_depth = remote_anchor_depth;
+    remote_anchor_valid = 1;
+    remote_anchor_x = x;
+    remote_anchor_y = y;
+    remote_anchor_depth = depth;
+    remote_nameplate(c, &local, c->r[29]);
+    memcpy(c->r, regs, sizeof regs);
+    c->hi = hi;
+    c->lo = lo;
+    remote_anchor_valid = old_valid;
+    remote_anchor_x = old_x;
+    remote_anchor_y = old_y;
+    remote_anchor_depth = old_depth;
+}
+
 void remote_players_draw(CPU *c) {
     if (!c || inside || remote_drawing || g_view2_run) return;
     BtnRemotePlayer remote[BTN_REMOTE_PLAYERS_MAX];
