@@ -1179,26 +1179,6 @@ static void remote_nameplate(CPU *c, const BtnRemotePlayer *player, uint32_t sp)
                      REMOTE_NAME_LIGHT, 0x00FFFFFFu, sp);
 }
 
-void p2_local_nameplate(CPU *c, int x, int y, int depth) {
-    if (!c || !local_player_name[0] || depth <= 0) return;
-    static uint64_t drawn_frame = UINT64_MAX;
-    uint64_t frame = frame_count();
-    if (drawn_frame == frame) return;
-    drawn_frame = frame;
-
-    BtnRemotePlayer local;
-    memset(&local, 0, sizeof local);
-    memcpy(local.name, local_player_name, sizeof local.name);
-    local.is_owner = (uint8_t)local_player_is_owner;
-    remote_anchor_x = x;
-    remote_anchor_y = y;
-    remote_anchor_depth = depth;
-    remote_anchor_valid = 1;
-    remote_nameplate(c, &local, c->r[29]);
-    remote_anchor_valid = 0;
-}
-
-
 void remote_players_draw(CPU *c) {
     if (!c || inside || remote_drawing || g_view2_run) return;
     BtnRemotePlayer remote[BTN_REMOTE_PLAYERS_MAX];
