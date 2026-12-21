@@ -1251,9 +1251,12 @@ void remote_players_draw(CPU *c) {
         memset(&local, 0, sizeof local);
         memcpy(local.name, local_player_name, sizeof local.name);
         local.is_owner = (uint8_t)local_player_is_owner;
-        int32_t x = (int32_t)MEM_R32(POS);
-        int32_t y = (int32_t)MEM_R32(POS + 4);
-        int32_t z = (int32_t)MEM_R32(POS + 8);
+        /* At the 0x800CA24C hook, a0 still points to the local farmer's
+         * world position. POS is shared game state and can refer to a stale
+         * or secondary-player position, so project the actual draw arguments. */
+        int32_t x = (int32_t)arg_x;
+        int32_t y = (int32_t)arg_y;
+        int32_t z = (int32_t)arg_z;
         inside = 1;
         remote_anchor_valid = 0;
         remote_anchor_depth = 0;
