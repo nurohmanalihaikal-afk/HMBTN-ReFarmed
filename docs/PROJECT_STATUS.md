@@ -1,8 +1,8 @@
 # HMBTN ReFarmed Android — Locked Project Status
 
-Last updated: 2026-12-17
+Last updated: 2026-12-22
 
-Latest verified build update (CI, 2026-12-17): commit `1b5aeabb164876b49edbc85d6bb5390365d983e4` passed Runtime Tests (run `50069682370`) and Android NDK compile smoke test (run `50069682349`). The NDK job successfully built both `arm64-v8a` and `armeabi-v7a` native targets and completed Java compilation (`BUILD SUCCESSFUL`). This workflow uses non-game link stubs and is a compile/link smoke test only; it does not produce a playable APK. Separately, the user previously built and ran a local debug APK in Codespaces and on the POCO X7 Pro. The R1/R2 HUD placement and touch response still need confirmation on the device after rebuilding with the HUD correction.
+Latest verified source/CI checkpoint: branch head `6760608a9a33092e6cc14f7ec7305e5994ca2c87` (2026-12-21). Runtime Tests run `50839779918` and Android NDK compile smoke test run `50839779941` both passed. The NDK smoke test compiles/links native Android targets and Java with non-game CI stubs; it does not create a playable APK. The last user-reported successful local APK build was at commit `9544d2f5546391d9a95484a059d24ef1b8d95da4`; later renderer changes have not yet been confirmed on-device.
 
 ## Final product vision — unchanged
 Android-first Harvest Moon BTN ReFarmed that eventually becomes an MMO-scale shared world for hundreds and ultimately thousands of concurrent real players. Players gather in a lively shared Mineral Town, meet and interact, chat and attend events. Each player owns a persistent private farm; visits require permission. The world has a shared global calendar/time and hybrid NPC + real-player population.
@@ -67,14 +67,15 @@ Next implementation order:
 - Reviewed the friendship page in `runtime/friends.c`: it reads the game's per-person friendship and daily talk/gift flags, and draws a town roster page. The source review does not prove that every NPC schedule, gift response, heart threshold or marriage event progresses correctly in play.
 - Reviewed the expanded fridge in `runtime/fridge.c`: its extra 64 slots and TV-shopping delivery are gated by the option and kitchen state; delivery is routed through the game's existing Zack event path. Ordering cadence, delivery timing and persistence still require gameplay verification.
 - Reviewed greenhouse field addressing in `runtime/greenhouse.c` and farm building stages in `runtime/farmmix.c` / `runtime/buildorder.c`: these are memory-layout-sensitive extensions to the original game's field/building systems. No changes were made to these systems during this audit because correctness depends on actual game data and playtesting.
-- These source reviews are deliberately not presented as proof of seasonal progression, harvest quality, shipping payouts, festivals or NPC relationship milestones. The remaining evidence must come from a real offline playthrough using the user's own game data.
+- These source reviews were historical and are not proof of individual gameplay systems. The user subsequently accepted the offline phase; this audit is no longer an MMO blocker.
 
-## Online prototype status — parked during Phase 1
-- `server/` is a separate browser WebSocket prototype with in-memory rooms and basic presence/movement/chat.
-- Input limits and automated tests have been added.
-- GitHub Actions realtime server test run #2 passed.
-- Prototype is not connected to the Android APK, has no persistent accounts/world and is not a public MMO service.
-- Keep this work intact, but do not make it the active phase until offline single-player acceptance.
+## Online MMO integration status — ACTIVE
+- The user has accepted the offline single-player phase. Do not reopen offline completion as a blocker.
+- Account registration/login, authenticated WSS client, session-derived player identity, local wardrobe/outfit selection, cosmetic purchase/equip APIs, remote roster serialization, JNI roster polling and server zone synchronization are present in the current development line. This does not establish a completed Android MMO.
+- `R:0` in the Android diagnostic means zero remote players were received in the current zone. It must not suppress the local account nameplate.
+- Current rendering focus: make the local projected nameplate execute independently of the remote roster, then validate remote avatar/outfit/hat rendering in actual BTN scenes. Preserve existing outfit, wardrobe, chat and gameplay visuals.
+- The last user-reported successful APK build was at commit `9544d2f`; the current branch head `6760608` has passing CI compile/tests but still needs a user-data APK rebuild and on-device nameplate verification.
+- No two-device acceptance has been demonstrated. Do not claim online playability until two separate Android devices can authenticate to the same service and see each other in the actual BTN scene.
 
 ## Repo and workflow
 - Repository: https://github.com/nurohmanalihaikal-afk/HMBTN-ReFarmed
@@ -97,14 +98,19 @@ Next implementation order:
 - Startup failure handling was tightened after source review: if bundled PAK installation or verification fails, `HMBTNActivity` now finishes before the SDL activity can resume native gameplay (`23ae072`). A source-level regression guard was added to `tools/run_tests.py` (`365238f`). This prevents the app from continuing into gameplay with missing or corrupt game data; the next CI run must validate the guard and Java compile.
 - Android bundled game-data installation now verifies the PAK by SHA-256, fsyncs the temporary copy, and preserves/restores the previous valid pack around replacement (`ff85cbd`, formatted in `1e25d29`). A follow-up audit found that startup could delete a recovery backup before checking whether the installed PAK was valid. Commit `bf2d856` moves backup cleanup after successful hash verification and restores a backup before retrying a failed installation; commit `7d28a30` adds a source-level regression guard to the runtime test runner. The Android Java sources and SDL2 Java submodule compiled successfully in CI run `50025766868` (commit `85b1a97`); this is Java compilation only, not a full NDK APK build or device test.
 
-## Immediate next task
-Implemented the Android HUD-overlap correction in `runtime/platform_sdl.c` (commit `58fe84d`): moved only R1/R2 below the upper-right HUD. Follow-up commit `df3cf73` extracted a shared `touch_shoulder_rects()` geometry helper, so rendered button rectangles and touch hitboxes now use exactly the same coordinates; left L1/L2, analog stick, face buttons, and Start/Select remain unchanged. Source-level checks passed and the user has now completed a successful APK rebuild after resolving the Vulkan renderer C++ compile error. The rebuilt APK still needs on-device confirmation on the user's POCO X7 Pro: confirm HUD visibility and R1/R2 touch response before claiming the correction complete. Then continue offline solo acceptance testing: full farming/day progression, seasonal calendar/festivals and NPC relationship/schedule progression. In parallel, check Indonesian localization coverage and save persistence after force-close/relaunch. Do not restart basic tool/shop/audio/NPC/controller checks, and do not activate networking.
+## Immediate next task — local/remote nameplate rendering (2026-12-22)
+- Current branch head is `6760608a9a33092e6cc14f7ec7305e5994ca2c87`; `main` remains untouched.
+- The local account name is already passed from `HMBTNActivity.nativeSetLocalName` through JNI to `p2_set_local_name`. The local renderer `p2_local_nameplate_projected()` projects the main farmer's world position and draws through the same PS1 glyph/order-table path used by remote nameplates.
+- `R:0` means no remote roster entries were received. The local nameplate must still render. Keep the local nameplate call separate from, and before, `remote_players_draw()` in the `GF_FARM` main-player draw hook at `0x800CA24C`.
+- Add a source-level regression guard for this ordering and for the absence of remote-roster dependencies in the local renderer. Then run the runtime tests and Android NDK compile CI.
+- After CI, rebuild the playable APK using the user's private game data and verify on the POCO X7 Pro with `R:0`: local display name appears above the main farmer; Owner accounts also show the red `OWNER GM` label. Check that remote avatars still render when another player is present, and that outfit/hat visuals remain unchanged.
+- Do not redo wardrobe, cosmetic purchase/equip, account/server foundations, controller layout, or offline acceptance. Do not claim two-device MMO readiness until two Android devices have passed an actual in-scene test.
 
 ## Working discipline
-- One phase at a time; offline single-player first, MMO second.
-- One actionable step at a time for the user's Android-only workflow.
+- Offline single-player is accepted; MMO implementation is the active phase.
+- Work from the latest `android-port-from-main` commit; user workflow is Android phone + GitHub Codespaces.
 - No APK rebuild/download unless a code change requires it.
-- Never say a feature is complete until the user has tested it on device or an automated test verifies it.
+- Never claim renderer/online behavior is complete until the user has tested it on device; CI compile success is not gameplay proof.
 - Keep small commits and record test evidence, known limitations, and next action.
 
 ## User device verification update (2026-12-17)

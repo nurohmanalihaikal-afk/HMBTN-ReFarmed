@@ -522,6 +522,39 @@ def posix_machine_scheduler():
         return 'machine-thread test must check worker completion and identity'
     return ''
 
+
+def player_nameplate_path():
+    """Keep the local account nameplate independent of the remote-player roster."""
+    recomp = open(os.path.join(ROOT, 'tools', 'recomp.py'), encoding='utf-8').read()
+    p2 = open(os.path.join(RT, 'p2.c'), encoding='utf-8').read()
+    jni = open(os.path.join(ROOT, 'android', 'app', 'src', 'main', 'jni', 'farm_snapshot_jni.c'),
+               encoding='utf-8').read()
+    activity = open(os.path.join(ROOT, 'android', 'app', 'src', 'main', 'java', 'org',
+                                 'hmbtn', 'refarmed', 'HMBTNActivity.java'), encoding='utf-8').read()
+
+    hook = re.search(r"'GF_FARM':\\s*\\{0x800CA24C:\\s*'([^']+)'", recomp)
+    if not hook:
+        return 'main farmer draw hook is missing'
+    calls = hook.group(1)
+    expected = 'p2_draw(c); p2_local_nameplate_projected(c); remote_players_draw(c);'
+    if expected not in calls:
+        return 'local nameplate must run independently before remote roster rendering'
+
+    start = p2.find('void p2_local_nameplate_projected(CPU *c)')
+    end = p2.find('\\n}', start)
+    if start < 0 or end < 0:
+        return 'projected local nameplate renderer is missing'
+    local_body = p2[start:end]
+    if 'btn_remote_players_read' in local_body or 'remote_players_draw' in local_body:
+        return 'local nameplate renderer must not depend on the remote-player list'
+    if 'remote_nameplate(c, &local, sp);' not in local_body:
+        return 'local nameplate must use the projected world-space nameplate renderer'
+    if 'p2_set_local_name(utf, is_owner == JNI_TRUE);' not in jni:
+        return 'JNI must forward the authenticated local display name and Owner flag'
+    if 'nativeSetLocalName(displayName == null ? "Farmer" : displayName, isOwner);' not in activity:
+        return 'Android activity must initialize the local display name before multiplayer roster state'
+    return ''
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     everything = [f for f in sorted(glob.glob(os.path.join(RT, '*.c')))
@@ -552,6 +585,11 @@ def main():
                             friends_state_problem or 'pending birthday text state included in snapshots'))
     if friends_state_problem:
         failed.append('friends_state')
+    nameplate_problem = player_nameplate_path()
+    print('%-16s %s  %s' % ('local_nameplate', 'FAIL' if nameplate_problem else 'ok  ',
+                            nameplate_problem or 'local label is independent of remote roster count'))
+    if nameplate_problem:
+        failed.append('local_nameplate')
     p2_state_problem = p2_machine_state()
     print('%-16s %s  %s' % ('p2_state', 'FAIL' if p2_state_problem else 'ok  ',
                             p2_state_problem or 'farmer-two state inventory included in machine snapshots'))

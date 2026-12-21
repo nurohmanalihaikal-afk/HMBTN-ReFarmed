@@ -649,13 +649,15 @@ MODULE_ENTRY_HOOKS = {'saveload': {0x80136990: 'if (memcard_slot_auto()) { R[2] 
                                    0x80134C48: 'gh_card_save(); build_card_save(); fridge_card_save();',
                                    0x80135380: 'gh_card_load(); build_card_load(); fridge_card_load();'},
                       'GF_TITLE': {0x800B944C: 'g_menu_tile = 320;', 0x800B9324: 'g_menu_tile = -1;'},
-                      # the player's drawing routine (a0 = its position): a second farmer is drawn
+                      # The local account nameplate is deliberately drawn before remote avatars: R:0 means an empty
+# remote roster, not an absent local player. Keep the local label independent of remote rendering.
+# the player's drawing routine (a0 = its position): a second farmer is drawn
                       # by it first (runtime/p2.c)
                       # and its turn is taken once more by a second farmer after the player's;
                       # the faint (tiredness 100) is the whole game's, not the second farmer's
                       # the farm's frame (tick, drawing, HUD) is run once more first for the
                       # second farmer's window (runtime/p2view.c)
-                      'GF_FARM': {0x800CA24C: 'p2_draw(c); remote_players_draw(c); p2_local_nameplate_projected(c);', 0x800DB5CC: 'p2_tick(c);', 0x800C162C: 'cheats_tick(); p2_tick_begin();',
+                      'GF_FARM': {0x800CA24C: 'p2_draw(c); p2_local_nameplate_projected(c); remote_players_draw(c);', 0x800DB5CC: 'p2_tick(c);', 0x800C162C: 'cheats_tick(); p2_tick_begin();',
                                   0x800C14A0: 'machine_farm_frame(c); p2view_frame(c);',
                                   0x800DE3A0: 'if (p2_faint_skipped()) return;',
                                   # farmer 2 in the second machine stays on the farm (runtime/p2.c)
