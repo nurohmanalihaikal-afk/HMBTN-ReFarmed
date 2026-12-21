@@ -1179,12 +1179,31 @@ static void remote_nameplate(CPU *c, const BtnRemotePlayer *player, uint32_t sp)
                      REMOTE_NAME_LIGHT, 0x00FFFFFFu, sp);
 }
 
+void p2_local_nameplate(CPU *c, int x, int y, int depth) {
+    if (!c || !local_player_name[0] || depth <= 0) return;
+    static uint64_t drawn_frame = UINT64_MAX;
+    uint64_t frame = frame_count();
+    if (drawn_frame == frame) return;
+    drawn_frame = frame;
+
+    BtnRemotePlayer local;
+    memset(&local, 0, sizeof local);
+    memcpy(local.name, local_player_name, sizeof local.name);
+    local.is_owner = (uint8_t)local_player_is_owner;
+    remote_anchor_x = x;
+    remote_anchor_y = y;
+    remote_anchor_depth = depth;
+    remote_anchor_valid = 1;
+    remote_nameplate(c, &local, c->r[29]);
+    remote_anchor_valid = 0;
+}
+
+
 void remote_players_draw(CPU *c) {
     if (!c || inside || remote_drawing || g_view2_run) return;
     BtnRemotePlayer remote[BTN_REMOTE_PLAYERS_MAX];
     size_t count = btn_remote_players_read(remote, BTN_REMOTE_PLAYERS_MAX, NULL);
-    int draw_local_name = local_player_name[0] != '\0';
-    if (!count && !draw_local_name) return;
+    if (!count) return;
     if (count > REMOTE_DRAW_MAX) count = REMOTE_DRAW_MAX;
 
     uint32_t a = c->r[4], sp = c->r[29];
@@ -1246,24 +1265,6 @@ void remote_players_draw(CPU *c) {
 
     memcpy(g_ram + (PLAYER & 0x1FFFFF), remote_saved_player, PLAYER_SIZE);
     memcpy(ANIMS_RAM, remote_saved_anims, ANIMS_SIZE);
-    if (draw_local_name) {
-        BtnRemotePlayer local;
-        memset(&local, 0, sizeof local);
-        memcpy(local.name, local_player_name, sizeof local.name);
-        local.is_owner = (uint8_t)local_player_is_owner;
-        /* At the 0x800CA24C hook, a0 still points to the local farmer's
-         * world position. POS is shared game state and can refer to a stale
-         * or secondary-player position, so project the actual draw arguments. */
-        int32_t x = (int32_t)arg_x;
-        int32_t y = (int32_t)arg_y;
-        int32_t z = (int32_t)arg_z;
-        inside = 1;
-        remote_anchor_valid = 0;
-        remote_anchor_depth = 0;
-        remote_project_anchor(c, sp, x, y, z);
-        inside = was_inside;
-        remote_nameplate(c, &local, sp);
-    }
     for (int i = 0; i < P2_SLOTS * 4; i++)
         MEM_W16(slot + (uint32_t)i * 2, places[i]);
     MEM_W32(a, arg_x);
