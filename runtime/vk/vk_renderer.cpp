@@ -1321,9 +1321,9 @@ static void use(int k)
 	struct Saved
 	{
 		Renderer *renderer;
-		decltype(st) st;
+		decltype(st) state;
 		Rect draw_rect;
-		decltype(pend) pend;
+		decltype(pend) pending;
 		bool drawn;
 	};
 	static Saved saved[8];
@@ -1346,9 +1346,9 @@ static void use(int k)
 		saved[k].drawn = true;
 	}
 	renderer = saved[k].renderer;
-	st = saved[k].st;
+	st = saved[k].state;
 	draw_rect = saved[k].draw_rect;
-	pend = saved[k].pend;
+	pend = saved[k].pending;
 	drawn = saved[k].drawn;
 	saved[k] = {};
 	cur_inst = k;
