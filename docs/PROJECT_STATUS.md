@@ -186,3 +186,11 @@ Important limitations:
 - `generated/` is intentionally gitignored and local to the Codespace. Running `gradle clean assembleDebug` alone does not regenerate the MIPS-to-C output, so an old generated file can retain the deleted symbol and fail the Android linker.
 - Correct build order from repository root: `git pull origin android-port-from-main`; `python3 build.py --clean --pak --lang id` (regenerates translated game C sources and data pack using the user's own game files); then `cd android && gradle --no-daemon --max-workers=1 clean assembleDebug`.
 - This is a stale-generated-source build failure, not evidence that the renderer rollback itself failed. Rebuild and device visual verification are still pending.
+
+
+## Emergency visual-isolation rollback (2026-12-22)
+- After the user rebuilt the APK with the projected nameplate removed, POCO X7 Pro still showed a severely undersized/cropped game viewport and black surrounding area. Therefore the earlier GTE-state hypothesis was not sufficient to explain the remaining visual defect.
+- The sprite-anchor local nameplate call had been reintroduced during the prior rollback. It is now also disabled: `tools/recomp.py` no longer injects either `p2_local_nameplate()` or `p2_local_nameplate_projected()` into game draw hooks. The local authenticated display name and Owner flag still flow through JNI, but local nameplate rendering is intentionally deferred.
+- Remote avatar rendering hook `remote_players_draw(c)`, account/session, wardrobe and chat code are preserved. This isolates scene rendering from all local nameplate GPU/order-table allocations while the Android visual regression is investigated.
+- Source guard updated to fail if either local nameplate draw hook is reintroduced before visual recovery.
+- Commits: `894d3337` (remove sprite-anchor nameplate injection), `d0a491d6` (guard). Requires regeneration via `python3 build.py --clean --pak --lang id`, then Android clean assemble, and on-device test. This is a diagnostic isolation step, not a confirmed visual fix.
