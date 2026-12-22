@@ -551,7 +551,7 @@ def player_nameplate_path():
         return 'remote avatar rendering must remain in the main farmer draw hook'
 
     start = p2.find('void p2_local_nameplate(CPU *c, int x, int y, int depth)')
-    end = p2.find('\\nvoid remote_players_draw', start)
+    end = p2.find('\nvoid remote_players_draw', start)
     if start < 0 or end < 0:
         return 'sprite-anchor local nameplate renderer is missing'
     local_body = p2[start:end]
