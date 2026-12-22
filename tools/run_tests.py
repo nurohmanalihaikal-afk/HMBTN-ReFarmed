@@ -524,13 +524,17 @@ def posix_machine_scheduler():
 
 
 def player_nameplate_path():
-    """Keep the local account nameplate independent of the remote-player roster."""
+    """Keep local nameplate drawing on the existing projected sprite-anchor path."""
     recomp = open(os.path.join(ROOT, 'tools', 'recomp.py'), encoding='utf-8').read()
     p2 = open(os.path.join(RT, 'p2.c'), encoding='utf-8').read()
     jni = open(os.path.join(ROOT, 'android', 'app', 'src', 'main', 'jni', 'farm_snapshot_jni.c'),
                encoding='utf-8').read()
     activity = open(os.path.join(ROOT, 'android', 'app', 'src', 'main', 'java', 'org',
                                  'hmbtn', 'refarmed', 'HMBTNActivity.java'), encoding='utf-8').read()
+
+    sprite_hook = "if (k_ == 1) p2_local_nameplate(c, (int16_t)R[3], (int16_t)R[2], (int)gte_read_data(19));"
+    if sprite_hook not in recomp:
+        return 'local nameplate must use the existing sprite-anchor hook and projected GTE depth'
 
     marker = "'GF_FARM': {0x800CA24C: '"
     hook_start = recomp.find(marker)
@@ -541,25 +545,25 @@ def player_nameplate_path():
     if hook_end < 0:
         return 'main farmer draw hook is malformed'
     calls = recomp[hook_start:hook_end]
-    expected = 'p2_draw(c); p2_local_nameplate_projected(c); remote_players_draw(c);'
-    if expected not in calls:
-        return 'local nameplate must run independently before remote roster rendering'
+    if 'p2_local_nameplate_projected' in calls:
+        return 'do not project the local nameplate from the farm frame hook'
+    if 'remote_players_draw(c);' not in calls:
+        return 'remote avatar rendering must remain in the main farmer draw hook'
 
-    start = p2.find('void p2_local_nameplate_projected(CPU *c)')
-    end = p2.find('\nvoid remote_players_draw', start)
+    start = p2.find('void p2_local_nameplate(CPU *c, int x, int y, int depth)')
+    end = p2.find('\\nvoid remote_players_draw', start)
     if start < 0 or end < 0:
-        return 'projected local nameplate renderer is missing'
+        return 'sprite-anchor local nameplate renderer is missing'
     local_body = p2[start:end]
     if 'btn_remote_players_read' in local_body or 'remote_players_draw' in local_body:
         return 'local nameplate renderer must not depend on the remote-player list'
-    if 'remote_nameplate(c, &local, sp);' not in local_body:
-        return 'local nameplate must use the projected world-space nameplate renderer'
+    if 'remote_nameplate(c, &local, c->r[29]);' not in local_body:
+        return 'local nameplate must use the existing PS1 glyph/order-table path'
     if 'p2_set_local_name(utf, is_owner == JNI_TRUE);' not in jni:
         return 'JNI must forward the authenticated local display name and Owner flag'
     if 'nativeSetLocalName(displayName == null ? "Farmer" : displayName, isOwner);' not in activity:
         return 'Android activity must initialize the local display name before multiplayer roster state'
     return ''
-
 def main():
     os.makedirs(OUT, exist_ok=True)
     everything = [f for f in sorted(glob.glob(os.path.join(RT, '*.c')))
