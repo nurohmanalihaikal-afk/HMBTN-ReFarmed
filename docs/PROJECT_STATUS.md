@@ -170,3 +170,11 @@ Important limitations:
 - Android NDK compile smoke test run `50070833999`: success. Gradle built native libraries for `arm64-v8a` and `armeabi-v7a`, completed Android Java compilation, and reported `BUILD SUCCESSFUL` (20 actionable tasks).
 - This remains a compile/link smoke test with non-game symbol stubs. It does not create or validate a playable APK and does not replace on-device acceptance testing.
 - The next active acceptance work remains device verification of the R1/R2 HUD correction and the offline progression chain: harvested item → shipping bin → 17:00 payout → sleep/day advance → verify money, date and shipped-item state after reload. Do not start online integration during this phase.
+
+
+## Android renderer regression rollback (2026-12-22)
+- User reported that the first APK built after the projected local-nameplate experiment showed large black regions and torn/corrupted terrain on POCO X7 Pro; the immediately preceding Android build had normal scene rendering.
+- Root-cause candidate identified in `p2_local_nameplate_projected()`: it calls the game's projection routine again through `remote_project_anchor()` from the farm draw hook. That helper restores MIPS CPU registers and HI/LO but does not preserve GTE state, so invoking it during the main scene draw can contaminate subsequent geometry projection. This is a source-level diagnosis, not yet confirmed by a post-fix device test.
+- Removed the projected local-nameplate function and its farm-frame hook. Restored the established sprite-anchor path: `p2_local_nameplate()` uses the already projected sprite coordinates and GTE depth at the sprite-builder hook; remote avatar drawing remains in the farm draw hook.
+- Updated the source regression guard to require the sprite-anchor path and prohibit the extra projection call. Commits: `e83200c`, `4e1023e`, `4a94cf0`, `cb134e1` (latest branch head at this checkpoint).
+- Required next verification: run runtime tests, regenerate/rebuild the Android native library and APK, then retest the same farm and Mineral Town scenes on POCO X7 Pro. Do not mark the visual regression fixed until screenshots confirm terrain and fullscreen rendering are normal.
