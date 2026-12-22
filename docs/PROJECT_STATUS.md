@@ -2,7 +2,7 @@
 
 Last updated: 2026-12-22
 
-Latest source checkpoint: branch head `661df6d6747ee3a035755eb022b4fb86547816fd` (2026-12-21). Baseline Runtime Tests run `50839779918` and Android NDK compile smoke test run `50839779941` passed on parent `6760608`. New source-guard CI runs `50926235783` (Runtime Tests) and `50926235748` (Android NDK compile smoke test) were triggered for `661df6d`; at this update the runtime run is pending and the Android job is still setting up its SDK. The NDK workflow uses non-game CI stubs and does not create a playable APK. The last user-reported successful local APK build was at commit `9544d2f5546391d9a95484a059d24ef1b8d95da4`; the latest nameplate changes still need an APK rebuild and on-device verification.
+Latest branch head `79c7a72e187b1599b3c216c5dd195d5c3e9d591d` (2026-12-22), which records the source checkpoint from `661df6d6747ee3a035755eb022b4fb86547816fd`; that commit contains the local-nameplate renderer ordering and regression guard. Runtime Tests run `50926383680` and Android NDK compile smoke test run `50926383577` both passed on `79c7a72` (same runtime source as `661df6d`; the earlier runs for `661df6d` were cancelled when the documentation checkpoint was pushed). The NDK workflow uses non-game CI stubs and does not create a playable APK. The last user-reported successful local APK build was at commit `9544d2f5546391d9a95484a059d24ef1b8d95da4`; the latest nameplate changes still need an APK rebuild and on-device verification.
 
 ## Final product vision — unchanged
 Android-first Harvest Moon BTN ReFarmed that eventually becomes an MMO-scale shared world for hundreds and ultimately thousands of concurrent real players. Players gather in a lively shared Mineral Town, meet and interact, chat and attend events. Each player owns a persistent private farm; visits require permission. The world has a shared global calendar/time and hybrid NPC + real-player population.
@@ -27,14 +27,14 @@ Implemented in the server branch:
 - scrypt password hashing, registration/login, opaque bearer tokens, hashed persistent sessions and logout/revocation.
 - Authenticated WebSocket joins derive stable player identity from the session, not client-supplied IDs.
 - Private farm load/save with optimistic revision checks, 256 KiB payload bound and immutable SHA-256-checksummed save history.
-- Owner-managed visitor/editor access grants, revocation, and access-checked farm reads.
+- Private-farm visitor/editor grants are disabled at the HTTP API. The PostgreSQL schema and low-level store still contain legacy `farm_access` support, but current API routes do not expose or use it; remove that unused path in a dedicated cleanup before production.
 - Authenticated HTTP endpoints for account and farm operations.
 
 Not yet complete or verified:
 - No production PostgreSQL instance or deployment credentials are connected; live database migrations and real-database integration remain unverified.
 - Android game runtime is not yet connected to account/auth or WebSocket services.
 - Farm persistence now validates a versioned snapshot and preserves exact eight-byte BTN field records by farm/greenhouse grid coordinate. Confirmed memory locations and greenhouse expansions are documented; crop-byte semantics and a native Android exporter are still unresolved.
-- Editor access is recorded but editor write operations are not yet implemented.
+- No visitor or editor access is enabled. Private farms remain owner-only, as required by the locked product design.
 - Shared global calendar/events, authoritative town simulation, moderation, backups/restore, distributed rate limiting, horizontal scaling and measured load capacity remain future work.
 
 Next implementation order:
