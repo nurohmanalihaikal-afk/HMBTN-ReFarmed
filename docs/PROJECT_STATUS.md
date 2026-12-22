@@ -178,3 +178,11 @@ Important limitations:
 - Removed the projected local-nameplate function and its farm-frame hook. Restored the established sprite-anchor path: `p2_local_nameplate()` uses the already projected sprite coordinates and GTE depth at the sprite-builder hook; remote avatar drawing remains in the farm draw hook.
 - Updated the source regression guard to require the sprite-anchor path and prohibit the extra projection call. Commits: `e83200c`, `4e1023e`, `4a94cf0`, `cb134e1` (latest branch head at this checkpoint).
 - Required next verification: run runtime tests, regenerate/rebuild the Android native library and APK, then retest the same farm and Mineral Town scenes on POCO X7 Pro. Do not mark the visual regression fixed until screenshots confirm terrain and fullscreen rendering are normal.
+
+
+## Build failure diagnosis — stale generated Android source (2026-12-22)
+- User's Codespaces Gradle build failed at link time with `undefined symbol: p2_local_nameplate_projected`, referenced by `generated/GF_FARM_003.c:5880`.
+- The current tracked recompiler source no longer emits that call: `tools/recomp.py` has the farm hook restored to `p2_draw(c); remote_players_draw(c);`. The function definition was removed from `runtime/p2.c` as intended.
+- `generated/` is intentionally gitignored and local to the Codespace. Running `gradle clean assembleDebug` alone does not regenerate the MIPS-to-C output, so an old generated file can retain the deleted symbol and fail the Android linker.
+- Correct build order from repository root: `git pull origin android-port-from-main`; `python3 build.py --clean --pak --lang id` (regenerates translated game C sources and data pack using the user's own game files); then `cd android && gradle --no-daemon --max-workers=1 clean assembleDebug`.
+- This is a stale-generated-source build failure, not evidence that the renderer rollback itself failed. Rebuild and device visual verification are still pending.
