@@ -269,10 +269,6 @@ public class HMBTNActivity extends SDLActivity {
                 Toast.LENGTH_LONG).show();
         }
 
-        /* Request landscape before SDLActivity creates its native surface. The native
-         * renderer samples the drawable dimensions during startup; requesting rotation
-         * after super.onCreate() can let SDL initialize against the old portrait surface. */
-        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
         super.onCreate(savedInstanceState);
 
         /* Do not resume SDL/native gameplay when the bundled game data is unavailable. */
@@ -280,6 +276,8 @@ public class HMBTNActivity extends SDLActivity {
             finish();
             return;
         }
+
+        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
 
         hideSystemUi();
         installGlobalChatOverlay();
