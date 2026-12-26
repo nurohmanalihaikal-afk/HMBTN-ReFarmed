@@ -115,3 +115,5 @@ Java_org_hmbtn_refarmed_HMBTNActivity_nativeSetLocalName(JNIEnv *env, jclass cla
     p2_set_local_name(utf, is_owner == JNI_TRUE);
     if (utf) (*env)->ReleaseStringUTFChars(env, name, utf);
 }
+
+
