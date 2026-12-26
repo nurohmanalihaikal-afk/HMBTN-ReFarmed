@@ -159,7 +159,9 @@ static const struct { uint32_t at, size; } GLOBALS[] = {
  * player's loaded another, farmer 2's animation pointed into the player's file, and drawing farmer
  * 2 looked for a picture that was not there for ever (80015B24). Farmer 2 has a copy of its own. */
 #define ANIMS 0x8007BFF8u
-#define ANIMS_SIZE 0x3800       /* up to 8007F7F8, where other things are kept */
+#define ANIMS_SIZE 0x3800
+_Static_assert(PLAYER_SIZE == REMOTE_PLAYER_STATE_SIZE, "remote animation cache player snapshot size mismatch");
+_Static_assert(ANIMS_SIZE == REMOTE_ANIMS_STATE_SIZE, "remote animation cache animation snapshot size mismatch");       /* up to 8007F7F8, where other things are kept */
 /* what is thrown (an item on the ground, in the shipping bin): 3 places of 52 bytes from 80128BB0 (+2:
  * what flies, 0 = free), moved by 800CC0F8 through the farm's tick until it lands. The landing
  * (800CCBE8) ends the throw on the player's struct (+06C 00000040: until then the thrower cannot
