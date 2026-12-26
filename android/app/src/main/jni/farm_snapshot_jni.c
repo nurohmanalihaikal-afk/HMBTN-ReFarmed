@@ -1,6 +1,7 @@
 #include <jni.h>
 #include <stdint.h>
 #include <stdlib.h>
+#include <stdio.h>
 
 #include "farm_snapshot.h"
 #include "player_snapshot.h"
@@ -114,4 +115,31 @@ Java_org_hmbtn_refarmed_HMBTNActivity_nativeSetLocalName(JNIEnv *env, jclass cla
     const char *utf = name ? (*env)->GetStringUTFChars(env, name, NULL) : NULL;
     p2_set_local_name(utf, is_owner == JNI_TRUE);
     if (utf) (*env)->ReleaseStringUTFChars(env, name, utf);
+}
+
+
+/* Enable texture capture at runtime without changing the user's graphics defaults. */
+extern void config_user_dir(char *out, size_t n);
+extern void texpack_dump_to(const char *dir);
+extern void texpack_dump3d_to(const char *dir);
+
+JNIEXPORT void JNICALL
+Java_org_hmbtn_refarmed_HMBTNActivity_nativeStartTextureDump(JNIEnv *env, jclass clazz) {
+    (void)env;
+    (void)clazz;
+    char userdir[1200], dump2d[1400], dump3d[1400];
+    config_user_dir(userdir, sizeof userdir);
+    snprintf(dump2d, sizeof dump2d, "%stextures/dump", userdir);
+    snprintf(dump3d, sizeof dump3d, "%stextures/dump/3d", userdir);
+    texpack_dump_to(dump2d);
+    texpack_dump3d_to(dump3d);
+}
+
+JNIEXPORT jstring JNICALL
+Java_org_hmbtn_refarmed_HMBTNActivity_nativeGetTextureDumpPath(JNIEnv *env, jclass clazz) {
+    (void)clazz;
+    char userdir[1200], dump[1400];
+    config_user_dir(userdir, sizeof userdir);
+    snprintf(dump, sizeof dump, "%stextures/dump", userdir);
+    return (*env)->NewStringUTF(env, dump);
 }
