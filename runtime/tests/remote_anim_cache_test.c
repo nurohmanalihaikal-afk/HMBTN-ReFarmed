@@ -13,6 +13,7 @@ int main(void) {
     BtnRemotePlayer roster[BTN_REMOTE_PLAYERS_MAX];
     uint8_t initial_player[REMOTE_PLAYER_STATE_SIZE];
     uint8_t initial_anims[REMOTE_ANIMS_STATE_SIZE];
+    memset(roster, 0, sizeof roster);
     memset(initial_player, 0x11, sizeof initial_player);
     memset(initial_anims, 0x22, sizeof initial_anims);
     remote_anim_cache_reset();
