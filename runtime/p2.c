@@ -1021,7 +1021,9 @@ void p2_draw(CPU *c) {
  * authenticated zone snapshot; ground height is queried from the currently loaded scene.
  * A bounded shared sprite slot is reused in command order, like the existing second-farmer path. */
 #define REMOTE_DRAW_MAX 16
-#define REMOTE_ANIM_CACHE_MAX BTN_REMOTE_PLAYERS_MAX
+/* Only players submitted to the renderer need a full animation snapshot.
+ * 16 slots bound the static cache to the actual per-frame draw limit. */
+#define REMOTE_ANIM_CACHE_MAX REMOTE_DRAW_MAX
 static uint8_t remote_saved_player[PLAYER_SIZE];
 static uint8_t remote_saved_anims[ANIMS_SIZE];
 typedef struct {
@@ -1211,10 +1213,14 @@ void remote_players_draw(CPU *c) {
     if (!c || inside || remote_drawing || g_view2_run) return;
     BtnRemotePlayer remote[BTN_REMOTE_PLAYERS_MAX];
     size_t roster_count = btn_remote_players_read(remote, BTN_REMOTE_PLAYERS_MAX, NULL);
-    remote_anim_prune(remote, roster_count);
     if (!roster_count) return;
     size_t count = roster_count;
     if (count > REMOTE_DRAW_MAX) count = REMOTE_DRAW_MAX;
+    /* Cache only the UUIDs currently eligible for drawing. This keeps the cache
+     * bounded to 16 complete player+animation snapshots without tying state to
+     * roster array order. Players outside the draw window are reinitialized
+     * when they enter it. */
+    remote_anim_prune(remote, count);
 
     uint32_t a = c->r[4], sp = c->r[29];
     uint32_t regs[32], hi = c->hi, lo = c->lo;
