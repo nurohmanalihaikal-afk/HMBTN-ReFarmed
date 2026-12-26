@@ -1204,14 +1204,16 @@ void remote_players_draw(CPU *c) {
     if (!c || inside || remote_drawing || g_view2_run) return;
     BtnRemotePlayer remote[BTN_REMOTE_PLAYERS_MAX];
     size_t roster_count = btn_remote_players_read(remote, BTN_REMOTE_PLAYERS_MAX, NULL);
-    if (!roster_count) return;
     size_t count = roster_count;
     if (count > REMOTE_DRAW_MAX) count = REMOTE_DRAW_MAX;
+    /* Prune even when the roster is empty: otherwise a fully disconnected
+     * session leaves stale animation snapshots for the next connection. */
+    remote_anim_cache_prune(remote, count);
+    if (!count) return;
     /* Cache only the UUIDs currently eligible for drawing. This keeps the cache
      * bounded to 16 complete player+animation snapshots without tying state to
      * roster array order. Players outside the draw window are reinitialized
      * when they enter it. */
-    remote_anim_cache_prune(remote, count);
 
     uint32_t a = c->r[4], sp = c->r[29];
     uint32_t regs[32], hi = c->hi, lo = c->lo;
