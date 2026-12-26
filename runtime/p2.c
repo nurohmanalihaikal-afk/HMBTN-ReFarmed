@@ -1058,6 +1058,18 @@ void p2_remote_anchor(int x, int y) {
     remote_anchor_valid = 1;
 }
 
+/* Invoke the game's allocator/text routines while preserving the caller's stack convention. */
+static uint32_t remote_call4(CPU *c, uint32_t at, uint32_t a0, uint32_t a1,
+                             uint32_t a2, uint32_t a3, uint32_t sp) {
+    c->r[29] = sp;
+    c->r[4] = a0;
+    c->r[5] = a1;
+    c->r[6] = a2;
+    c->r[7] = a3;
+    call_addr(c, at);
+    return c->r[2];
+}
+
 /* Decode names with the same language-aware font mapping as the port's own text.
  * The wire name is at most 20 bytes; padding keeps UTF-8 lookahead inside this local buffer. */
 static int remote_glyph_code(const char **cursor) {
