@@ -1033,11 +1033,27 @@ typedef struct {
 static RemoteAnimState remote_anim_cache[REMOTE_ANIM_CACHE_MAX];
 static int remote_drawing;
 
+static int remote_id_present(const BtnRemotePlayer *roster, size_t count, const char id[37]) {
+    if (!id[0]) return 0;
+    for (size_t i = 0; i < count; i++)
+        if (memcmp(roster[i].id, id, 36) == 0) return 1;
+    return 0;
+}
+
+static void remote_anim_prune(const BtnRemotePlayer *roster, size_t count) {
+    for (size_t i = 0; i < REMOTE_ANIM_CACHE_MAX; i++) {
+        RemoteAnimState *state = &remote_anim_cache[i];
+        if (state->valid && !remote_id_present(roster, count, state->id))
+            memset(state, 0, sizeof *state);
+    }
+}
+
 static RemoteAnimState *remote_anim_state(const BtnRemotePlayer *player) {
+    if (!player->id[0]) return NULL;
     RemoteAnimState *empty = NULL;
     for (size_t i = 0; i < REMOTE_ANIM_CACHE_MAX; i++) {
         RemoteAnimState *state = &remote_anim_cache[i];
-        if (state->valid && memcmp(state->id, player->id, sizeof state->id) == 0)
+        if (state->valid && memcmp(state->id, player->id, 36) == 0)
             return state;
         if (!state->valid && !empty) empty = state;
     }
@@ -1192,8 +1208,10 @@ static void remote_nameplate(CPU *c, const BtnRemotePlayer *player, uint32_t sp)
 void remote_players_draw(CPU *c) {
     if (!c || inside || remote_drawing || g_view2_run) return;
     BtnRemotePlayer remote[BTN_REMOTE_PLAYERS_MAX];
-    size_t count = btn_remote_players_read(remote, BTN_REMOTE_PLAYERS_MAX, NULL);
-    if (!count) return;
+    size_t roster_count = btn_remote_players_read(remote, BTN_REMOTE_PLAYERS_MAX, NULL);
+    remote_anim_prune(remote, roster_count);
+    if (!roster_count) return;
+    size_t count = roster_count;
     if (count > REMOTE_DRAW_MAX) count = REMOTE_DRAW_MAX;
 
     uint32_t a = c->r[4], sp = c->r[29];
