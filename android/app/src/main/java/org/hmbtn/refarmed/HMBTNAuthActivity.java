@@ -224,8 +224,12 @@ public final class HMBTNAuthActivity extends Activity {
    }
    if(code<200||code>=300)throw new Exception(result.optString("error","HTTP "+code));
    String token=result.optString("token","");JSONObject player=result.optJSONObject("player");
+   JSONObject account=result.optJSONObject("account");
    String name=player==null?user:player.optString("displayName",user);
-   boolean isOwner=player!=null && player.optBoolean("isOwner",false);
+   // The API exposes the authenticated role on both account and player.
+   // Accept either authoritative response field so the Android-to-native GM flag is not lost.
+   boolean isOwner=(account!=null && account.optBoolean("isOwner",false)) ||
+       (player!=null && player.optBoolean("isOwner",false));
    if(token.length()<40)throw new Exception("Token sesi tidak valid dari server.");
    // Railway endpoint is fixed in this build; do not persist stale Codespaces URLs.
    runOnUiThread(()->{Intent i=new Intent(this,HMBTNActivity.class);
