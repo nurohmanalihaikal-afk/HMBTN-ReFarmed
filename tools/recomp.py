@@ -548,7 +548,7 @@ MODULE_SITE_HOOKS = {
                 0x800BD0B8: 'first_house_cabinet();',
                 # the farmer's sprite built (its jal 80016C08 at 800CA210, the VRAM places at
                 # sp+28): the outfit's colours on the body's palette (runtime/outfit.c)
-                0x800CA218: 'outfit_player_built(c); p2_local_nameplate(c);',
+                0x800CA218: 'outfit_player_built(c);',
                 # a villager talked to with X: its talk script starts at 800C88F0 (800C8808, a
                 # villager's spot: s0 the villager, s1 the player) or at 800C9048 (800C8FA8, the
                 # villager in front: s0 the player, s1 the villager; hooked just after, 800C9050):
@@ -657,7 +657,7 @@ MODULE_ENTRY_HOOKS = {'saveload': {0x80136990: 'if (memcard_slot_auto()) { R[2] 
                       # the faint (tiredness 100) is the whole game's, not the second farmer's
                       # the farm's frame (tick, drawing, HUD) is run once more first for the
                       # second farmer's window (runtime/p2view.c)
-                      'GF_FARM': {0x800CA24C: 'p2_local_anchor_reset(); p2_draw(c); remote_players_draw(c);', 0x800DB5CC: 'p2_tick(c);', 0x800C162C: 'cheats_tick(); p2_tick_begin();',
+                      'GF_FARM': {0x800CA24C: 'p2_draw(c); remote_players_draw(c);', 0x800DB5CC: 'p2_tick(c);', 0x800C162C: 'cheats_tick(); p2_tick_begin();',
                                   0x800C14A0: 'machine_farm_frame(c); p2view_frame(c);',
                                   0x800DE3A0: 'if (p2_faint_skipped()) return;',
                                   # farmer 2 in the second machine stays on the farm (runtime/p2.c)
