@@ -74,8 +74,12 @@ int main(void) {
     CHECK(remote_anim_cache_get(&roster[REMOTE_ANIM_CACHE_MAX], initial_player, initial_anims) == NULL);
     remote_anim_cache_prune(roster, REMOTE_ANIM_CACHE_MAX - 1);
     CHECK(remote_anim_cache_get(&roster[REMOTE_ANIM_CACHE_MAX], initial_player, initial_anims) != NULL);
+    RemoteAnimState *last = remote_anim_cache_get(&roster[REMOTE_ANIM_CACHE_MAX], initial_player, initial_anims);
+    CHECK(last != NULL);
+    memset(last->player, 0xEE, sizeof last->player);
     remote_anim_cache_prune(NULL, 0);
-    CHECK(remote_anim_cache_get(&roster[REMOTE_ANIM_CACHE_MAX], initial_player, initial_anims) != NULL);
+    last = remote_anim_cache_get(&roster[REMOTE_ANIM_CACHE_MAX], initial_player, initial_anims);
+    CHECK(last != NULL && last->player[0] == 0x11 && last->anims[0] == 0x22);
 
     puts("remote animation cache: UUID isolation, reorder, prune, rejoin and capacity passed");
     return 0;
