@@ -1032,6 +1032,7 @@ typedef struct {
 } RemoteAnimState;
 static RemoteAnimState remote_anim_cache[REMOTE_ANIM_CACHE_MAX];
 static int remote_drawing;
+static int local_anchor_valid, local_anchor_x, local_anchor_y, local_anchor_depth;
 
 static int remote_id_present(const BtnRemotePlayer *roster, size_t count, const char id[37]) {
     if (!id[0]) return 0;
@@ -1097,6 +1098,15 @@ void p2_remote_anchor(int x, int y) {
     remote_anchor_y = y;
     remote_anchor_depth = depth;
     remote_anchor_valid = 1;
+}
+
+void p2_local_anchor_reset(void) { local_anchor_valid = 0; }
+void p2_local_anchor(int x, int y) {
+    if (remote_drawing || inside) return;
+    int depth = (int)(gte_read_data(19) & 0xFFFFu);
+    if (depth <= 0) return;
+    local_anchor_x = x; local_anchor_y = y; local_anchor_depth = depth;
+    local_anchor_valid = 1;
 }
 
 /* Invoke the game's allocator/text routines while preserving the caller's stack convention. */
@@ -1172,36 +1182,38 @@ static uint32_t remote_draw_text(CPU *c, uint32_t ot, uint32_t packet, const cha
     return packet;
 }
 
-static void remote_nameplate(CPU *c, const BtnRemotePlayer *player, uint32_t sp) {
-    if (!remote_anchor_valid || remote_anchor_depth <= 0 ||
-        remote_anchor_y < -64 || remote_anchor_y > 300) return;
-    int name_n = remote_text_length(player->name);
-    int owner_n = player->is_owner ? 8 : 0;
+static void draw_nameplate(CPU *c, const char *name, int is_owner,
+                             int anchor_x, int anchor_y, int anchor_depth, uint32_t sp) {
+    if (anchor_depth <= 0 || anchor_y < -64 || anchor_y > 300) return;
+    int name_n = remote_text_length(name), owner_n = is_owner ? 8 : 0;
     int glyphs = name_n + owner_n;
     if (!glyphs) return;
-
-    /* World-space sprites and markers use the world's depth-sorted ordering table.
-     * The friends-page table at GFX+216 is a UI table and can bury/misorder these glyphs. */
-    uint32_t gfx = MEM_R32(REMOTE_GFX);
-    uint32_t ot_base = MEM_R32(gfx + 288u);
-    int ot_index = remote_anchor_depth / 4 - 1;
+    uint32_t gfx = MEM_R32(REMOTE_GFX), ot_base = MEM_R32(gfx + 288u);
+    int ot_index = anchor_depth / 4 - 1;
     if (ot_index < 0) ot_index = 0;
     if (ot_index >= 2048) ot_index = 2047;
     uint32_t ot = ot_base + (uint32_t)ot_index * 4u;
     uint32_t packet = remote_call4(c, REMOTE_ALLOC_AT,
                                    (uint32_t)glyphs * REMOTE_GLYPH_SIZE, 0, 0, 0, sp);
     if (!packet) return;
-
-    if (g_sprite_tags) gpu_sprite_begin(remote_anchor_x, remote_anchor_y);
-    if (player->is_owner) {
-        const char *owner = "OWNER GM";
-        packet = remote_draw_text(c, ot, packet, owner,
-                                  remote_anchor_x - owner_n * 4, remote_anchor_y - 60,
+    if (g_sprite_tags) gpu_sprite_begin(anchor_x, anchor_y);
+    if (is_owner)
+        packet = remote_draw_text(c, ot, packet, "OWNER GM",
+                                  anchor_x - owner_n * 4, anchor_y - 60,
                                   REMOTE_OWNER_RED, 0x00FFFFFFu, sp);
-    }
-    remote_draw_text(c, ot, packet, player->name,
-                     remote_anchor_x - name_n * 4, remote_anchor_y - 48,
-                     REMOTE_NAME_LIGHT, 0x00FFFFFFu, sp);
+    remote_draw_text(c, ot, packet, name, anchor_x - name_n * 4,
+                     anchor_y - 48, REMOTE_NAME_LIGHT, 0x00FFFFFFu, sp);
+}
+static void remote_nameplate(CPU *c, const BtnRemotePlayer *player, uint32_t sp) {
+    if (remote_anchor_valid)
+        draw_nameplate(c, player->name, player->is_owner, remote_anchor_x,
+                       remote_anchor_y, remote_anchor_depth, sp);
+}
+void p2_local_nameplate(CPU *c) {
+    if (!c || remote_drawing || inside || !local_anchor_valid || !local_player_name[0]) return;
+    draw_nameplate(c, local_player_name, local_player_is_owner, local_anchor_x,
+                   local_anchor_y, local_anchor_depth, c->r[29]);
+    local_anchor_valid = 0;
 }
 
 
