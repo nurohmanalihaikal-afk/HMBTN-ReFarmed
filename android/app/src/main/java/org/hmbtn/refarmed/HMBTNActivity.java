@@ -9,8 +9,6 @@ import android.view.View;
 import android.view.Gravity;
 import android.view.inputmethod.InputMethodManager;
 import android.content.Context;
-import android.content.Intent;
-import android.net.Uri;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.widget.FrameLayout;
@@ -37,9 +35,6 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.security.MessageDigest;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipOutputStream;
-import java.io.IOException;
 
 public class HMBTNActivity extends SDLActivity {
     private static final String TAG = "HMBTN";
@@ -63,9 +58,6 @@ public class HMBTNActivity extends SDLActivity {
     public static native void nativeSetLocalOutfit(int outfit);
     public static native void nativeSetOwnerPrivileges(boolean enabled);
     public static native void nativeSetLocalName(String name, boolean isOwner);
-    public static native void nativeStartTextureDump();
-    public static native String nativeGetTextureDumpPath();
-    private static final int REQUEST_EXPORT_TEXTURE_DUMP = 7402;
     private HMBTNNetwork multiplayer;
     private final Handler multiplayerHandler = new Handler(Looper.getMainLooper());
     private boolean positionSyncRunning;
@@ -359,10 +351,6 @@ public class HMBTNActivity extends SDLActivity {
         wardrobe.setText("PAKAIAN"); wardrobe.setTextSize(8);
         wardrobe.setMinWidth(dp(58)); wardrobe.setPadding(dp(2), 0, dp(2), 0);
         header.addView(wardrobe, new LinearLayout.LayoutParams(dp(62), dp(25)));
-        Button textureTools = new Button(this);
-        textureTools.setText("DUMP"); textureTools.setTextSize(8);
-        textureTools.setMinWidth(dp(42)); textureTools.setPadding(0, 0, 0, 0);
-        header.addView(textureTools, new LinearLayout.LayoutParams(dp(44), dp(25)));
         Button collapse = new Button(this);
         collapse.setText("—"); collapse.setTextSize(12); collapse.setMinWidth(dp(36));
         collapse.setPadding(0, 0, 0, 0);
@@ -401,7 +389,6 @@ public class HMBTNActivity extends SDLActivity {
         cp.topMargin = dp(4); chatPanel.addView(composer, cp);
 
         wardrobe.setOnClickListener(v -> openWardrobe());
-        textureTools.setOnClickListener(v -> openTextureTools());
         send.setOnClickListener(v -> sendGlobalChatFromOverlay());
         chatInput.setOnEditorActionListener((v, action, event) -> {
             sendGlobalChatFromOverlay(); return true;
@@ -638,65 +625,6 @@ public class HMBTNActivity extends SDLActivity {
         if (chatMessages.getParent() instanceof ScrollView) {
             ((ScrollView)chatMessages.getParent()).post(() ->
                 ((ScrollView)chatMessages.getParent()).fullScroll(View.FOCUS_DOWN));
-        }
-    }
-
-    private void openTextureTools() {
-        new AlertDialog.Builder(this)
-            .setTitle("ALAT TEKSTUR")
-            .setItems(new String[] {"Mulai rekam tekstur", "Ekspor hasil ke ZIP"}, (dialog, which) -> {
-                if (which == 0) {
-                    nativeStartTextureDump();
-                    Toast.makeText(this, "Perekaman tekstur aktif. Mainkan area dan karakter yang ingin direkam.", Toast.LENGTH_LONG).show();
-                } else {
-                    Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
-                    intent.addCategory(Intent.CATEGORY_OPENABLE);
-                    intent.setType("application/zip");
-                    intent.putExtra(Intent.EXTRA_TITLE, "HMBTN-texture-dump.zip");
-                    startActivityForResult(intent, REQUEST_EXPORT_TEXTURE_DUMP);
-                }
-            }).show();
-    }
-
-    @Override
-    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode != REQUEST_EXPORT_TEXTURE_DUMP || resultCode != RESULT_OK ||
-            data == null || data.getData() == null) return;
-        Uri destination = data.getData();
-        new Thread(() -> {
-            OutputStream destinationStream = getContentResolver().openOutputStream(destination);
-            if (destinationStream == null) throw new IOException("Tidak bisa membuka tujuan ekspor");
-            try (OutputStream raw = destinationStream;
-                 ZipOutputStream zip = new ZipOutputStream(raw)) {
-                File root = new File(nativeGetTextureDumpPath());
-                if (!root.isDirectory()) throw new IOException("Folder dump belum ada. Mulai rekam tekstur dan mainkan gim terlebih dahulu.");
-                addTextureFilesToZip(root, root, zip);
-                zip.finish();
-                runOnUiThread(() -> Toast.makeText(this, "Ekspor tekstur selesai.", Toast.LENGTH_LONG).show());
-            } catch (Exception e) {
-                Log.e(TAG, "Texture dump export failed", e);
-                runOnUiThread(() -> Toast.makeText(this, "Ekspor gagal: " + e.getMessage(), Toast.LENGTH_LONG).show());
-            }
-        }, "HMBTN-texture-export").start();
-    }
-
-    private void addTextureFilesToZip(File root, File current, ZipOutputStream zip) throws IOException {
-        File[] children = current.listFiles();
-        if (children == null) return;
-        for (File child : children) {
-            if (child.isDirectory()) {
-                addTextureFilesToZip(root, child, zip);
-            } else if (child.isFile()) {
-                String name = root.toURI().relativize(child.toURI()).getPath();
-                zip.putNextEntry(new ZipEntry(name));
-                try (InputStream in = new FileInputStream(child)) {
-                    byte[] buffer = new byte[8192];
-                    int count;
-                    while ((count = in.read(buffer)) != -1) zip.write(buffer, 0, count);
-                }
-                zip.closeEntry();
-            }
         }
     }
 
