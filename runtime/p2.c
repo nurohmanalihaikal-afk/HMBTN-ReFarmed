@@ -1211,8 +1211,13 @@ static void remote_nameplate(CPU *c, const BtnRemotePlayer *player, uint32_t sp)
 }
 void p2_local_nameplate(CPU *c) {
     if (!c || remote_drawing || inside || !local_anchor_valid || !local_player_name[0]) return;
+    uint32_t regs[32], hi = c->hi, lo = c->lo;
+    memcpy(regs, c->r, sizeof regs);
     draw_nameplate(c, local_player_name, local_player_is_owner, local_anchor_x,
-                   local_anchor_y, local_anchor_depth, c->r[29]);
+                   local_anchor_y, local_anchor_depth, regs[29]);
+    memcpy(c->r, regs, sizeof regs);
+    c->hi = hi;
+    c->lo = lo;
     local_anchor_valid = 0;
 }
 
