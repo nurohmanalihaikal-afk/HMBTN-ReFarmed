@@ -39,7 +39,9 @@ int main(void) {
 
     /* A departed UUID is removed; a later new UUID gets clean initial state. */
     remote_anim_cache_prune(&roster[0], 1);
-    CHECK(remote_anim_cache_get(&roster[1], initial_player, initial_anims) != bravo);
+    RemoteAnimState *rejoined = remote_anim_cache_get(&roster[1], initial_player, initial_anims);
+    CHECK(rejoined != NULL);
+    CHECK(rejoined->player[0] == 0x11 && rejoined->anims[0] == 0x22);
     player_id(&roster[1], "uuid-player-charlie");
     RemoteAnimState *charlie = remote_anim_cache_get(&roster[1], initial_player, initial_anims);
     CHECK(charlie && charlie != bravo);
