@@ -939,7 +939,13 @@ int main(int argc, char **argv) {
         g_hd_images = g_cfg.hdimages && g_texpack;
         g_smooth_sprites = g_cfg.smoothsprites;
         if (g_cfg.dumptextures) {
+#ifdef __ANDROID__
+            char userdir[1200];
+            config_user_dir(userdir, sizeof userdir);
+            snprintf(dir, sizeof dir, "%s/textures/dump", userdir);
+#else
             snprintf(dir, sizeof dir, "%stextures/dump", exe_dir);
+#endif
             texpack_dump_to(dir);
             LOGI("dumping textures to %s", dir);
         }
@@ -968,7 +974,13 @@ int main(int argc, char **argv) {
             texpack_places3d(dir);  /* where they were, too: images found again after a save state */
         }
         if (g_cfg.dumptextures3d) {
+#ifdef __ANDROID__
+            char userdir[1200];
+            config_user_dir(userdir, sizeof userdir);
+            snprintf(dir, sizeof dir, "%s/textures/dump/3d", userdir);
+#else
             snprintf(dir, sizeof dir, "%stextures/dump/3d", exe_dir);
+#endif
             texpack_dump3d_to(dir);
             LOGI("dumping 3D textures to %s", dir);
         }
