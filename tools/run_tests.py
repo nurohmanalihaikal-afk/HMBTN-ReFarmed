@@ -539,8 +539,13 @@ def player_nameplate_path():
         return 'local nameplate must draw only after the main farmer draw call returns'
     if "MODULE_POST_CALL_TARGETS = {'GF_FARM': {0x800C17D8: 0x800CA24C}}" not in recomp:
         return 'post-call hook must validate the exact main farmer draw target'
-    emitter = recomp[recomp.find("elif k == 'call':"):]
-    if emitter.find("self.call_expr(mod, t)") < 0 or emitter.find("post_call_hook") < emitter.find("self.call_expr(mod, t)"):
+    emitter_start = recomp.find('class Emitter:')
+    call_start = recomp.find("elif k == 'call':", emitter_start)
+    call_end = recomp.find("elif k == 'callr':", call_start)
+    call_emitter = recomp[call_start:call_end]
+    if call_start < 0 or call_end < 0 or call_emitter.find("self.call_expr(mod, t)") < 0:
+        return 'recompiler call emission is missing'
+    if call_emitter.find("post_call_hook") < call_emitter.find("self.call_expr(mod, t)"):
         return 'post-call hook must execute after the callee returns'
     if 'p2_local_anchor((int16_t)x, (int16_t)y)' not in psx:
         return 'local player anchor must use the existing projected sprite coordinates'
