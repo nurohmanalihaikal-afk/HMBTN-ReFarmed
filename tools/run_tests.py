@@ -547,6 +547,8 @@ def player_nameplate_path():
         return 'recompiler call emission is missing'
     if call_emitter.find("post_call_hook") < call_emitter.find("self.call_expr(mod, t)"):
         return 'post-call hook must execute after the callee returns'
+    if 'void p2_local_anchor_reset(void);' not in psx or 'void p2_local_nameplate(CPU *c);' not in psx:
+        return 'generated code must have prototypes for both local nameplate hooks'
     if 'p2_local_anchor((int16_t)x, (int16_t)y)' not in psx:
         return 'local player anchor must use the existing projected sprite coordinates'
     if 'p2_local_anchor_reset(void)' not in p2 or 'p2_local_nameplate(CPU *c)' not in p2:
