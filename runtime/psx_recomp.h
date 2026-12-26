@@ -89,8 +89,12 @@ int p2_drawing(void);
  * object projection and the sprite builders): remember the anchor's sub-pixel offset, look it
  * up when a sprite is built at that anchor, and tag the words the builder writes. */
 void p2_remote_anchor(int x, int y);
+void p2_local_anchor_reset(void);
+void p2_local_anchor(int x, int y);
+void p2_local_nameplate(CPU *c);
 static inline void SPRITE_ANCHOR(uint32_t x, uint32_t y, int player) {
-    if (player && p2_drawing()) p2_remote_anchor((int16_t)x, (int16_t)y);
+    if (player == 3 && p2_drawing()) p2_remote_anchor((int16_t)x, (int16_t)y);
+    else if (player == 1 && !p2_drawing()) p2_local_anchor((int16_t)x, (int16_t)y);
     float px, py, w;
     if (g_sprite_tags && gte_sxy_precise(14, &px, &py, &w)) {
         float s = gte_ground_scale(px, py);
