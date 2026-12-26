@@ -31,6 +31,7 @@ TESTS = {
     'farm_snapshot_test': ['farm_snapshot.c'],
     'player_snapshot_test': ['player_snapshot.c'],
     'remote_players_test': ['remote_players.c'],
+    'remote_anim_cache_test': ['remote_anim_cache.c'],
 }
 
 

@@ -33,6 +33,7 @@
 #include "psx.h"
 #include "psx_recomp.h"
 #include "remote_players.h"
+#include "remote_anim_cache.h"
 #include "text_pt.h"
 
 extern void outfit_remote_begin(int outfit);
@@ -158,7 +159,9 @@ static const struct { uint32_t at, size; } GLOBALS[] = {
  * player's loaded another, farmer 2's animation pointed into the player's file, and drawing farmer
  * 2 looked for a picture that was not there for ever (80015B24). Farmer 2 has a copy of its own. */
 #define ANIMS 0x8007BFF8u
-#define ANIMS_SIZE 0x3800       /* up to 8007F7F8, where other things are kept */
+#define ANIMS_SIZE 0x3800
+_Static_assert(PLAYER_SIZE == REMOTE_PLAYER_STATE_SIZE, "remote animation cache player snapshot size mismatch");
+_Static_assert(ANIMS_SIZE == REMOTE_ANIMS_STATE_SIZE, "remote animation cache animation snapshot size mismatch");       /* up to 8007F7F8, where other things are kept */
 /* what is thrown (an item on the ground, in the shipping bin): 3 places of 52 bytes from 80128BB0 (+2:
  * what flies, 0 = free), moved by 800CC0F8 through the farm's tick until it lands. The landing
  * (800CCBE8) ends the throw on the player's struct (+06C 00000040: until then the thrower cannot
@@ -1021,52 +1024,9 @@ void p2_draw(CPU *c) {
  * authenticated zone snapshot; ground height is queried from the currently loaded scene.
  * A bounded shared sprite slot is reused in command order, like the existing second-farmer path. */
 #define REMOTE_DRAW_MAX 16
-/* Only players submitted to the renderer need a full animation snapshot.
- * 16 slots bound the static cache to the actual per-frame draw limit. */
-#define REMOTE_ANIM_CACHE_MAX REMOTE_DRAW_MAX
 static uint8_t remote_saved_player[PLAYER_SIZE];
 static uint8_t remote_saved_anims[ANIMS_SIZE];
-typedef struct {
-    char id[37];
-    uint8_t player[PLAYER_SIZE];
-    uint8_t anims[ANIMS_SIZE];
-    int valid;
-} RemoteAnimState;
-static RemoteAnimState remote_anim_cache[REMOTE_ANIM_CACHE_MAX];
 static int remote_drawing;
-
-static int remote_id_present(const BtnRemotePlayer *roster, size_t count, const char id[37]) {
-    if (!id[0]) return 0;
-    for (size_t i = 0; i < count; i++)
-        if (memcmp(roster[i].id, id, 36) == 0) return 1;
-    return 0;
-}
-
-static void remote_anim_prune(const BtnRemotePlayer *roster, size_t count) {
-    for (size_t i = 0; i < REMOTE_ANIM_CACHE_MAX; i++) {
-        RemoteAnimState *state = &remote_anim_cache[i];
-        if (state->valid && !remote_id_present(roster, count, state->id))
-            memset(state, 0, sizeof *state);
-    }
-}
-
-static RemoteAnimState *remote_anim_state(const BtnRemotePlayer *player) {
-    if (!player->id[0]) return NULL;
-    RemoteAnimState *empty = NULL;
-    for (size_t i = 0; i < REMOTE_ANIM_CACHE_MAX; i++) {
-        RemoteAnimState *state = &remote_anim_cache[i];
-        if (state->valid && memcmp(state->id, player->id, 36) == 0)
-            return state;
-        if (!state->valid && !empty) empty = state;
-    }
-    if (!empty) return NULL;
-    memset(empty, 0, sizeof *empty);
-    memcpy(empty->id, player->id, sizeof empty->id);
-    memcpy(empty->player, remote_saved_player, PLAYER_SIZE);
-    memcpy(empty->anims, remote_saved_anims, ANIMS_SIZE);
-    empty->valid = 1;
-    return empty;
-}
 static char local_player_name[21];
 static int local_player_is_owner;
 static int local_anchor_valid, local_anchor_x, local_anchor_y, local_anchor_depth;
@@ -1246,14 +1206,16 @@ void remote_players_draw(CPU *c) {
     if (!c || inside || remote_drawing || g_view2_run) return;
     BtnRemotePlayer remote[BTN_REMOTE_PLAYERS_MAX];
     size_t roster_count = btn_remote_players_read(remote, BTN_REMOTE_PLAYERS_MAX, NULL);
-    if (!roster_count) return;
     size_t count = roster_count;
     if (count > REMOTE_DRAW_MAX) count = REMOTE_DRAW_MAX;
+    /* Prune even when the roster is empty: otherwise a fully disconnected
+     * session leaves stale animation snapshots for the next connection. */
+    remote_anim_cache_prune(remote, count);
+    if (!count) return;
     /* Cache only the UUIDs currently eligible for drawing. This keeps the cache
      * bounded to 16 complete player+animation snapshots without tying state to
      * roster array order. Players outside the draw window are reinitialized
      * when they enter it. */
-    remote_anim_prune(remote, count);
 
     uint32_t a = c->r[4], sp = c->r[29];
     uint32_t regs[32], hi = c->hi, lo = c->lo;
@@ -1290,7 +1252,7 @@ void remote_players_draw(CPU *c) {
 
         /* Keep the game's mutable animation/player state per authenticated UUID.
          * The shared local farmer snapshot is only the initial state for a new remote. */
-        RemoteAnimState *anim_state = remote_anim_state(&remote[i]);
+        RemoteAnimState *anim_state = remote_anim_cache_get(&remote[i], remote_saved_player, remote_saved_anims);
         if (anim_state) {
             memcpy(g_ram + (PLAYER & 0x1FFFFF), anim_state->player, PLAYER_SIZE);
             memcpy(ANIMS_RAM, anim_state->anims, ANIMS_SIZE);
