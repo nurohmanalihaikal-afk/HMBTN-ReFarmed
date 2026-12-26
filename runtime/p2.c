@@ -1045,13 +1045,20 @@ void p2_set_local_name(const char *name, int is_owner) {
     local_player_is_owner = is_owner != 0;
 }
 
+/* Capture the coordinates and SZ3 depth already produced by the game's own
+ * player sprite projection. Do not call the projection routine a second time from
+ * the farm draw hook: that routine mutates GTE state used by subsequent world geometry. */
 void p2_remote_anchor(int x, int y) {
     if (!remote_drawing || !inside) return;
+    int depth = (int)(gte_read_data(19) & 0xFFFFu); /* GTE SZ3 */
+    if (depth <= 0) return;
     remote_anchor_x = x;
     remote_anchor_y = y;
+    remote_anchor_depth = depth;
     remote_anchor_valid = 1;
 }
 
+/* Invoke the game's allocator/text routines while preserving the caller's stack convention. */
 static uint32_t remote_call4(CPU *c, uint32_t at, uint32_t a0, uint32_t a1,
                              uint32_t a2, uint32_t a3, uint32_t sp) {
     c->r[29] = sp;
@@ -1061,29 +1068,6 @@ static uint32_t remote_call4(CPU *c, uint32_t at, uint32_t a0, uint32_t a1,
     c->r[7] = a3;
     call_addr(c, at);
     return c->r[2];
-}
-
-/* Project remote farmers with the game's object projection, matching field markers.
- * This supplies a nameplate anchor even when the sprite-anchor hook is skipped. */
-static void remote_project_anchor(CPU *c, uint32_t sp, int32_t x, int32_t y, int32_t z) {
-    uint32_t regs[32], hi = c->hi, lo = c->lo;
-    memcpy(regs, c->r, sizeof regs);
-    uint32_t fsp = sp - 0x100u;
-    uint32_t pos = fsp + 0x40u, screen = fsp + 0x48u;
-    MEM_W16(pos, (uint16_t)x);
-    MEM_W16(pos + 2u, (uint16_t)y);
-    MEM_W16(pos + 4u, (uint16_t)z);
-    MEM_W16(pos + 6u, 0);
-    int32_t depth = (int32_t)remote_call4(c, 0x8001DFD4u, screen, pos, 0, 0, fsp);
-    int sx = (int32_t)MEM_R32(screen);
-    int sy = (int32_t)MEM_R32(screen + 4u);
-    memcpy(c->r, regs, sizeof regs);
-    c->hi = hi;
-    c->lo = lo;
-    if (depth > 0) {
-        p2_remote_anchor(sx, sy);
-        remote_anchor_depth = depth;
-    }
 }
 
 /* Decode names with the same language-aware font mapping as the port's own text.
@@ -1236,7 +1220,6 @@ void remote_players_draw(CPU *c) {
         inside = 1;
         remote_anchor_valid = 0;
         remote_anchor_depth = 0;
-        remote_project_anchor(c, sp, x, y, z);
         outfit_remote_begin(remote[i].outfit);
         call_addr(c, PLAYER_DRAW);
         outfit_remote_end();
