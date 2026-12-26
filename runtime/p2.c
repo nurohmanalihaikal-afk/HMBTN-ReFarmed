@@ -1021,9 +1021,34 @@ void p2_draw(CPU *c) {
  * authenticated zone snapshot; ground height is queried from the currently loaded scene.
  * A bounded shared sprite slot is reused in command order, like the existing second-farmer path. */
 #define REMOTE_DRAW_MAX 16
+#define REMOTE_ANIM_CACHE_MAX BTN_REMOTE_PLAYERS_MAX
 static uint8_t remote_saved_player[PLAYER_SIZE];
 static uint8_t remote_saved_anims[ANIMS_SIZE];
+typedef struct {
+    char id[37];
+    uint8_t player[PLAYER_SIZE];
+    uint8_t anims[ANIMS_SIZE];
+    int valid;
+} RemoteAnimState;
+static RemoteAnimState remote_anim_cache[REMOTE_ANIM_CACHE_MAX];
 static int remote_drawing;
+
+static RemoteAnimState *remote_anim_state(const BtnRemotePlayer *player) {
+    RemoteAnimState *empty = NULL;
+    for (size_t i = 0; i < REMOTE_ANIM_CACHE_MAX; i++) {
+        RemoteAnimState *state = &remote_anim_cache[i];
+        if (state->valid && memcmp(state->id, player->id, sizeof state->id) == 0)
+            return state;
+        if (!state->valid && !empty) empty = state;
+    }
+    if (!empty) return NULL;
+    memset(empty, 0, sizeof *empty);
+    memcpy(empty->id, player->id, sizeof empty->id);
+    memcpy(empty->player, remote_saved_player, PLAYER_SIZE);
+    memcpy(empty->anims, remote_saved_anims, ANIMS_SIZE);
+    empty->valid = 1;
+    return empty;
+}
 static char local_player_name[21];
 static int local_player_is_owner;
 static int remote_anchor_valid, remote_anchor_x, remote_anchor_y, remote_anchor_depth;
@@ -1204,6 +1229,14 @@ void remote_players_draw(CPU *c) {
         memcpy(ANIMS_RAM, remote_saved_anims, ANIMS_SIZE);
         if (!ground(c, sp, x, &y, z)) continue;
 
+        /* Keep the game's mutable animation/player state per authenticated UUID.
+         * The shared local farmer snapshot is only the initial state for a new remote. */
+        RemoteAnimState *anim_state = remote_anim_state(&remote[i]);
+        if (anim_state) {
+            memcpy(g_ram + (PLAYER & 0x1FFFFF), anim_state->player, PLAYER_SIZE);
+            memcpy(ANIMS_RAM, anim_state->anims, ANIMS_SIZE);
+        }
+
         /* Protocol directions are up/down/left/right; BTN stores down/left/up/right. */
         static const uint16_t facing[4] = {2, 0, 1, 3};
         MEM_W16(PLAYER + FACING, facing[remote[i].direction]);
@@ -1223,6 +1256,10 @@ void remote_players_draw(CPU *c) {
         outfit_remote_begin(remote[i].outfit);
         call_addr(c, PLAYER_DRAW);
         outfit_remote_end();
+        if (anim_state) {
+            memcpy(anim_state->player, g_ram + (PLAYER & 0x1FFFFF), PLAYER_SIZE);
+            memcpy(anim_state->anims, ANIMS_RAM, ANIMS_SIZE);
+        }
         remote_nameplate(c, &remote[i], sp);
         inside = was_inside;
     }
