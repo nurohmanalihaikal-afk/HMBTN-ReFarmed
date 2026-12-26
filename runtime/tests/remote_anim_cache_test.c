@@ -17,6 +17,12 @@ int main(void) {
     memset(initial_anims, 0x22, sizeof initial_anims);
     remote_anim_cache_reset();
 
+    /* Invalid identities and missing snapshots must never allocate a cache slot. */
+    CHECK(remote_anim_cache_get(NULL, initial_player, initial_anims) == NULL);
+    CHECK(remote_anim_cache_get(&roster[0], initial_player, initial_anims) == NULL);
+    CHECK(remote_anim_cache_get(&roster[0], NULL, initial_anims) == NULL);
+    CHECK(remote_anim_cache_get(&roster[0], initial_player, NULL) == NULL);
+
     player_id(&roster[0], "uuid-player-alpha");
     player_id(&roster[1], "uuid-player-bravo");
     RemoteAnimState *alpha = remote_anim_cache_get(&roster[0], initial_player, initial_anims);
