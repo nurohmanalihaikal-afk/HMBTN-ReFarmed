@@ -54,6 +54,12 @@ int main(void) {
     CHECK(charlie && charlie != bravo);
     CHECK(charlie->player[0] == 0x11 && charlie->anims[0] == 0x22);
 
+    /* A full reset must discard every UUID and restore clean initial snapshots. */
+    remote_anim_cache_reset();
+    RemoteAnimState *reset_alpha = remote_anim_cache_get(&roster[0], initial_player, initial_anims);
+    CHECK(reset_alpha != NULL);
+    CHECK(reset_alpha->player[0] == 0x11 && reset_alpha->anims[0] == 0x22);
+
     /* Cache capacity is exactly the renderer's 16-player draw limit. */
     remote_anim_cache_reset();
     for (int i = 0; i < REMOTE_ANIM_CACHE_MAX; i++) {
