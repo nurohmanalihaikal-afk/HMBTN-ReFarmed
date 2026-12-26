@@ -524,26 +524,44 @@ def posix_machine_scheduler():
 
 
 def player_nameplate_path():
-    """Keep local account identity separate from scene rendering until its renderer is validated."""
+    """Keep local nameplate drawing after the verified main-farmer call returns."""
     recomp = open(os.path.join(ROOT, 'tools', 'recomp.py'), encoding='utf-8').read()
+    p2 = open(os.path.join(ROOT, 'runtime', 'p2.c'), encoding='utf-8').read()
+    psx = open(os.path.join(ROOT, 'runtime', 'psx_recomp.h'), encoding='utf-8').read()
     jni = open(os.path.join(ROOT, 'android', 'app', 'src', 'main', 'jni', 'farm_snapshot_jni.c'),
                encoding='utf-8').read()
     activity = open(os.path.join(ROOT, 'android', 'app', 'src', 'main', 'java', 'org',
                                  'hmbtn', 'refarmed', 'HMBTNActivity.java'), encoding='utf-8').read()
 
-    if 'p2_local_nameplate(' in recomp or 'p2_local_nameplate_projected(' in recomp:
-        return 'local nameplate drawing is temporarily disabled to protect scene rendering'
-    marker = "'GF_FARM': {0x800CA24C: '"
-    hook_start = recomp.find(marker)
-    if hook_start < 0:
-        return 'main farmer draw hook is missing'
-    hook_start += len(marker)
-    hook_end = recomp.find("'", hook_start)
-    if hook_end < 0:
-        return 'main farmer draw hook is malformed'
-    calls = recomp[hook_start:hook_end]
-    if 'remote_players_draw(c);' not in calls:
-        return 'remote avatar rendering must remain in the main farmer draw hook'
+    if "MODULE_PRE_CALL_HOOKS = {'GF_FARM': {0x800C17D8: 'p2_local_anchor_reset();'}}" not in recomp:
+        return 'local anchor must be reset immediately before the main farmer draw call'
+    if "MODULE_POST_CALL_HOOKS = {'GF_FARM': {0x800C17D8: 'p2_local_nameplate(c);'}}" not in recomp:
+        return 'local nameplate must draw only after the main farmer draw call returns'
+    if "MODULE_POST_CALL_TARGETS = {'GF_FARM': {0x800C17D8: 0x800CA24C}}" not in recomp:
+        return 'post-call hook must validate the exact main farmer draw target'
+    emitter_start = recomp.find('class Emitter:')
+    call_start = recomp.find("elif k == 'call':", emitter_start)
+    call_end = recomp.find("elif k == 'callr':", call_start)
+    call_emitter = recomp[call_start:call_end]
+    if call_start < 0 or call_end < 0 or call_emitter.find("self.call_expr(mod, t)") < 0:
+        return 'recompiler call emission is missing'
+    if call_emitter.find("post_call_hook") < call_emitter.find("self.call_expr(mod, t)"):
+        return 'post-call hook must execute after the callee returns'
+    if 'void p2_local_anchor_reset(void);' not in psx or 'void p2_local_nameplate(CPU *c);' not in psx:
+        return 'generated code must have prototypes for both local nameplate hooks'
+    if 'p2_local_anchor((int16_t)x, (int16_t)y)' not in psx:
+        return 'local player anchor must use the existing projected sprite coordinates'
+    if 'p2_local_anchor_reset(void)' not in p2 or 'p2_local_nameplate(CPU *c)' not in p2:
+        return 'local anchor lifecycle or renderer is missing'
+    local_start = p2.find('void p2_local_nameplate(CPU *c)')
+    local_end = p2.find('\nvoid remote_players_draw', local_start)
+    if local_start < 0 or local_end < 0:
+        return 'local nameplate renderer boundaries are malformed'
+    local_body = p2[local_start:local_end]
+    if 'memcpy(regs, c->r, sizeof regs);' not in local_body or 'memcpy(c->r, regs, sizeof regs);' not in local_body:
+        return 'local nameplate must preserve the game CPU registers'
+    if 'remote_players_draw(c);' not in recomp:
+        return 'remote avatar rendering must remain enabled'
     if 'p2_set_local_name(utf, is_owner == JNI_TRUE);' not in jni:
         return 'JNI must retain the authenticated local display name and Owner flag'
     if 'nativeSetLocalName(displayName == null ? "Farmer" : displayName, isOwner);' not in activity:
