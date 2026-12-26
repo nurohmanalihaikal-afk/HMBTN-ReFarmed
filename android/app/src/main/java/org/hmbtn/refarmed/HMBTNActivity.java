@@ -11,8 +11,6 @@ import android.view.inputmethod.InputMethodManager;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
-import android.database.Cursor;
-import android.provider.OpenableColumns;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.widget.FrameLayout;
@@ -667,9 +665,10 @@ public class HMBTNActivity extends SDLActivity {
             data == null || data.getData() == null) return;
         Uri destination = data.getData();
         new Thread(() -> {
-            try (OutputStream raw = getContentResolver().openOutputStream(destination);
+            OutputStream destinationStream = getContentResolver().openOutputStream(destination);
+            if (destinationStream == null) throw new IOException("Tidak bisa membuka tujuan ekspor");
+            try (OutputStream raw = destinationStream;
                  ZipOutputStream zip = new ZipOutputStream(raw)) {
-                if (raw == null) throw new IOException("Tidak bisa membuka tujuan ekspor");
                 File root = new File(nativeGetTextureDumpPath());
                 if (!root.isDirectory()) throw new IOException("Folder dump belum ada. Mulai rekam tekstur dan mainkan gim terlebih dahulu.");
                 addTextureFilesToZip(root, root, zip);
