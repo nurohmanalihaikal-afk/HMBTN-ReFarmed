@@ -643,6 +643,12 @@ MODULE_SITE_HOOKS = {
     'GF_TITLE': {0x800B9988: 'g_menu_tile = 0;', 0x800B9364: 'g_menu_tile = 0;'},
 }
 # ... and at their entry (per overlay too): with autoslot the slot menu is not drawn at all
+# Hooks bracketing one verified game call. Pre-call hooks run after the MIPS delay slot;
+# post-call hooks run only after the callee returns to the recompiled caller.
+MODULE_PRE_CALL_HOOKS = {'GF_FARM': {0x800C17D8: 'p2_local_anchor_reset();'}}
+MODULE_POST_CALL_HOOKS = {'GF_FARM': {0x800C17D8: 'p2_local_nameplate(c);'}}
+MODULE_POST_CALL_TARGETS = {'GF_FARM': {0x800C17D8: 0x800CA24C}}
+
 MODULE_ENTRY_HOOKS = {'saveload': {0x80136990: 'if (memcard_slot_auto()) { R[2] = 2; return; }',
                                    # the bigger greenhouse's rows in the card's file (runtime/greenhouse.c)
                                    # ... and the building picked at the carpenter's (runtime/buildorder.c)
@@ -1053,6 +1059,23 @@ class Emitter:
     def __init__(self, mods):
         self.mods = mods
         self.main = mods[0]
+        # Fail closed if the disc's GF_FARM call site differs from the documented
+        # main-farmer draw call. Never emit a nameplate hook at a guessed address.
+        for module_name, calls in MODULE_POST_CALL_TARGETS.items():
+            mod = next((m for m in mods if m.name == module_name), None)
+            if mod is None:
+                raise ValueError('post-call hook module is missing: ' + module_name)
+            for addr, target in calls.items():
+                if not mod.in_code(addr):
+                    raise ValueError('post-call hook address is outside code: %08X' % addr)
+                insn = mod.insn(addr)
+                if insn.mn != 'jal' or insn.target != target:
+                    raise ValueError('post-call hook target mismatch at %08X: expected jal %08X' %
+                                     (addr, target))
+                if not mod.in_code(addr + 4) or mod.insn(addr + 4).kind == 'invalid':
+                    raise ValueError('post-call hook has no valid delay slot at %08X' % addr)
+                if not any(addr in fi.body for fi in mod.funcs.values()):
+                    raise ValueError('post-call hook is not reachable in a recompiled function: %08X' % addr)
 
     def fname(self, mod, a):
         return '%s_%08X' % (mod.prefix, a)
@@ -1202,7 +1225,13 @@ class Emitter:
                 P('  R[31] = 0x%08Xu;' % (a + 8))
                 if ds:
                     P('  ' + ds + dcomment)
+                pre_call_hook = MODULE_PRE_CALL_HOOKS.get(mod.name, {}).get(a)
+                if pre_call_hook:
+                    P('  ' + pre_call_hook)
                 P('  ' + self.call_expr(mod, t))
+                post_call_hook = MODULE_POST_CALL_HOOKS.get(mod.name, {}).get(a)
+                if post_call_hook:
+                    P('  ' + post_call_hook)
             elif k == 'callr':
                 P('  { uint32_t t_ = %s;' % R(i.rs))
                 if i.rd:
