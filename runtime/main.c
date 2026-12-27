@@ -632,7 +632,7 @@ int main(int argc, char **argv) {
     /* Android: use the device's landscape aspect and a 2x internal render so
      * widescreen projection can keep sprites and characters proportional. */
     g_cfg.fullscreen = 1;
-    g_cfg.upscale = 2;
+    g_cfg.upscale = 1;
     g_cfg.ws_w = 16;
     g_cfg.ws_h = 9;
 #endif
